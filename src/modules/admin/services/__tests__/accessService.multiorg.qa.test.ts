@@ -24,6 +24,8 @@ const mockTables = (results: Record<string, Res>) => {
     const b = {
       select: vi.fn(() => b),
       eq: vi.fn(() => b),
+      order: vi.fn(() => b),
+      limit: vi.fn(() => b),
       maybeSingle: vi.fn(() => Promise.resolve(results[table] ?? ok(null))),
     };
     return b;

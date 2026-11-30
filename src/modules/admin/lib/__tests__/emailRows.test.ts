@@ -97,6 +97,52 @@ describe('buildEmailRows', () => {
   it('lists active employees with an account and no personal email', () => {
     expect(withoutPersonalEmail(source, 'all').map(e => e.id)).toEqual(['rui', 'lia']);
   });
+
+  it('shows "nobody" after everyone is removed from a mailbox that was linked', () => {
+    // A caixa continua registada no Webmail, mas sem membros e sem partilhas.
+    const emptied = buildEmailRows({
+      ...source,
+      shares: new Map(),
+      mailboxes: new Map([
+        [
+          'd1',
+          {
+            access_id: 'd1',
+            account_id: 'm1',
+            status: 'active',
+            last_error: null,
+            provider: 'imap',
+            members: [],
+          },
+        ],
+      ]),
+    });
+    const d1 = emptied.find(r => r.credential.id === 'd1');
+    expect(d1).toMatchObject({ people: [], state: 'nobody' });
+    expect(countStates(emptied).linked).toBe(0);
+  });
+
+  it('asks to link a registered mailbox that has people to serve but no members yet', () => {
+    const waiting = buildEmailRows({
+      ...source,
+      mailboxes: new Map([
+        [
+          'd1',
+          {
+            access_id: 'd1',
+            account_id: 'm1',
+            status: 'active',
+            last_error: null,
+            provider: 'imap',
+            members: [],
+          },
+        ],
+      ]),
+    });
+    expect(waiting.find(r => r.credential.id === 'd1')).toMatchObject({ state: 'pending' });
+    // p1 pending (sem registo), d1 pending (registo vazio), p2 nobody.
+    expect(countStates(waiting)).toEqual({ linked: 0, error: 0, pending: 2, nobody: 1 });
+  });
 });
 
 describe('suggestedEmails', () => {

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useEmployeeEmails } from '../../hooks/useEmployeeEmails';
-import { mailboxState } from '../../lib/credentials';
+import { mailboxActionLabel, mailboxState } from '../../lib/credentials';
 import type { EmployeeEmail } from '../../lib/emailRows';
 import { AccessPanel } from '../accesses/panel/AccessPanel';
 import type { AccessPanelTarget } from '../accesses/panel/useAccessForm';
@@ -37,7 +37,8 @@ const EmailItem: React.FC<{
   onTest: () => void;
   onRemove: () => void;
 }> = ({ email, hasAccount, busy, onTest, onRemove }) => {
-  const state = STATE[mailboxState(email.mailbox, hasAccount ? 1 : 0)];
+  const mailbox = mailboxState(email.mailbox, hasAccount ? 1 : 0);
+  const state = STATE[mailbox];
   const Icon = state.icon;
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-2xl p-2.5 hover:bg-rz-canvas">
@@ -72,7 +73,7 @@ const EmailItem: React.FC<{
           className="inline-flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[12.5px] font-semibold ring-1 ring-rz-line hover:bg-rz-canvas disabled:opacity-50"
         >
           {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {email.mailbox ? 'Testar' : 'Ligar'}
+          {mailboxActionLabel(mailbox)}
         </button>
       )}
       <button

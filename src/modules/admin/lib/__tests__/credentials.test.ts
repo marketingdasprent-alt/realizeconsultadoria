@@ -6,6 +6,7 @@ import {
   generatePassword,
   kindOfCategory,
   localPart,
+  mailboxActionLabel,
   mailboxState,
   matchesCredential,
   type Credential,
@@ -68,6 +69,37 @@ describe('estado da caixa', () => {
     expect(mailboxState({ ...linked, last_error: 'login falhou' }, 1)).toBe('error');
     expect(mailboxState(undefined, 2)).toBe('pending');
     expect(mailboxState(undefined, 0)).toBe('nobody');
+  });
+
+  it('shows "nobody" when everyone was removed, even though the mailbox row is still there', () => {
+    const empty = { ...linked, members: [] };
+    expect(mailboxState(empty, 0)).toBe('nobody');
+    // Mesmo com erro antigo: sem pessoas não há nada para reparar.
+    expect(mailboxState({ ...empty, last_error: 'login falhou' }, 0)).toBe('nobody');
+  });
+
+  it('keeps "linked" while someone still has the mailbox in the Webmail', () => {
+    expect(mailboxState(linked, 0)).toBe('linked');
+  });
+
+  it('asks to link again when people were added to a mailbox that has no members yet', () => {
+    const empty = { ...linked, members: [] };
+    expect(mailboxState(empty, 2)).toBe('pending');
+    // Ficha do colaborador: uma pessoa com conta e a caixa registada sem membros.
+    expect(mailboxState(empty, 1)).toBe('pending');
+    expect(mailboxState({ ...empty, last_error: 'login falhou' }, 2)).toBe('error');
+  });
+
+  it('reports a broken or inactive mailbox that still has members as an error', () => {
+    expect(mailboxState({ ...linked, status: 'disabled' }, 1)).toBe('error');
+    expect(mailboxState({ ...linked, last_error: 'login falhou' }, 0)).toBe('error');
+  });
+
+  it('labels the action by state: test, repair or link', () => {
+    expect(mailboxActionLabel('linked')).toBe('Testar');
+    expect(mailboxActionLabel('error')).toBe('Reparar');
+    expect(mailboxActionLabel('pending')).toBe('Ligar');
+    expect(mailboxActionLabel('nobody')).toBe('Ligar');
   });
 });
 

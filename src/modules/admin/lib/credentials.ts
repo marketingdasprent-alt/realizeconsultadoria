@@ -109,10 +109,24 @@ export const generatePassword = (length = 16): string => {
 
 export type MailboxState = 'linked' | 'error' | 'pending' | 'nobody';
 
-/** Estado da caixa no Webmail: ligada, com erro, por ligar (há a quem dar) ou sem pessoas. */
+/**
+ * Estado da caixa no Webmail: ligada, com erro, por ligar (há a quem dar) ou sem pessoas.
+ * Ao retirar toda a gente a conta da caixa fica registada, mas sem membros: isso é "sem
+ * pessoas", não "ligada". `people` são as pessoas que deviam ter a caixa; `status.members`
+ * são as que a têm de facto no Webmail.
+ */
 export const mailboxState = (status: MailboxStatus | undefined, people: number): MailboxState => {
-  if (status) return status.status === 'active' && !status.last_error ? 'linked' : 'error';
-  return people > 0 ? 'pending' : 'nobody';
+  const inWebmail = status?.members.length ?? 0;
+  if (people === 0 && inWebmail === 0) return 'nobody';
+  if (!status) return 'pending';
+  if (status.status !== 'active' || status.last_error) return 'error';
+  return inWebmail === 0 ? 'pending' : 'linked';
+};
+
+/** Texto do botão da caixa: testar a que está ligada, reparar a que falhou, ligar as restantes. */
+export const mailboxActionLabel = (state: MailboxState): 'Testar' | 'Reparar' | 'Ligar' => {
+  if (state === 'linked') return 'Testar';
+  return state === 'error' ? 'Reparar' : 'Ligar';
 };
 
 /** Valor de "Outro" nos seletores de empresa (acesso sem empresa do grupo). */

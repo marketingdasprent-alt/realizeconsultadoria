@@ -9,7 +9,12 @@ import {
   Users,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Credential, MailboxState, MailboxStatus } from '../../lib/credentials';
+import {
+  mailboxActionLabel,
+  type Credential,
+  type MailboxState,
+  type MailboxStatus,
+} from '../../lib/credentials';
 import { credentialService } from '../../services/credentialService';
 import { CopyButton, SecretText } from './SecretText';
 
@@ -118,7 +123,7 @@ export const EmailRow: React.FC<EmailRowProps> = ({
               className="mr-1 inline-flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[12.5px] font-semibold ring-1 ring-rz-line hover:bg-rz-canvas disabled:opacity-50"
             >
               {linking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {state === 'linked' ? 'Testar' : state === 'error' ? 'Reparar' : 'Ligar'}
+              {mailboxActionLabel(state)}
             </button>
           )}
           <button

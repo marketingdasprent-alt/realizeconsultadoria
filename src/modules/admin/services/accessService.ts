@@ -28,6 +28,7 @@ export const accessService = {
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
+        .eq('role', 'admin')
         .maybeSingle();
 
       if (roleData?.role === 'admin') {
@@ -98,10 +99,14 @@ export const accessService = {
       }
 
       // 1. Verificar na tabela user_roles (novo sistema)
+      // A mesma conta pode ter dois papéis (colaborador tornado admin na ficha). Por ordem
+      // alfabética vem primeiro 'admin', depois 'company_admin' e por fim 'employee'.
       const roles = await supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
+        .order('role')
+        .limit(1)
         .maybeSingle();
 
       if (isTransientQueryError(roles.status, roles.error))

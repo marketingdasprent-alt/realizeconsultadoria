@@ -30,6 +30,8 @@ const mockTables = (results: Record<string, QueryResult>) => {
     const builder = {
       select: vi.fn(() => builder),
       eq: vi.fn(() => builder),
+      order: vi.fn(() => builder),
+      limit: vi.fn(() => builder),
       maybeSingle: vi.fn(() => Promise.resolve(results[table])),
     };
     return builder;

@@ -79,6 +79,18 @@ describe('Acesso de administrador na ficha', () => {
     expect(screen.getByText(/ainda não tem conta na app/)).toBeInTheDocument();
     expect(screen.queryByRole('switch')).toBeNull();
     expect(h.state).not.toHaveBeenCalled();
+    expect(screen.queryByText(/conta de admin à parte/)).toBeNull();
+  });
+
+  it('já não oferece ligar uma conta de admin à parte', async () => {
+    const other = { userId: 'adm-x', name: 'Ana Admin', email: 'ana.admin@x.pt' };
+    h.account = { ...baseAccount, options: [other], suggestion: other };
+    renderCard();
+    expect(await screen.findByRole('switch', { name: /É administrador/ })).toBeInTheDocument();
+    expect(screen.queryByText(/conta de admin à parte/)).toBeNull();
+    expect(screen.queryByText(/Parece ser a mesma pessoa/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ligar/ })).toBeNull();
+    expect(screen.queryByRole('combobox')).toBeNull();
   });
 
   it('conta de admin à parte ligada: mostra Desligar e não o interruptor', async () => {
@@ -90,6 +102,7 @@ describe('Acesso de administrador na ficha', () => {
     };
     renderCard({ ...ana, admin_user_id: 'adm-ana' });
     expect(screen.getByText('ana.admin@x.pt')).toBeInTheDocument();
+    expect(screen.getByText(/Desligue-a para passar a usar o mesmo login/)).toBeInTheDocument();
     expect(screen.queryByRole('switch')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: /Desligar/ }));
     expect(link).toHaveBeenCalledWith(null);

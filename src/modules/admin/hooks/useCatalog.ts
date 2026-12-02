@@ -1,5 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { catalogService, type CatalogItem, type CatalogKind } from '../services/catalogService';
+import {
+  catalogService,
+  positionService,
+  type CatalogItem,
+  type CatalogKind,
+  type PositionItem,
+} from '../services/catalogService';
+
+const POSITIONS_KEY = ['admin', 'positions'];
 
 const unwrap = async <T>(promise: Promise<{ data: T; error: unknown }>): Promise<T> => {
   const { data, error } = await promise;
@@ -27,6 +35,7 @@ export const useCatalog = (kind: CatalogKind) => {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: key });
     queryClient.invalidateQueries({ queryKey: ['admin', 'catalog-usage', kind] });
+    queryClient.invalidateQueries({ queryKey: POSITIONS_KEY });
   };
 
   const create = useMutation({
@@ -47,7 +56,15 @@ export const useCatalog = (kind: CatalogKind) => {
     onSuccess: refresh,
   });
 
-  return { items: items.data ?? [], isLoading: items.isLoading, create, rename, remove };
+  return {
+    items: items.data ?? [],
+    isLoading: items.isLoading,
+    isError: items.isError,
+    refetch: items.refetch,
+    create,
+    rename,
+    remove,
+  };
 };
 
 /** Quantos colaboradores usam cada nome (para a gestão das listas). */
@@ -57,3 +74,41 @@ export const useCatalogUsage = (kind: CatalogKind) =>
     queryFn: () => unwrap(catalogService.usage(kind)),
     staleTime: 0,
   });
+
+/** Funções com o departamento de cada uma: criar dentro de um departamento e mudar de departamento. */
+export const usePositions = () => {
+  const queryClient = useQueryClient();
+  const positions = useQuery({
+    queryKey: POSITIONS_KEY,
+    queryFn: () => unwrap(positionService.list()),
+    staleTime: 0,
+  });
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: POSITIONS_KEY });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'catalog', 'job_positions'] });
+  };
+
+  const create = useMutation({
+    mutationFn: async ({ name, departmentId }: { name: string; departmentId: string }) => {
+      const { data, error } = await positionService.create(name, departmentId);
+      if (error || !data) throw error ?? new Error('Não foi possível criar.');
+      return data as PositionItem;
+    },
+    onSuccess: refresh,
+  });
+  const move = useMutation({
+    mutationFn: ({ id, departmentId }: { id: string; departmentId: string }) =>
+      mustSucceed(positionService.move(id, departmentId)),
+    onSuccess: refresh,
+  });
+
+  return {
+    items: positions.data ?? [],
+    isLoading: positions.isLoading,
+    isError: positions.isError,
+    refetch: positions.refetch,
+    create,
+    move,
+  };
+};

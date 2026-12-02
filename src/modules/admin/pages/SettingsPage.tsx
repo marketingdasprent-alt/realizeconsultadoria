@@ -16,13 +16,12 @@ import {
   Key,
   Headset,
   Briefcase,
-  Network,
   FolderKey,
   Building2,
   Wrench,
 } from 'lucide-react';
 import { AdminPageTitle } from '@/components/admin/AdminPageHeader';
-import { CatalogManager } from '../components/settings/CatalogManager';
+import { DepartmentsManager } from '../components/settings/DepartmentsManager';
 import SupportSubjectsManager from '@/components/admin/SupportSubjectsManager';
 import SupportDepartmentsManager from '@/components/admin/SupportDepartmentsManager';
 import ChangeAdminPasswordDialog from '@/components/admin/ChangeAdminPasswordDialog';
@@ -1175,21 +1174,10 @@ const SettingsPage = () => {
             </div>
           </TabsContent>
 
-          {/* Listas das fichas dos colaboradores: funções e departamentos */}
+          {/* Listas das fichas dos colaboradores: departamentos e, dentro deles, as funções */}
           <TabsContent value="equipa">
-            <div className="grid gap-4 lg:grid-cols-2">
-              <CatalogManager
-                kind="job_positions"
-                title="Funções"
-                icon={Briefcase}
-                addPlaceholder="Nova função (ex.: Assist. Contabilidade)"
-              />
-              <CatalogManager
-                kind="departments"
-                title="Departamentos"
-                icon={Network}
-                addPlaceholder="Novo departamento (ex.: Oficina)"
-              />
+            <div className="max-w-3xl">
+              <DepartmentsManager />
             </div>
           </TabsContent>
         </Tabs>

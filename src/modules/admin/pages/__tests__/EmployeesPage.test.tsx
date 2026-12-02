@@ -1,6 +1,8 @@
-import { render } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
 import EmployeesPage from '../EmployeesPage';
 
 const ANA = {
@@ -178,5 +180,56 @@ describe('EmployeesPage: lista de Colaboradores', () => {
       renderPage();
       expect(stats.props?.pendingDocuments).toBe(0);
     });
+  });
+});
+
+describe('EmployeesPage: dentro do Diretório (vista Tabela)', () => {
+  beforeEach(() => {
+    table.props = null;
+    scope.value = { ids: null, singleCompanyId: null };
+    canEdit = true;
+  });
+
+  const Where = () => <div data-testid="onde">{useLocation().pathname}</div>;
+  const renderEmbedded = () =>
+    render(
+      <MemoryRouter initialEntries={['/colaborador/pessoas?vista=tabela']}>
+        <Routes>
+          <Route
+            path="/colaborador/pessoas"
+            element={<EmployeesPage embedded routes={workspaceEmployeeRoutes} />}
+          />
+          <Route path="*" element={<div>destino</div>} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    );
+
+  it('sem o cabeçalho próprio (o Diretório já tem o título e «Novo colaborador»)', () => {
+    renderEmbedded();
+    expect(screen.queryByRole('heading', { name: 'Colaboradores' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Novo colaborador/ })).not.toBeInTheDocument();
+  });
+
+  it('abrir uma ficha leva à ficha dentro de Colaboradores', () => {
+    renderEmbedded();
+    act(() => (table.props?.onOpen as (employee: typeof ANA) => void)(ANA));
+    expect(screen.getByTestId('onde')).toHaveTextContent('/colaborador/pessoas/ficha/e1');
+  });
+
+  it('na área de administração continua igual: cabeçalho e ficha em /admin', () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/colaboradores']}>
+        <Routes>
+          <Route path="/admin/colaboradores" element={<EmployeesPage />} />
+          <Route path="*" element={<div>destino</div>} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('heading', { name: 'Colaboradores' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Novo colaborador/ })).toBeInTheDocument();
+    act(() => (table.props?.onOpen as (employee: typeof ANA) => void)(ANA));
+    expect(screen.getByTestId('onde')).toHaveTextContent('/admin/colaboradores/e1');
   });
 });

@@ -52,7 +52,10 @@ vi.mock('../../../context/CompanyScopeContext', () => ({
   useCompanyScope: () => mocks.scope,
   CompanyScopeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
-vi.mock('../../../hooks/useAdminPeople', () => ({ useAdminPeople: () => mocks.people }));
+vi.mock('../../../hooks/useAdminPeople', () => ({
+  ADMIN_PEOPLE_KEY: ['admin', 'people-directory'],
+  useAdminPeople: () => mocks.people,
+}));
 vi.mock('../../../hooks/useEmployeeAvatars', () => ({ useEmployeeAvatars: () => () => null }));
 vi.mock('../../../hooks/useEmployeeDeletion', () => ({
   useEmployeeDeletion: () => mocks.deletion,
@@ -79,6 +82,8 @@ vi.mock('@/modules/social/components/ColleaguesDirectory', () => ({
   ColleaguesDirectory: () => <div>diretório de colegas</div>,
 }));
 
+vi.mock('../AdminPeopleTable', () => ({ default: () => <div>tabela de gestão</div> }));
+
 import AdminPeopleDirectory from '../AdminPeopleDirectory';
 
 const emp = (over: Partial<DirectoryEmployee> & { id: string }): DirectoryEmployee => ({
@@ -97,10 +102,10 @@ const Where = () => {
   return <div data-testid="onde">{location.pathname + location.search}</div>;
 };
 
-const renderPage = () =>
+const renderPage = (url = '/colaborador/pessoas') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/colaborador/pessoas']}>
+      <MemoryRouter initialEntries={[url]}>
         <Routes>
           <Route path="/colaborador/pessoas" element={<AdminPeopleDirectory />} />
           <Route path="*" element={<div>destino</div>} />
@@ -322,5 +327,32 @@ describe('AdminPeopleDirectory', () => {
     renderPage();
     expect(screen.getByRole('textbox', { name: 'Pesquisar colaboradores' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('abre nos cartões e a tabela só carrega quando se pede', () => {
+    renderPage();
+    expect(screen.getByRole('button', { name: 'Cartões' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Tabela' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('tabela de gestão')).not.toBeInTheDocument();
+  });
+
+  it('«Tabela» mostra a lista de gestão, guarda a vista no endereço e esconde os cartões', async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Tabela' }));
+    expect(await screen.findByText('tabela de gestão')).toBeInTheDocument();
+    expect(screen.getByTestId('onde')).toHaveTextContent('/colaborador/pessoas?vista=tabela');
+    expect(screen.queryByText('Ana')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('textbox', { name: 'Pesquisar colaboradores' })
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Novo colaborador/ })).toBeInTheDocument();
+  });
+
+  it('abrir com ?vista=tabela mostra logo a tabela; «Cartões» volta e limpa o endereço', async () => {
+    renderPage('/colaborador/pessoas?vista=tabela');
+    expect(await screen.findByText('tabela de gestão')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cartões' }));
+    expect(screen.getByText('Ana')).toBeInTheDocument();
+    expect(screen.getByTestId('onde')).toHaveTextContent(/^\/colaborador\/pessoas$/);
   });
 });

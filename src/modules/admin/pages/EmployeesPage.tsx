@@ -23,7 +23,7 @@ import { useDocumentAlerts } from '../hooks/useDocumentAlerts';
 import { useEmployeeAvatars } from '../hooks/useEmployeeAvatars';
 import { useEmployeeLastSignIn } from '../hooks/useEmployeeLastSignIn';
 import { useEmployeeListActions } from '../hooks/useEmployeeListActions';
-import { useEmployeeRoutes } from '../hooks/useEmployeeRoutes';
+import { useEmployeeRoutes, type EmployeeRoutes } from '../hooks/useEmployeeRoutes';
 import { useCompanies } from '@/hooks/useCompanies';
 import { companiesOf, companyName, hasBirthdayIn } from '../lib/employeeView';
 import type { Employee } from '../services/employeeService';
@@ -37,10 +37,18 @@ const SORTERS: Record<SortField, (a: Employee, b: Employee) => number> = {
   status: (a, b) => Number(b.is_active) - Number(a.is_active),
 };
 
+interface EmployeesPageProps {
+  /** Caminhos para onde a lista leva (omissão: os da área de administração). */
+  routes?: EmployeeRoutes;
+  /** Dentro de outra página (vista «Tabela» do Diretório): sem o cabeçalho próprio. */
+  embedded?: boolean;
+}
+
 /** Colaboradores: números da equipa, filtros (no endereço) e a lista pessoal ou financeira. */
-const EmployeesPage = () => {
+const EmployeesPage = ({ routes: routesOverride, embedded = false }: EmployeesPageProps) => {
   const navigate = useNavigate();
-  const routes = useEmployeeRoutes();
+  const defaultRoutes = useEmployeeRoutes();
+  const routes = routesOverride ?? defaultRoutes;
   const {
     canExecuteTopic,
     canExecuteTopicFor,
@@ -218,27 +226,29 @@ const EmployeesPage = () => {
 
   return (
     <div className="space-y-5">
-      <AdminPageHeader
-        title="Colaboradores"
-        description="Fichas, documentos e acessos da equipa"
-        actions={
-          <>
-            {canExecuteTopic('employees', 'create') && (
-              <Button
-                className="rounded-full"
-                onClick={() =>
-                  // Com uma empresa escolhida no filtro, o colaborador novo já nasce nessa empresa
-                  navigate(routes.create(companyId === 'all' ? null : companyId))
-                }
-              >
-                <Plus className="h-4 w-4" /> Novo colaborador
-              </Button>
-            )}
-          </>
-        }
-      />
+      {!embedded && (
+        <AdminPageHeader
+          title="Colaboradores"
+          description="Fichas, documentos e acessos da equipa"
+          actions={
+            <>
+              {canExecuteTopic('employees', 'create') && (
+                <Button
+                  className="rounded-full"
+                  onClick={() =>
+                    // Com uma empresa escolhida no filtro, o colaborador novo já nasce nessa empresa
+                    navigate(routes.create(companyId === 'all' ? null : companyId))
+                  }
+                >
+                  <Plus className="h-4 w-4" /> Novo colaborador
+                </Button>
+              )}
+            </>
+          }
+        />
+      )}
 
-      <CompanyScopeNotice />
+      {!embedded && <CompanyScopeNotice />}
       {teamOnly && !permissionsLoading && (
         <div
           role="status"

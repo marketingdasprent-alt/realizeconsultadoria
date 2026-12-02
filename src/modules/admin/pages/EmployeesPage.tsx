@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRightLeft, Plus, Users } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { Button } from '@/components/ui/button';
@@ -47,6 +47,7 @@ interface EmployeesPageProps {
 /** Colaboradores: números da equipa, filtros (no endereço) e a lista pessoal ou financeira. */
 const EmployeesPage = ({ routes: routesOverride, embedded = false }: EmployeesPageProps) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const defaultRoutes = useEmployeeRoutes();
   const routes = routesOverride ?? defaultRoutes;
   const {
@@ -191,7 +192,12 @@ const EmployeesPage = ({ routes: routesOverride, embedded = false }: EmployeesPa
     setSortDirection(field === sortField && sortDirection === 'asc' ? 'desc' : 'asc');
     setSortField(field);
   };
-  const open = (employee: Employee) => navigate(routes.record(employee.id));
+  // Dentro do Diretório, «voltar» da ficha regressa à tabela com os mesmos filtros
+  const open = (employee: Employee) =>
+    navigate(
+      routes.record(employee.id),
+      embedded ? { state: { from: `${location.pathname}${location.search}` } } : undefined
+    );
 
   const canMove = (employee: Employee) =>
     permissionsOf(employee).canEdit && employee.is_active && moveAccess.canOfferMove(employee);

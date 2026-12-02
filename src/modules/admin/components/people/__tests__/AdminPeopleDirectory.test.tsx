@@ -355,4 +355,29 @@ describe('AdminPeopleDirectory', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument();
     expect(screen.getByTestId('onde')).toHaveTextContent(/^\/colaborador\/pessoas$/);
   });
+
+  it('na tabela, «Novo colaborador» leva a empresa do filtro da tabela', async () => {
+    mocks.scope.companies = [
+      { id: 'c1', name: 'Acme' },
+      { id: 'c2', name: 'Beta' },
+    ];
+    renderPage('/colaborador/pessoas?vista=tabela&empresa=c2');
+    await userEvent.click(await screen.findByRole('button', { name: /Novo colaborador/ }));
+    expect(screen.getByTestId('onde')).toHaveTextContent('/colaborador/pessoas/novo?empresa=c2');
+  });
+
+  it('na tabela ignora uma empresa do filtro que não existe', async () => {
+    renderPage('/colaborador/pessoas?vista=tabela&empresa=desconhecida');
+    await userEvent.click(await screen.findByRole('button', { name: /Novo colaborador/ }));
+    expect(screen.getByTestId('onde')).toHaveTextContent(/^\/colaborador\/pessoas\/novo$/);
+  });
+
+  it('voltar aos cartões deixa os filtros da tabela; carregar na vista atual não faz nada', async () => {
+    renderPage('/colaborador/pessoas?vista=tabela&q=ana&status=all');
+    await screen.findByText('tabela de gestão');
+    await userEvent.click(screen.getByRole('button', { name: 'Tabela' }));
+    expect(screen.getByTestId('onde')).toHaveTextContent('vista=tabela&q=ana&status=all');
+    await userEvent.click(screen.getByRole('button', { name: 'Cartões' }));
+    expect(screen.getByTestId('onde')).toHaveTextContent(/^\/colaborador\/pessoas$/);
+  });
 });

@@ -21,6 +21,7 @@ import { SCOPE_ALL, companyScope, groupScope } from '../../lib/companyScope';
 import { mergePeople, peopleFromChat } from '../../lib/mergePeople';
 import { AdminPersonCard } from './AdminPersonCard';
 import { AdminPersonContextMenu } from './AdminPersonContextMenu';
+import { useAdminTheme } from '@/components/layout/useAdminTheme';
 import { PeopleViewSwitch, type PeopleView } from './PeopleViewSwitch';
 
 // A vista «Tabela» (a lista de gestão) carrega-se só quando se pede.
@@ -61,6 +62,8 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const { colleagues, isLoading: chatLoading } = useDirectory();
   const [params, setParams] = useSearchParams();
   const table = params.get('vista') === 'tabela';
+  // O tema de administração entra com a tabela, sem esperar pelo código dela
+  useAdminTheme(table);
   const people = useAdminPeople(!table);
   const avatarOf = useEmployeeAvatars();
   const messenger = useOptionalMessenger();
@@ -73,19 +76,30 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const view: PeopleView = table ? 'tabela' : 'cartoes';
   const queryClient = useQueryClient();
   const changeView = (next: PeopleView) => {
-    // A tabela pode ter mudado fichas (estado, empresa, eliminar): os cartões leem de novo
-    queryClient.invalidateQueries({ queryKey: [...ADMIN_PEOPLE_KEY] });
+    if (next === view) return;
+    // Os cartões leem de novo (a tabela pode ter mudado fichas) e a tabela deixa os seus filtros
+    if (next === 'cartoes') queryClient.invalidateQueries({ queryKey: [...ADMIN_PEOPLE_KEY] });
     setParams(
       previous => {
         const copy = new URLSearchParams(previous);
-        if (next === 'tabela') copy.set('vista', 'tabela');
-        else copy.delete('vista');
+        if (next === 'tabela') {
+          copy.set('vista', 'tabela');
+        } else {
+          for (const key of ['vista', 'q', 'status', 'empresa', 'aniversarios', 'acesso']) {
+            copy.delete(key);
+          }
+        }
         return copy;
       },
       { replace: true }
     );
   };
 
+  // Na tabela, o filtro de empresa da própria tabela (?empresa=) também vale para «Novo colaborador»
+  const tableCompany = params.get('empresa');
+  const newEmployeeCompanyId =
+    scope.singleCompanyId ??
+    (table && scope.companies.some(company => company.id === tableCompany) ? tableCompany : null);
   const teamOnly = scopeOf('employees', 'view') === 'team';
   const ownIds = useMemo(() => new Set(ownEmployeeIds), [ownEmployeeIds]);
   // Enquanto as fichas chegam (ou se falharem), os colegas do chat, como o Diretório de sempre
@@ -153,7 +167,7 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
           {canExecuteTopic('employees', 'create') && (
             <Button
               className="h-11 rounded-full"
-              onClick={() => navigate(routes.create(scope.singleCompanyId))}
+              onClick={() => navigate(routes.create(newEmployeeCompanyId))}
             >
               <Plus className="h-4 w-4" /> Novo colaborador
             </Button>

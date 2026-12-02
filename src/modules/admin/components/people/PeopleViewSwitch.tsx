@@ -28,7 +28,7 @@ export const PeopleViewSwitch: React.FC<PeopleViewSwitchProps> = ({ value, onCha
         aria-pressed={value === option}
         onClick={() => onChange(option)}
         className={cn(
-          'flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors',
+          'flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rz-primary/50',
           value === option ? 'bg-rz-ink text-white' : 'text-rz-muted hover:text-rz-ink'
         )}
       >

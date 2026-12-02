@@ -190,7 +190,14 @@ describe('EmployeesPage: dentro do Diretório (vista Tabela)', () => {
     canEdit = true;
   });
 
-  const Where = () => <div data-testid="onde">{useLocation().pathname}</div>;
+  const Where = () => {
+    const location = useLocation();
+    return (
+      <div data-testid="onde" data-from={(location.state as { from?: string } | null)?.from ?? ''}>
+        {location.pathname}
+      </div>
+    );
+  };
   const renderEmbedded = () =>
     render(
       <MemoryRouter initialEntries={['/colaborador/pessoas?vista=tabela']}>
@@ -215,6 +222,11 @@ describe('EmployeesPage: dentro do Diretório (vista Tabela)', () => {
     renderEmbedded();
     act(() => (table.props?.onOpen as (employee: typeof ANA) => void)(ANA));
     expect(screen.getByTestId('onde')).toHaveTextContent('/colaborador/pessoas/ficha/e1');
+    // Guarda de onde veio, para o «voltar» regressar à tabela com os filtros
+    expect(screen.getByTestId('onde')).toHaveAttribute(
+      'data-from',
+      '/colaborador/pessoas?vista=tabela'
+    );
   });
 
   it('na área de administração continua igual: cabeçalho e ficha em /admin', () => {
@@ -231,5 +243,6 @@ describe('EmployeesPage: dentro do Diretório (vista Tabela)', () => {
     expect(screen.getByRole('button', { name: /Novo colaborador/ })).toBeInTheDocument();
     act(() => (table.props?.onOpen as (employee: typeof ANA) => void)(ANA));
     expect(screen.getByTestId('onde')).toHaveTextContent('/admin/colaboradores/e1');
+    expect(screen.getByTestId('onde')).toHaveAttribute('data-from', '');
   });
 });

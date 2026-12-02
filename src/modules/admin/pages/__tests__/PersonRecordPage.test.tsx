@@ -50,7 +50,7 @@ const Where = () => {
   return <div data-testid="onde">{location.pathname + location.search}</div>;
 };
 
-const renderAt = (url: string) => {
+const renderAt = (url: string | { pathname: string; search?: string; state?: unknown }) => {
   const client = new QueryClient();
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   const view = render(
@@ -117,6 +117,32 @@ describe('PersonRecordPage', () => {
     renderAt('/colaborador/pessoas/ficha/e1');
     await userEvent.click(screen.getByText('voltar'));
     expect(screen.getByText('diretório')).toBeInTheDocument();
+  });
+
+  it('vindo da vista Tabela, a ligação e o «voltar» regressam a ela com os filtros', async () => {
+    renderAt({
+      pathname: '/colaborador/pessoas/ficha/e1',
+      state: { from: '/colaborador/pessoas?vista=tabela&status=all' },
+    });
+    expect(screen.getByRole('link', { name: /Colaboradores/ })).toHaveAttribute(
+      'href',
+      '/colaborador/pessoas?vista=tabela&status=all'
+    );
+    await userEvent.click(screen.getByText('voltar'));
+    expect(screen.getByTestId('onde')).toHaveTextContent(
+      '/colaborador/pessoas?vista=tabela&status=all'
+    );
+  });
+
+  it('ignora um «voltar» que não seja do Diretório (nada de redirecionamentos abertos)', () => {
+    renderAt({
+      pathname: '/colaborador/pessoas/ficha/e1',
+      state: { from: 'https://mal.example/' },
+    });
+    expect(screen.getByRole('link', { name: /Colaboradores/ })).toHaveAttribute(
+      'href',
+      '/colaborador/pessoas'
+    );
   });
 
   it('depois de criar abre a ficha nova do Diretório', async () => {

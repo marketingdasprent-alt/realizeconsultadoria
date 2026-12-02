@@ -68,7 +68,10 @@ export const CompanyRow: React.FC<CompanyRowProps> = ({
     >
       <TableCell className="font-medium">
         <div className="flex items-center gap-3">
-          <CompanyLogo name={company.name} logoPath={company.logo_path} size="sm" />
+          {/* Slot de largura fixa: os logos têm larguras diferentes e o nome fica alinhado. */}
+          <span className="flex w-20 shrink-0 justify-center">
+            <CompanyLogo name={company.name} logoPath={company.logo_path} size="sm" />
+          </span>
           {canManage ? (
             <Link
               to={ROUTES.ADMIN.COMPANY_EDIT.replace(':id', company.id)}

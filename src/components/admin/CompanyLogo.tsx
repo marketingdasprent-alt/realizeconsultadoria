@@ -9,6 +9,15 @@ const SIZES = {
   lg: 'h-24 w-24 rounded-2xl text-[28px]',
 } as const;
 
+// Com logo, a caixa mantém a altura mas ajusta-se à proporção: um logo comprido ocupa a largura
+// toda (até ao máximo) em vez de ficar encolhido dentro de um quadrado.
+// `w-fit` impede que o alinhamento por omissão (stretch) de um contentor em coluna a estique.
+const LOGO_BOX: Record<keyof typeof SIZES, string> = {
+  sm: 'h-8 w-fit min-w-8 max-w-20 rounded-[10px]',
+  md: 'h-10 w-fit min-w-10 max-w-28 rounded-xl',
+  lg: 'h-24 w-fit min-w-24 max-w-60 rounded-2xl',
+};
+
 interface CompanyLogoProps {
   name: string;
   logoPath?: string | null;
@@ -32,7 +41,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
     <span
       className={cn(
         'inline-flex shrink-0 items-center justify-center overflow-hidden ring-1 ring-rz-line',
-        SIZES[size],
+        LOGO_BOX[size],
         className
       )}
       style={{ backgroundColor: '#fff' }}
@@ -40,8 +49,8 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
       <img
         src={url}
         alt=""
-        loading="lazy"
-        className="h-full w-full object-contain p-1"
+        loading={size === 'sm' ? 'lazy' : 'eager'}
+        className="h-full w-auto max-w-full object-contain p-1"
         onError={() => setFailedPath(logoPath ?? null)}
       />
     </span>

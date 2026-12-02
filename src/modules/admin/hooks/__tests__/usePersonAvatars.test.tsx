@@ -48,6 +48,20 @@ describe('usePersonAvatars', () => {
     await waitFor(() => expect(result.current('admin-1')).toBe('https://cdn.test/work-1/a.webp'));
   });
 
+  it('a fotografia da própria conta ganha à da conta de trabalho ligada', async () => {
+    mocks.paths.mockResolvedValue({
+      data: [
+        { user_id: 'admin-1', avatar_path: 'admin-1/propria.webp' },
+        { user_id: 'work-1', avatar_path: 'work-1/a.webp' },
+      ],
+      error: null,
+    });
+    const { result } = renderHook(() => usePersonAvatars(), { wrapper });
+    await waitFor(() =>
+      expect(result.current('admin-1')).toBe('https://cdn.test/admin-1/propria.webp')
+    );
+  });
+
   it('sem fotografia, sem ligação ou sem id devolve null (as iniciais ficam a cargo do avatar)', async () => {
     const { result } = renderHook(() => usePersonAvatars(), { wrapper });
     await waitFor(() => expect(result.current('work-2')).not.toBeNull());

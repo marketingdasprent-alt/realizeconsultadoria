@@ -20,6 +20,20 @@ vi.mock('../../services/companyMembershipService', () => ({
 const toast = vi.fn();
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }));
 
+const photos: Record<string, string> = {};
+vi.mock('../../hooks/usePersonAvatars', () => ({
+  usePersonAvatars: () => (userId: string | null | undefined) => (userId && photos[userId]) || null,
+}));
+// O avatar real consulta o diretório (react-query); aqui só interessa a fotografia que recebe.
+vi.mock('@/modules/workspace/components/UserAvatar', () => ({
+  UserAvatar: ({ name, src }: { name: string; src?: string | null }) =>
+    src ? (
+      <img data-testid="avatar" alt="" src={src} />
+    ) : (
+      <span data-testid="avatar">{name[0]}</span>
+    ),
+}));
+
 const refreshSharing = vi.fn();
 let myCompanies: { company_id: string; name: string; role: string }[] = [];
 vi.mock('../../hooks/useSharing', () => ({
@@ -77,6 +91,20 @@ beforeEach(() => {
 });
 
 describe('CompanyEmployeesSection', () => {
+  it('mostra a fotografia de cada colaborador, ou as iniciais quando não tem', async () => {
+    photos['u-e1'] = 'https://cdn.test/avatars/ana.webp';
+    companyEmployees.mockResolvedValue([emp('e1', 'Ana Silva'), emp('e2', 'Bruno Costa')]);
+    renderSection();
+    const ana = (await screen.findByText('Ana Silva', { selector: 'p' })).closest('li');
+    const bruno = screen.getByText('Bruno Costa', { selector: 'p' }).closest('li');
+    expect(within(ana as HTMLElement).getByTestId('avatar')).toHaveAttribute(
+      'src',
+      'https://cdn.test/avatars/ana.webp'
+    );
+    expect(within(bruno as HTMLElement).getByTestId('avatar')).not.toHaveAttribute('src');
+    delete photos['u-e1'];
+  });
+
   it('mostra o estado de carregamento enquanto lê os colaboradores', () => {
     companyEmployees.mockReturnValue(new Promise(() => {}));
     renderSection();

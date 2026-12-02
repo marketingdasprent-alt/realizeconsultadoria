@@ -43,19 +43,6 @@ vi.mock('@/modules/workspace/components/UserAvatar', () => ({
       <span data-testid="avatar">{name[0]}</span>
     ),
 }));
-vi.mock('../../hooks/usePersonAvatars', () => ({
-  usePersonAvatars: () => (userId: string | null | undefined) =>
-    (userId && mocks.photos[userId]) || null,
-}));
-// O avatar real consulta o diretório (react-query); aqui só interessa a fotografia que recebe.
-vi.mock('@/modules/workspace/components/UserAvatar', () => ({
-  UserAvatar: ({ name, src }: { name: string; src?: string | null }) =>
-    src ? (
-      <img data-testid="avatar" alt="" src={src} />
-    ) : (
-      <span data-testid="avatar">{name[0]}</span>
-    ),
-}));
 vi.mock('../sharing/ReauthDialog', () => ({ ReauthDialog: () => null }));
 vi.mock('../../services/companyMembershipService', () => ({
   companyMembershipService: { addAdmin: vi.fn(), removeAdmin: vi.fn() },

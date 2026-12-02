@@ -1,4 +1,4 @@
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { PrintPreviewHost } from '@/components/admin/PrintPreviewHost';
@@ -13,6 +13,7 @@ import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { useAdminAccess } from '@/modules/workspace/hooks/useIsAdmin';
 import { CompanyScopeProvider } from '@/modules/admin/context/CompanyScopeContext';
 import AdminLayout from './AdminLayout';
+import { useAdminTheme } from './useAdminTheme';
 import './admin-theme.css';
 
 const ShellByRole: React.FC = () => {
@@ -91,11 +92,7 @@ export const AdminPageFrame: React.FC = () => {
   const { role } = useAuth();
   const inWorkspace = role === 'employee';
 
-  useEffect(() => {
-    if (!inWorkspace) return;
-    document.documentElement.classList.add('rz-admin');
-    return () => document.documentElement.classList.remove('rz-admin');
-  }, [inWorkspace]);
+  useAdminTheme(inWorkspace);
 
   if (!inWorkspace) return <Outlet />;
   return (

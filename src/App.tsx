@@ -24,6 +24,7 @@ import { WorkdayProvider } from './modules/timeclock/context/WorkdayProvider';
 import { ALL_MODULES, type ModuleKey } from './modules/workspace/lib/navigation';
 import MessengerPage from './modules/messenger/pages/MessengerPage';
 import RequestsRedirect from './modules/admin/pages/RequestsRedirect';
+import { EmployeesAdminGate } from './modules/admin/components/EmployeesAdminGate';
 
 const Index = lazy(() => import('./pages/Index'));
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'));
@@ -35,6 +36,7 @@ const CompanyFormPage = lazy(() => import('./modules/admin/pages/CompanyFormPage
 const LegacySharingRedirect = lazy(() => import('./modules/admin/pages/LegacySharingRedirect'));
 const EmployeesPage = lazy(() => import('./modules/admin/pages/EmployeesPage'));
 const EmployeeFormPage = lazy(() => import('./modules/admin/pages/EmployeeFormPage'));
+const PersonRecordPage = lazy(() => import('./modules/admin/pages/PersonRecordPage'));
 const CalendarPage = lazy(() => import('./modules/admin/pages/CalendarPage'));
 const SettingsPage = lazy(() => import('./modules/admin/pages/SettingsPage'));
 const BroadcastsPage = lazy(() => import('./modules/admin/pages/BroadcastsPage'));
@@ -189,6 +191,17 @@ const App = () => (
                     />
                     <Route path="/colaborador/pessoas" element={<PeoplePage />} />
                     <Route path="/colaborador/pessoas/:userId" element={<ColleagueProfilePage />} />
+                    {/* Ficha e criação de colaboradores dentro de Colaboradores: só para quem gere
+                    colaboradores (os outros voltam ao Diretório). Os segmentos fixos ganham a :userId. */}
+                    <Route element={<EmployeesAdminGate />}>
+                      <Route
+                        path="/colaborador/pessoas/ficha/:employeeId"
+                        element={<PersonRecordPage />}
+                      />
+                    </Route>
+                    <Route element={<EmployeesAdminGate requireCreate />}>
+                      <Route path="/colaborador/pessoas/novo" element={<PersonRecordPage />} />
+                    </Route>
                     <Route path="/colaborador/apreciacoes" element={<AppreciationsPage />} />
                     <Route path="/colaborador/email" element={<WebmailPage />} />
                     <Route path="/colaborador/tarefas" element={<TasksPage />} />

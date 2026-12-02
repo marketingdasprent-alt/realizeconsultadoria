@@ -249,10 +249,68 @@ describe('EmployeeRecordView', () => {
     expect(general.props).toMatchObject({ isEditMode: false, defaultCompanyId: 'c9' });
   });
 
-  it('passa onCreated e onBack ao separador Perfil', async () => {
-    const { onBack, onCreated } = renderView();
+  it('passa onBack ao separador Perfil e avisa onCreated e onChanged ao criar', async () => {
+    const onChanged = vi.fn();
+    const { onBack, onCreated } = renderView({ onChanged });
     await screen.findByTestId('painel-perfil');
     expect(general.props?.onBack).toBe(onBack);
-    expect(general.props?.onCreated).toBe(onCreated);
+    (general.props?.onCreated as (id: string) => void)('novo-id');
+    expect(onCreated).toHaveBeenCalledWith('novo-id');
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  describe('com separadores à frente e cabeçalho próprio', () => {
+    const leadingTabs = [
+      { value: 'sobre', label: 'Sobre', render: () => <div data-testid="painel-sobre" /> },
+    ];
+    const renderHeader = ({
+      employee,
+      onChanged,
+    }: {
+      employee: { name: string };
+      onChanged: () => void;
+    }) => (
+      <button type="button" onClick={onChanged}>
+        Cabeçalho próprio de {employee.name}
+      </button>
+    );
+
+    it('põe Sobre à frente, chama Ficha ao formulário e abre Sobre por omissão', async () => {
+      renderView({ leadingTabs, profileLabel: 'Ficha', renderHeader });
+      expect(await screen.findByTestId('painel-sobre')).toBeInTheDocument();
+      expect(tabNames().slice(0, 3)).toEqual(['Sobre', 'Ficha', 'Férias']);
+      expect(screen.queryByText('Cabeçalho de Ana Silva')).toBeNull();
+      expect(screen.getByText('Cabeçalho próprio de Ana Silva')).toBeInTheDocument();
+    });
+
+    it('?tab=perfil abre a Ficha e um tab desconhecido abre Sobre', async () => {
+      const first = render(
+        <EmployeeRecordView
+          employeeId="e1"
+          onBack={vi.fn()}
+          onCreated={vi.fn()}
+          tab="perfil"
+          leadingTabs={leadingTabs}
+        />
+      );
+      expect(await screen.findByTestId('painel-perfil')).toBeInTheDocument();
+      first.unmount();
+      renderView({ tab: 'xyz', leadingTabs });
+      expect(await screen.findByTestId('painel-sobre')).toBeInTheDocument();
+    });
+
+    it('o cabeçalho próprio avisa onChanged', async () => {
+      const onChanged = vi.fn();
+      renderView({ leadingTabs, renderHeader, onChanged });
+      await userEvent.click(await screen.findByText('Cabeçalho próprio de Ana Silva'));
+      expect(onChanged).toHaveBeenCalledTimes(1);
+    });
+
+    it('na criação não há separadores à frente', async () => {
+      renderView({ employeeId: undefined, leadingTabs });
+      expect(await screen.findByText('Novo colaborador')).toBeInTheDocument();
+      expect(screen.queryByTestId('painel-sobre')).toBeNull();
+      expect(screen.queryAllByRole('tab')).toHaveLength(0);
+    });
   });
 });

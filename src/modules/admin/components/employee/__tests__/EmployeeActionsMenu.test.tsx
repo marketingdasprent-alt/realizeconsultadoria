@@ -91,6 +91,12 @@ describe('EmployeeActionsMenu', () => {
     expect(items()).toEqual(['Avisos']);
   });
 
+  it('sem nenhuma ação permitida, o botão «Mais ações» nem aparece (não abre um menu vazio)', () => {
+    perms.allowed = new Set();
+    render(<EmployeeActionsMenu employee={ANA} onChanged={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Mais ações' })).not.toBeInTheDocument();
+  });
+
   it('sem outra empresa para onde mover, não oferece «Mover»', async () => {
     move.offer = false;
     await open();

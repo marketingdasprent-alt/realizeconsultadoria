@@ -69,6 +69,20 @@ export const employeeService = {
     }
   },
 
+  /** As fichas (id e conta) de uma conta que a base deixa ler, de qualquer empresa. */
+  listForUser: async (userId: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('employees')
+        .select('id, user_id')
+        .eq('user_id', userId);
+      if (error) throw error;
+      return { data: (data ?? []) as Array<{ id: string; user_id: string | null }>, error: null };
+    } catch (error) {
+      return { data: null, error };
+    }
+  },
+
   /**
    * Obter colaboradores de uma empresa específica
    */

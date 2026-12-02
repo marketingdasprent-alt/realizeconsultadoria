@@ -18,6 +18,8 @@ export interface PersonEntry {
   isSelf: boolean;
   /** Está no diretório de colegas do chat: só então há Mensagem e presença. */
   inChat: boolean;
+  /** A ficha foi lida: só então há ficha para abrir. Sem ela (quem só vê o próprio), o perfil de colega. */
+  hasRecord: boolean;
 }
 
 interface MergeInput {
@@ -32,14 +34,17 @@ interface MergeInput {
   teamEmployeeIds: ReadonlySet<string>;
   /** Fichas do próprio (conta unificada): nunca saem do alcance de equipa e contam como «eu». */
   ownEmployeeIds?: ReadonlySet<string>;
+  /** Empresa de quem vê: os colegas do chat são dela. */
+  viewerCompanyId?: string | null;
 }
 
 const byName = (a: PersonEntry, b: PersonEntry) => compareText(a.name, b.name);
 
 /**
- * Junta as fichas (que mandam, uma por `employeeId`) com os colegas do chat (que só dizem se há
- * Mensagem). Respeita a empresa ou grupo escolhido e, com alcance de equipa, só quem está abaixo na
- * chefia. O próprio entra marcado como `isSelf`.
+ * Junta as fichas (que mandam, uma por `employeeId`) com os colegas do chat (que dizem se há
+ * Mensagem). Quem a base não deixa ler a ficha (administrador só por grupo) continua a aparecer pelo
+ * chat, sem ficha para abrir. Respeita a empresa ou grupo escolhido e, com alcance de equipa, só
+ * quem está abaixo na chefia. O próprio entra marcado como `isSelf`.
  */
 export const mergePeople = ({
   employees,
@@ -49,6 +54,7 @@ export const mergePeople = ({
   teamOnly,
   teamEmployeeIds,
   ownEmployeeIds,
+  viewerCompanyId = null,
 }: MergeInput): PersonEntry[] => {
   const inChat = new Set(chatPeople.map(person => person.employeeId));
   const seen = new Set<string>();
@@ -57,10 +63,10 @@ export const mergePeople = ({
     seen.add(employee.id);
     return true;
   });
-  return filterByScope(unique, scopeIds, employee => employee.company_id)
-    .filter(
-      employee => !teamOnly || teamEmployeeIds.has(employee.id) || ownEmployeeIds?.has(employee.id)
-    )
+  const inTeam = (employeeId: string) =>
+    !teamOnly || teamEmployeeIds.has(employeeId) || !!ownEmployeeIds?.has(employeeId);
+  const records = filterByScope(unique, scopeIds, employee => employee.company_id)
+    .filter(employee => inTeam(employee.id))
     .map(
       (employee): PersonEntry => ({
         employeeId: employee.id,
@@ -76,27 +82,35 @@ export const mergePeople = ({
           (!!employee.user_id && employee.user_id === selfUserId) ||
           !!ownEmployeeIds?.has(employee.id),
         inChat: inChat.has(employee.id),
+        hasRecord: true,
       })
-    )
-    .sort(byName);
+    );
+  // Colegas do chat sem ficha lida: valem se a empresa deles (a de quem vê) está no alcance escolhido
+  const chatInScope = !scopeIds || (!!viewerCompanyId && scopeIds.has(viewerCompanyId));
+  const chatSeen = new Set<string>();
+  const chatOnly = chatInScope
+    ? chatPeople
+        .filter(person => {
+          if (seen.has(person.employeeId) || chatSeen.has(person.employeeId)) return false;
+          chatSeen.add(person.employeeId);
+          return inTeam(person.employeeId);
+        })
+        .map(
+          (person): PersonEntry => ({
+            employeeId: person.employeeId,
+            userId: person.userId,
+            name: person.name,
+            position: person.position,
+            department: person.department,
+            companyId: null,
+            companyName: null,
+            isActive: true,
+            hasAccount: true,
+            isSelf: false,
+            inChat: true,
+            hasRecord: false,
+          })
+        )
+    : [];
+  return [...records, ...chatOnly].sort(byName);
 };
-
-/** Enquanto as fichas carregam: os colegas do chat, como o Diretório de sempre. */
-export const peopleFromChat = (chatPeople: readonly DirectoryPerson[]): PersonEntry[] =>
-  chatPeople
-    .map(
-      (person): PersonEntry => ({
-        employeeId: person.employeeId,
-        userId: person.userId,
-        name: person.name,
-        position: person.position,
-        department: person.department,
-        companyId: null,
-        companyName: null,
-        isActive: true,
-        hasAccount: true,
-        isSelf: false,
-        inChat: true,
-      })
-    )
-    .sort(byName);

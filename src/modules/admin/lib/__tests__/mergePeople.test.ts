@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DirectoryPerson } from '@/modules/messenger/types';
 import type { DirectoryEmployee } from '../../services/employeeService';
-import { mergePeople, peopleFromChat } from '../mergePeople';
+import { mergePeople } from '../mergePeople';
 
 const emp = (over: Partial<DirectoryEmployee> & { id: string }): DirectoryEmployee => ({
   user_id: `u-${over.id}`,
@@ -151,15 +151,66 @@ describe('mergePeople', () => {
   });
 });
 
-describe('peopleFromChat', () => {
-  it('dá os colegas do chat como o Diretório de sempre (ativos, com conta, com Mensagem)', () => {
-    const result = peopleFromChat([chat('b'), chat('a')]);
-    expect(result.map(p => p.employeeId)).toEqual(['a', 'b']);
-    expect(result[0]).toMatchObject({
-      isActive: true,
-      hasAccount: true,
-      inChat: true,
-      isSelf: false,
+describe('mergePeople: colegas do chat sem ficha lida (administrador só por grupo)', () => {
+  // A base só deixa este administrador ler a própria ficha: os colegas vêm do chat
+  const onlyOwn = {
+    ...base,
+    selfUserId: 'u-eu',
+    viewerCompanyId: 'c1',
+    employees: [emp({ id: 'eu', user_id: 'u-eu' })],
+    chatPeople: [chat('b'), chat('a')],
+  };
+
+  it('continuam a aparecer, sem ficha para abrir, com Mensagem', () => {
+    const result = mergePeople(onlyOwn);
+    expect(result.map(p => [p.employeeId, p.hasRecord, p.inChat])).toEqual([
+      ['a', false, true],
+      ['b', false, true],
+      ['eu', true, false],
+    ]);
+    expect(result[0]).toMatchObject({ isActive: true, hasAccount: true, isSelf: false });
+  });
+
+  it('só as fichas lidas têm ficha para abrir', () => {
+    const result = mergePeople({
+      ...onlyOwn,
+      employees: [emp({ id: 'eu', user_id: 'u-eu' }), emp({ id: 'a' })],
     });
+    expect(result.map(p => [p.employeeId, p.hasRecord])).toEqual([
+      ['a', true],
+      ['b', false],
+      ['eu', true],
+    ]);
+  });
+
+  it('sem fichas lidas (ainda a carregar ou com erro) dá os colegas do chat como sempre', () => {
+    const result = mergePeople({ ...onlyOwn, employees: [] });
+    expect(result.map(p => p.employeeId)).toEqual(['a', 'b']);
+  });
+
+  it('não repete um colega do chat', () => {
+    const result = mergePeople({ ...onlyOwn, chatPeople: [chat('a'), chat('a')] });
+    expect(result.filter(p => p.employeeId === 'a')).toHaveLength(1);
+  });
+
+  it('com empresa escolhida diferente da de quem vê, os colegas do chat não entram', () => {
+    expect(mergePeople({ ...onlyOwn, scopeIds: new Set(['c2']) }).map(p => p.employeeId)).toEqual(
+      []
+    );
+    expect(mergePeople({ ...onlyOwn, scopeIds: new Set(['c1']) }).map(p => p.employeeId)).toEqual([
+      'a',
+      'b',
+      'eu',
+    ]);
+  });
+
+  it('com alcance de equipa, só a equipa (e o próprio) também entre os colegas do chat', () => {
+    const result = mergePeople({
+      ...onlyOwn,
+      teamOnly: true,
+      teamEmployeeIds: new Set(['b']),
+      ownEmployeeIds: new Set(['eu']),
+    });
+    expect(result.map(p => p.employeeId)).toEqual(['b', 'eu']);
   });
 });

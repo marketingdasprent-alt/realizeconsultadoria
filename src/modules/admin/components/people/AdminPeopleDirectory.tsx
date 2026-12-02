@@ -12,13 +12,13 @@ import { useDirectory } from '@/modules/social/hooks/useDirectory';
 import { useOpenChat } from '@/modules/social/hooks/useOpenChat';
 import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
-import { CompanyScopeProvider, useCompanyScope } from '../../context/CompanyScopeContext';
+import { useCompanyScope } from '../../context/CompanyScopeContext';
 import { ADMIN_PEOPLE_KEY, useAdminPeople } from '../../hooks/useAdminPeople';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
 import { useEmployeeDeletion } from '../../hooks/useEmployeeDeletion';
 import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
 import { SCOPE_ALL, companyScope, groupScope } from '../../lib/companyScope';
-import { mergePeople, peopleFromChat } from '../../lib/mergePeople';
+import { mergePeople } from '../../lib/mergePeople';
 import { AdminPersonCard } from './AdminPersonCard';
 import { AdminPersonContextMenu } from './AdminPersonContextMenu';
 import { useAdminTheme } from '@/components/layout/useAdminTheme';
@@ -46,16 +46,12 @@ const AdminPeopleDirectory: React.FC = () => {
   const permissions = useAdminPermissions();
   if (permissions.isLoading) return <Loading />;
   if (!permissions.canView('employees')) return <ColleaguesDirectory />;
-  // O âmbito (empresa ou grupo) é o mesmo da área de administração: aqui escolhe-se nos filtros.
-  return (
-    <CompanyScopeProvider>
-      <AdminDirectoryBody permissions={permissions} />
-    </CompanyScopeProvider>
-  );
+  // O âmbito (empresa ou grupo) é o do menu da área de sessão (AppShell): aqui escolhe-se nos filtros.
+  return <AdminDirectoryBody permissions={permissions} />;
 };
 
 const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permissions }) => {
-  const { user } = useWorkspace();
+  const { user, basePath } = useWorkspace();
   const { canExecuteTopic, canExecuteTopicFor, scopeOf, teamEmployeeIds, ownEmployeeIds } =
     permissions;
   const scope = useCompanyScope();
@@ -105,18 +101,26 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   // Enquanto as fichas chegam (ou se falharem), os colegas do chat, como o Diretório de sempre
   const entries = useMemo(
     () =>
-      people.data
-        ? mergePeople({
-            employees: people.data,
-            chatPeople: colleagues,
-            selfUserId: user.userId,
-            scopeIds: scope.ids,
-            teamOnly,
-            teamEmployeeIds,
-            ownEmployeeIds: ownIds,
-          })
-        : peopleFromChat(colleagues),
-    [people.data, colleagues, user.userId, scope.ids, teamOnly, teamEmployeeIds, ownIds]
+      mergePeople({
+        employees: people.data ?? [],
+        chatPeople: colleagues,
+        selfUserId: user.userId,
+        scopeIds: scope.ids,
+        teamOnly,
+        teamEmployeeIds,
+        ownEmployeeIds: ownIds,
+        viewerCompanyId: user.companyId,
+      }),
+    [
+      people.data,
+      colleagues,
+      user.userId,
+      user.companyId,
+      scope.ids,
+      teamOnly,
+      teamEmployeeIds,
+      ownIds,
+    ]
   );
 
   const labels = useMemo(() => canonicalLabels(entries.map(p => p.department)), [entries]);
@@ -133,7 +137,7 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const inactive = entries.filter(p => !p.isActive).length;
   const showCompany = new Set(entries.map(p => p.companyId).filter(Boolean)).size > 1;
   // Só há «a carregar» quando nem as fichas nem os colegas do chat chegaram
-  const loading = people.isPending && !people.isError && chatLoading;
+  const loading = people.isPending && !people.isError && (chatLoading || entries.length === 0);
   const active = entries.length - inactive;
 
   return (
@@ -249,14 +253,23 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
       ) : (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map(person => {
-            const recordPath = routes.record(person.employeeId);
+            const status =
+              person.inChat && person.userId && messenger?.isOnline(person.userId)
+                ? 'online'
+                : undefined;
+            const message = () => person.userId && openChat(person.userId);
+            // Sem ficha lida (só se vê o próprio): o perfil de colega, como sempre, sem menu de gestão
+            const recordPath = person.hasRecord
+              ? routes.record(person.employeeId)
+              : `${basePath}/pessoas/${person.userId}`;
             return (
               <AdminPersonContextMenu
                 key={person.employeeId}
                 person={person}
                 recordPath={recordPath}
+                disabled={!person.hasRecord}
                 onOpenRecord={() => navigate(recordPath)}
-                onMessage={() => person.userId && openChat(person.userId)}
+                onMessage={message}
                 onDelete={
                   !person.isSelf && canExecuteTopicFor('employees', 'delete', person.employeeId)
                     ? () => deletion.setTarget({ employeeId: person.employeeId, name: person.name })
@@ -267,15 +280,9 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
                   person={person}
                   to={recordPath}
                   avatarSrc={avatarOf(person.userId)}
-                  status={
-                    person.inChat && person.userId
-                      ? messenger?.isOnline(person.userId)
-                        ? 'online'
-                        : undefined
-                      : undefined
-                  }
+                  status={status}
                   showCompany={showCompany}
-                  onMessage={() => person.userId && openChat(person.userId)}
+                  onMessage={message}
                 />
               </AdminPersonContextMenu>
             );

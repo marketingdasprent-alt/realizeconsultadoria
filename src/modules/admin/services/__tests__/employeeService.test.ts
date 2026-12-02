@@ -72,6 +72,31 @@ describe('employeeService', () => {
     });
   });
 
+  describe('listForUser', () => {
+    it('pede as fichas da conta, de qualquer empresa', async () => {
+      const query = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockResolvedValue({ data: [{ id: 'e1', user_id: 'u1' }], error: null }),
+      };
+      vi.mocked(supabase.from).mockReturnValue(query as never);
+      const result = await employeeService.listForUser('u1');
+      expect(supabase.from).toHaveBeenCalledWith('employees');
+      expect(query.select).toHaveBeenCalledWith('id, user_id');
+      expect(query.eq).toHaveBeenCalledWith('user_id', 'u1');
+      expect(result).toEqual({ data: [{ id: 'e1', user_id: 'u1' }], error: null });
+    });
+
+    it('devolve o erro em vez de rebentar', async () => {
+      const failure = new Error('rls');
+      const query = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockResolvedValue({ data: null, error: failure }),
+      };
+      vi.mocked(supabase.from).mockReturnValue(query as never);
+      expect(await employeeService.listForUser('u1')).toEqual({ data: null, error: failure });
+    });
+  });
+
   describe('createWithPassword', () => {
     it('deve criar colaborador com sucesso e retornar dados', async () => {
       const mockEmployee = { id: 'emp-1', name: 'João Silva', email: 'joao@empresa.pt' };

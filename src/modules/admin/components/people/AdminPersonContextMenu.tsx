@@ -23,6 +23,8 @@ interface AdminPersonContextMenuProps {
   onMessage: () => void;
   /** Só com permissão para eliminar esta ficha (alcance incluído). */
   onDelete?: () => void;
+  /** Sem ficha lida não há menu de gestão: o cartão fica igual, sem menu (e sem remontar ao chegar a ficha). */
+  disabled?: boolean;
   /** O cartão da pessoa. */
   children: React.ReactElement;
 }
@@ -39,6 +41,7 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
   onOpenRecord,
   onMessage,
   onDelete,
+  disabled = false,
   children,
 }) => {
   const [access, setAccess] = useState<PersonAccessTab | null>(null);
@@ -52,7 +55,9 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
           open && person.userId && prefetchPersonAccess(queryClient, person.userId)
         }
       >
-        <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+        <ContextMenuTrigger asChild disabled={disabled}>
+          {children}
+        </ContextMenuTrigger>
         <ContextMenuContent className="w-60 rounded-xl">
           <ContextMenuItem onSelect={onOpenRecord} className="gap-2">
             <User className={ICON} /> Ver ficha
@@ -97,7 +102,7 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
           )}
         </ContextMenuContent>
       </ContextMenu>
-      {person.userId && (
+      {!disabled && person.userId && (
         <PersonAccessDialog
           person={access ? { userId: person.userId, name: person.name } : null}
           tab={access ?? 'folders'}

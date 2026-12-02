@@ -66,7 +66,10 @@ vi.mock('@/modules/messenger/context/useMessengerApi', () => ({
   useOptionalMessenger: () => null,
 }));
 vi.mock('@/modules/workspace/context/workspaceContext', () => ({
-  useWorkspace: () => ({ user: { userId: 'u-eu', companyId: 'c1', name: 'Eu' } }),
+  useWorkspace: () => ({
+    user: { userId: 'u-eu', companyId: 'c1', name: 'Eu' },
+    basePath: '/colaborador',
+  }),
 }));
 vi.mock('@/modules/workspace/components/UserAvatar', () => ({
   UserAvatar: ({ name }: { name: string }) => <span aria-hidden>{name.slice(0, 1)}</span>,
@@ -179,6 +182,42 @@ describe('AdminPeopleDirectory', () => {
       'href',
       '/colaborador/pessoas/ficha/a'
     );
+  });
+
+  describe('administrador só por grupo (a base só deixa ler a própria ficha)', () => {
+    beforeEach(() => {
+      mocks.people.data = [emp({ id: 'd', name: 'Eu Próprio', user_id: 'u-eu' })];
+      mocks.chat.colleagues = [
+        { userId: 'u-a', employeeId: 'a', name: 'Ana', position: null, department: null },
+        { userId: 'u-b', employeeId: 'b', name: 'Rui', position: null, department: null },
+      ];
+    });
+
+    it('continua a ver os colegas, com Mensagem e ligação ao perfil de colega', async () => {
+      renderPage();
+      expect(screen.getByText('Ana')).toBeInTheDocument();
+      expect(screen.getByText('Rui')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Ana/ })).toHaveAttribute(
+        'href',
+        '/colaborador/pessoas/u-a'
+      );
+      await userEvent.click(screen.getByLabelText('Mensagem para Rui'));
+      expect(mocks.openChat).toHaveBeenCalledWith('u-b');
+    });
+
+    it('a própria ficha continua a abrir a ficha', () => {
+      renderPage();
+      expect(screen.getByRole('link', { name: /Eu Próprio/ })).toHaveAttribute(
+        'href',
+        '/colaborador/pessoas/ficha/d'
+      );
+    });
+
+    it('um colega sem ficha lida não tem menu de gestão (nem Eliminar)', () => {
+      renderPage();
+      fireEvent.contextMenu(screen.getByText('Ana'));
+      expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
+    });
   });
 
   it('só há botão de Mensagem para quem está no chat e não é o próprio', () => {
@@ -314,6 +353,16 @@ describe('AdminPeopleDirectory', () => {
     mocks.people.isPending = true;
     mocks.chat.colleagues = [];
     mocks.chat.isLoading = true;
+    renderPage();
+    expect(screen.getByRole('status', { name: 'A carregar' })).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum colega encontrado.')).not.toBeInTheDocument();
+  });
+
+  it('com o chat vazio e as fichas ainda a chegar mostra «a carregar», não «nenhum colega»', () => {
+    mocks.people.data = undefined;
+    mocks.people.isPending = true;
+    mocks.chat.colleagues = [];
+    mocks.chat.isLoading = false;
     renderPage();
     expect(screen.getByRole('status', { name: 'A carregar' })).toBeInTheDocument();
     expect(screen.queryByText('Nenhum colega encontrado.')).not.toBeInTheDocument();

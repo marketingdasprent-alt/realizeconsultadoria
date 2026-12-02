@@ -44,9 +44,12 @@ export const EmployeeActionsMenu = ({ employee, onChanged }: EmployeeActionsMenu
   const [moveOpen, setMoveOpen] = useState(false);
   const moveAccess = useMoveAccess();
   // Só quem administra a empresa atual da ficha, e se houver outra empresa para onde mover.
-  const canMove =
-    canExecuteTopic('employees', 'edit') && employee.is_active && moveAccess.canOfferMove(employee);
+  const canEdit = canExecuteTopic('employees', 'edit');
+  const canMove = canEdit && employee.is_active && moveAccess.canOfferMove(employee);
   const canResetPassword = canExecuteTopic('employees', 'reset_password');
+  const canNotify = canExecuteTopic('employees', 'notifications');
+  // Sem nenhuma ação permitida, o botão não aparece (abriria um menu vazio)
+  if (!canNotify && !canResetPassword && !canEdit) return null; // «mover» também exige editar
 
   return (
     <>
@@ -61,7 +64,7 @@ export const EmployeeActionsMenu = ({ employee, onChanged }: EmployeeActionsMenu
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          {canExecuteTopic('employees', 'notifications') && (
+          {canNotify && (
             <DropdownMenuItem onClick={() => setNoticesOpen(true)}>
               <AlertTriangle className="mr-2 h-4 w-4" /> Avisos
             </DropdownMenuItem>
@@ -86,7 +89,7 @@ export const EmployeeActionsMenu = ({ employee, onChanged }: EmployeeActionsMenu
               <ArrowRightLeft className="mr-2 h-4 w-4" /> Mover para empresa…
             </DropdownMenuItem>
           )}
-          {canExecuteTopic('employees', 'edit') && (
+          {canEdit && (
             <DropdownMenuItem onClick={actions.toggleStatus} disabled={actions.isToggling}>
               {employee.is_active ? (
                 <>

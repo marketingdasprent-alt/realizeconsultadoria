@@ -72,8 +72,11 @@ export const accessService = {
 
   /**
    * Obtém a role principal do usuário.
-   * Tenta primeiro na tabela user_roles, depois verifica se é admin pelos grupos,
-   * e finalmente verifica se é um colaborador. Com `preferEmployee` (área do colaborador)
+   * Ordem: papel 'admin' em user_roles; admin pelos grupos (ou super admin); administrador de
+   * empresa (pertença admin ativa, da sessão atual: o RPC usa auth.uid(), por isso o `userId`
+   * tem de ser o da sessão); o papel guardado em user_roles ('employee'...); e por fim a ficha
+   * de colaborador. Assim quem foi promovido a administrador de empresa ou a super admin entra
+   * na administração mesmo com a linha 'employee'. Com `preferEmployee` (área do colaborador)
    * vê primeiro se é colaborador: quem é colaborador e admin na mesma conta entra como
    * colaborador no Workspace e como admin no admin.
    *
@@ -111,9 +114,14 @@ export const accessService = {
 
       if (isTransientQueryError(roles.status, roles.error))
         return { data: null, error: roles.error };
-      if (roles.data?.role) {
-        return { data: roles.data.role, error: null };
+      // Só o papel 'admin' decide já. Quem tem apenas 'employee' (ou 'company_admin') pode ser
+      // também administrador de empresa, super admin ou membro de um grupo, o que se vê a seguir.
+      // Antes a linha 'employee' encerrava a pesquisa e um colaborador promovido a administrador
+      // de empresa (ou a super admin) entrava como simples colaborador, sem acesso à administração.
+      if (roles.data?.role === 'admin') {
+        return { data: 'admin', error: null };
       }
+      const ownRole = roles.data?.role ?? null;
 
       // 2. Fallback: Verificar se é admin pelo sistema de grupos
       // Usamos get_admin_permissions porque é SECURITY DEFINER e ignora RLS
@@ -133,7 +141,9 @@ export const accessService = {
       if (companyAdmin.transient) return { data: null, error: companyAdmin.error };
       if (companyAdmin.data) return { data: 'admin', error: null };
 
-      // 3. Fallback: Verificar se é um colaborador (com preferEmployee já se viu)
+      // 3. Sem poderes de administração: vale o papel guardado ('employee'...)
+      if (ownRole) return { data: ownRole, error: null };
+      // Fallback: Verificar se é um colaborador (com preferEmployee já se viu)
       if (preferEmployee) return { data: null, error: null };
       const employee = await findEmployee();
 

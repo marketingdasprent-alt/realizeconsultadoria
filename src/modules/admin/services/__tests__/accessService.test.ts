@@ -159,6 +159,110 @@ describe('accessService.getUserRole', () => {
     expect(result).toEqual({ data: 'employee', error: null });
   });
 
+  describe('colaborador promovido a administrador (só tem o papel employee)', () => {
+    /** Uma resposta por função RPC: permissões de grupo e empresas que a pessoa administra. */
+    const mockRpcByName = (results: Record<string, QueryResult>) => {
+      vi.mocked(supabase.rpc).mockImplementation(((fn: string) =>
+        Promise.resolve(results[fn] ?? ok([]))) as unknown as typeof supabase.rpc);
+    };
+
+    it('administrador de uma empresa entra como admin, apesar da linha employee', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }), employees: ok({ id: 'emp-1' }) });
+      mockRpcByName({ get_admin_permissions: ok([]), rz_my_admin_company_ids: ok(['company-1']) });
+
+      const result = await accessService.getUserRole('user-1');
+
+      expect(result).toEqual({ data: 'admin', error: null });
+    });
+
+    it('super admin (módulos em get_admin_permissions) entra como admin', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }), employees: ok({ id: 'emp-1' }) });
+      mockRpcByName({
+        get_admin_permissions: ok([{ module_key: 'companies' }]),
+        rz_my_admin_company_ids: ok([]),
+      });
+
+      const result = await accessService.getUserRole('user-1');
+
+      expect(result).toEqual({ data: 'admin', error: null });
+    });
+
+    it('colaborador sem poderes continua colaborador, sem consultar a ficha', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }), employees: ok({ id: 'emp-1' }) });
+      mockRpcByName({ get_admin_permissions: ok([]), rz_my_admin_company_ids: ok([]) });
+
+      const result = await accessService.getUserRole('user-1');
+
+      expect(result).toEqual({ data: 'employee', error: null });
+      expect(tablesQueried()).toEqual(['user_roles']);
+    });
+
+    it('falha de rede ao ver as empresas devolve erro, não «colaborador»', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }) });
+      mockRpcByName({ get_admin_permissions: ok([]), rz_my_admin_company_ids: schemaNotLoaded });
+
+      const result = await accessService.getUserRole('user-1');
+
+      expect(result.data).toBeNull();
+      expect(result.error).toEqual(schemaNotLoaded.error);
+    });
+
+    it('com o papel company_admin: admin se administra empresas, senão fica com o papel guardado', async () => {
+      mockTables({ user_roles: ok({ role: 'company_admin' }) });
+      mockRpcByName({ get_admin_permissions: ok([]), rz_my_admin_company_ids: ok(['company-1']) });
+      expect(await accessService.getUserRole('user-1')).toEqual({ data: 'admin', error: null });
+
+      mockRpcByName({ get_admin_permissions: ok([]), rz_my_admin_company_ids: ok([]) });
+      expect(await accessService.getUserRole('user-1')).toEqual({
+        data: 'company_admin',
+        error: null,
+      });
+    });
+
+    it('falha de rede nos grupos, com a linha employee, devolve erro (não «colaborador»)', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }) });
+      mockRpcByName({ get_admin_permissions: schemaNotLoaded });
+
+      const result = await accessService.getUserRole('user-1');
+
+      expect(result.data).toBeNull();
+      expect(result.error).toEqual(schemaNotLoaded.error);
+    });
+
+    it('erro permanente ao ver as empresas (função em falta) deixa-o como colaborador', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }) });
+      mockRpcByName({
+        get_admin_permissions: ok([]),
+        rz_my_admin_company_ids: {
+          data: null,
+          error: { code: 'PGRST202', message: 'not found' },
+          status: 404,
+        },
+      });
+
+      expect(await accessService.getUserRole('user-1')).toEqual({ data: 'employee', error: null });
+    });
+
+    it('quem tem o papel admin não consulta grupos nem empresas', async () => {
+      mockTables({ user_roles: ok({ role: 'admin' }) });
+      mockRpcByName({});
+
+      await accessService.getUserRole('user-1');
+
+      expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+
+    it('na área do colaborador continua a entrar como colaborador', async () => {
+      mockTables({ user_roles: ok({ role: 'employee' }), employees: ok({ id: 'emp-1' }) });
+      mockRpcByName({ rz_my_admin_company_ids: ok(['company-1']) });
+
+      const result = await accessService.getUserRole('user-1', { preferEmployee: true });
+
+      expect(result).toEqual({ data: 'employee', error: null });
+      expect(supabase.rpc).not.toHaveBeenCalled();
+    });
+  });
+
   it('exceção inesperada devolve erro', async () => {
     const failure = new Error('boom');
     vi.mocked(supabase.from).mockImplementation(() => {

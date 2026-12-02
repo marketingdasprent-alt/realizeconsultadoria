@@ -1,42 +1,37 @@
 import React from 'react';
-import { ShieldCheck, UserRound } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
+import { usePersonAvatars } from '../../hooks/usePersonAvatars';
 import { useCompanyViewers } from '../../hooks/useSharing';
 import { viewerKindLabel, type CompanyViewer } from '../../lib/sharing';
 import { QueryState } from './QueryState';
 
-const Person: React.FC<{ viewer: CompanyViewer }> = ({ viewer }) => (
-  // min-w-0: sem isto, um email comprido alargava o cartão para lá do ecrã (grelha e flex).
-  // No telemóvel a etiqueta fica por baixo do nome; a partir de sm, ao lado.
-  <li className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-3">
-    <div className="flex min-w-0 flex-1 items-center gap-3">
-      <span
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-        aria-hidden
-      >
-        {viewer.kind === 'super_admin' ? (
-          <ShieldCheck className="h-5 w-5" />
-        ) : (
-          <UserRound className="h-5 w-5" />
-        )}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium" title={viewer.name}>
-          {viewer.name}
-        </p>
-        <p className="truncate text-xs text-muted-foreground" title={viewer.email}>
-          {viewer.email}
-        </p>
+const Person: React.FC<{ viewer: CompanyViewer }> = ({ viewer }) => {
+  const avatarOf = usePersonAvatars();
+  return (
+    // min-w-0: sem isto, um email comprido alargava o cartão para lá do ecrã (grelha e flex).
+    // No telemóvel a etiqueta fica por baixo do nome; a partir de sm, ao lado.
+    <li className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <UserAvatar name={viewer.name} src={avatarOf(viewer.user_id)} size="md" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium" title={viewer.name}>
+            {viewer.name}
+          </p>
+          <p className="truncate text-xs text-muted-foreground" title={viewer.email}>
+            {viewer.email}
+          </p>
+        </div>
       </div>
-    </div>
-    <Badge
-      variant={viewer.kind === 'super_admin' ? 'default' : 'secondary'}
-      className="self-start whitespace-nowrap sm:shrink-0 sm:self-center"
-    >
-      {viewerKindLabel(viewer.kind)}
-    </Badge>
-  </li>
-);
+      <Badge
+        variant={viewer.kind === 'super_admin' ? 'default' : 'secondary'}
+        className="self-start whitespace-nowrap sm:shrink-0 sm:self-center"
+      >
+        {viewerKindLabel(viewer.kind)}
+      </Badge>
+    </li>
+  );
+};
 
 /**
  * "Quem pode ver esta empresa": a transparência de quem tem poder sobre os dados dela. A equipa

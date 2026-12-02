@@ -1,8 +1,10 @@
 import React, { useId, useMemo, useState } from 'react';
-import { ArrowRightLeft, Loader2, Search, UserPlus, UserRound } from 'lucide-react';
+import { ArrowRightLeft, Loader2, Search, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
+import { usePersonAvatars } from '../hooks/usePersonAvatars';
 import { QueryState } from './sharing/QueryState';
 import { CompanyEmployeePicker } from './CompanyEmployeePicker';
 import { MoveEmployeesDialog, type MoveSubject } from './employees/MoveEmployeesDialog';
@@ -28,15 +30,11 @@ const EmployeeRow: React.FC<{
   onMove: (employee: CompanyEmployee) => void;
 }> = ({ employee, canMove, onMove }) => {
   const detail = [employee.position, employee.department].filter(Boolean).join(' · ');
+  const avatarOf = usePersonAvatars();
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-          aria-hidden
-        >
-          <UserRound className="h-4 w-4" />
-        </span>
+        <UserAvatar name={employee.name} src={avatarOf(employee.user_id)} size="sm" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium" title={employee.name}>
             {employee.name}

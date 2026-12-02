@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   },
   run: vi.fn(),
   viewersRefetch: vi.fn(),
+  photos: {} as Record<string, string>,
 }));
 
 vi.mock('@/hooks/useAdminPermissions', () => ({
@@ -28,6 +29,32 @@ vi.mock('../../hooks/useCompanyMembership', () => ({
 }));
 vi.mock('../../hooks/useSharing', () => ({
   useCompanyViewers: () => ({ ...mocks.viewers, refetch: mocks.viewersRefetch }),
+}));
+vi.mock('../../hooks/usePersonAvatars', () => ({
+  usePersonAvatars: () => (userId: string | null | undefined) =>
+    (userId && mocks.photos[userId]) || null,
+}));
+// O avatar real consulta o diretório (react-query); aqui só interessa a fotografia que recebe.
+vi.mock('@/modules/workspace/components/UserAvatar', () => ({
+  UserAvatar: ({ name, src }: { name: string; src?: string | null }) =>
+    src ? (
+      <img data-testid="avatar" alt="" src={src} />
+    ) : (
+      <span data-testid="avatar">{name[0]}</span>
+    ),
+}));
+vi.mock('../../hooks/usePersonAvatars', () => ({
+  usePersonAvatars: () => (userId: string | null | undefined) =>
+    (userId && mocks.photos[userId]) || null,
+}));
+// O avatar real consulta o diretório (react-query); aqui só interessa a fotografia que recebe.
+vi.mock('@/modules/workspace/components/UserAvatar', () => ({
+  UserAvatar: ({ name, src }: { name: string; src?: string | null }) =>
+    src ? (
+      <img data-testid="avatar" alt="" src={src} />
+    ) : (
+      <span data-testid="avatar">{name[0]}</span>
+    ),
 }));
 vi.mock('../sharing/ReauthDialog', () => ({ ReauthDialog: () => null }));
 vi.mock('../../services/companyMembershipService', () => ({
@@ -87,10 +114,36 @@ describe('CompanyAdminsSection', () => {
     vi.clearAllMocks();
     mocks.isSuperAdmin = false;
     mocks.viewers = { data: undefined, isLoading: false, error: null };
+    mocks.photos = {};
     mocks.access = {
       isLoading: false,
       companies: [{ company_id: 'c1', name: 'Acme Lda', role: 'admin' }],
     };
+  });
+
+  describe('fotografia', () => {
+    it('mostra a fotografia da pessoa em vez de um ícone, nos administradores e na equipa da plataforma', () => {
+      mocks.photos = {
+        u1: 'https://cdn.test/avatars/joana.webp',
+        u2: 'https://cdn.test/avatars/ana.webp',
+      };
+      renderSection([OWN_ADMIN, PLATFORM]);
+      expect(row('Joana Pires').getByTestId('avatar')).toHaveAttribute(
+        'src',
+        'https://cdn.test/avatars/joana.webp'
+      );
+      expect(row('Ana Silva').getByTestId('avatar')).toHaveAttribute(
+        'src',
+        'https://cdn.test/avatars/ana.webp'
+      );
+    });
+
+    it('sem fotografia mostra as iniciais (e não a foto de outra pessoa)', () => {
+      mocks.photos = { u1: 'https://cdn.test/avatars/joana.webp' };
+      renderSection([OWN_ADMIN, SECOND_ADMIN]);
+      expect(row('Pedro Lima').getByTestId('avatar')).toHaveTextContent('P');
+      expect(row('Pedro Lima').getByTestId('avatar')).not.toHaveAttribute('src');
+    });
   });
 
   describe('acesso à secção', () => {

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Briefcase, HardHat, KeyRound, Laptop, Loader2, UserRound, Wallet } from 'lucide-react';
@@ -20,7 +19,6 @@ import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocum
 import { slotStates, type RegistrationSlot } from '../../lib/registrationSlots';
 import { buildEmployeeDetails } from '../../lib/employeeDetails';
 import { useMoveAccess } from '../../hooks/useCompanyMembership';
-import { useEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
 import { MoveEmployeesDialog } from '../employees/MoveEmployeesDialog';
 import { InlineDocumentSlot } from './files/InlineDocumentSlot';
 import { FormSection } from './FormSection';
@@ -76,6 +74,8 @@ interface EmployeeGeneralTabProps {
   /** Depois de mover o colaborador de empresa (para voltar a ler a ficha). */
   onMoved?: () => void;
   onCreated: (employeeId: string) => void;
+  /** Voltar (Cancelar, Voltar ou criar sem ficha para abrir): decidido por quem usa o separador. */
+  onBack: () => void;
   /** Só com alcance de equipa (criar ou editar limitado a "Só a minha equipa"). */
   managerScope?: ManagerScope | null;
 }
@@ -132,10 +132,9 @@ const EmployeeGeneralTab = ({
   onSaved,
   onMoved,
   onCreated,
+  onBack,
   managerScope,
 }: EmployeeGeneralTabProps) => {
-  const navigate = useNavigate();
-  const routes = useEmployeeRoutes();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attachFor, setAttachFor] = useState<RegistrationSlot | null>(null);
@@ -286,7 +285,7 @@ const EmployeeGeneralTab = ({
         variant: created?.emailSent ? 'default' : 'destructive',
       });
       if (created?.employeeId) onCreated(created.employeeId);
-      else navigate(routes.list);
+      else onBack();
     } catch (error: unknown) {
       toast({
         title: 'Erro',
@@ -388,12 +387,7 @@ const EmployeeGeneralTab = ({
           <p className="min-w-0 flex-1 truncate text-[13px] text-rz-muted">
             {formState.isDirty ? 'Tem alterações por guardar.' : 'Sem alterações.'}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="rounded-full"
-            onClick={() => navigate(routes.list)}
-          >
+          <Button type="button" variant="outline" className="rounded-full" onClick={onBack}>
             {isEditMode ? 'Voltar' : 'Cancelar'}
           </Button>
           <Button type="submit" className="rounded-full" disabled={isSubmitting}>

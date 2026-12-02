@@ -81,6 +81,22 @@ describe('CompanyLogo', () => {
     expect(classes).toEqual(expect.arrayContaining([h, min, max, 'w-fit']));
   });
 
+  it('nas caixas pequenas a margem à volta do logo é mínima; na grande é maior', () => {
+    const small = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="md" />);
+    expect(image(small.container)?.className.split(/\s+/)).toContain('p-0.5');
+    const large = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="lg" />);
+    expect(image(large.container)?.className.split(/\s+/)).toContain('p-1');
+  });
+
+  it('uma className de fora pode baixar a largura máxima da caixa', () => {
+    const { container } = render(
+      <CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="md" className="max-w-14" />
+    );
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toContain('max-w-14');
+    expect(classes).not.toContain('max-w-28');
+  });
+
   it('se a imagem falha, a caixa volta a ser um quadrado com as iniciais', () => {
     const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="lg" />);
     fireEvent.error(image(container) as HTMLImageElement);

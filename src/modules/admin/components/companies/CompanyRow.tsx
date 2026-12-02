@@ -69,8 +69,13 @@ export const CompanyRow: React.FC<CompanyRowProps> = ({
       <TableCell className="font-medium">
         <div className="flex items-center gap-3">
           {/* Slot de largura fixa a partir de md (os nomes ficam alinhados); no telemóvel fica ao tamanho do logo. */}
-          <span className="flex shrink-0 justify-center md:w-20">
-            <CompanyLogo name={company.name} logoPath={company.logo_path} size="sm" />
+          <span className="flex shrink-0 justify-center md:w-14">
+            <CompanyLogo
+              name={company.name}
+              logoPath={company.logo_path}
+              size="md"
+              className="max-w-14"
+            />
           </span>
           {canManage ? (
             <Link

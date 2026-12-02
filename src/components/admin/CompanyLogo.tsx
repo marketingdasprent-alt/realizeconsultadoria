@@ -50,7 +50,11 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
         src={url}
         alt=""
         loading={size === 'sm' ? 'lazy' : 'eager'}
-        className="h-full w-auto max-w-full object-contain p-1"
+        className={cn(
+          'h-full w-auto max-w-full object-contain',
+          // Os ficheiros já levam margem própria: nas caixas pequenas só uma folga mínima.
+          size === 'lg' ? 'p-1' : 'p-0.5'
+        )}
         onError={() => setFailedPath(logoPath ?? null)}
       />
     </span>

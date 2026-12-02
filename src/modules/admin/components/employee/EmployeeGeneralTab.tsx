@@ -7,7 +7,6 @@ import { FormProvider, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { ROUTES } from '@/lib/constants';
 import { createEmployeeSchema, updateEmployeeSchema } from '@/lib/schemas';
 import { formatIban } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
@@ -21,6 +20,7 @@ import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocum
 import { slotStates, type RegistrationSlot } from '../../lib/registrationSlots';
 import { buildEmployeeDetails } from '../../lib/employeeDetails';
 import { useMoveAccess } from '../../hooks/useCompanyMembership';
+import { useEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
 import { MoveEmployeesDialog } from '../employees/MoveEmployeesDialog';
 import { InlineDocumentSlot } from './files/InlineDocumentSlot';
 import { FormSection } from './FormSection';
@@ -135,6 +135,7 @@ const EmployeeGeneralTab = ({
   managerScope,
 }: EmployeeGeneralTabProps) => {
   const navigate = useNavigate();
+  const routes = useEmployeeRoutes();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [attachFor, setAttachFor] = useState<RegistrationSlot | null>(null);
@@ -285,7 +286,7 @@ const EmployeeGeneralTab = ({
         variant: created?.emailSent ? 'default' : 'destructive',
       });
       if (created?.employeeId) onCreated(created.employeeId);
-      else navigate(ROUTES.ADMIN.EMPLOYEES);
+      else navigate(routes.list);
     } catch (error: unknown) {
       toast({
         title: 'Erro',
@@ -391,7 +392,7 @@ const EmployeeGeneralTab = ({
             type="button"
             variant="outline"
             className="rounded-full"
-            onClick={() => navigate(ROUTES.ADMIN.EMPLOYEES)}
+            onClick={() => navigate(routes.list)}
           >
             {isEditMode ? 'Voltar' : 'Cancelar'}
           </Button>

@@ -8,7 +8,6 @@ import DeleteConfirmDialog from '@/components/admin/DeleteConfirmDialog';
 import ChangeEmployeePasswordDialog from '@/components/admin/ChangeEmployeePasswordDialog';
 import ResendInviteSuccessDialog from '@/components/admin/ResendInviteSuccessDialog';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
-import { ROUTES } from '@/lib/constants';
 import { matchesSearch } from '@/lib/utils';
 import { CompanyScopeNotice } from '@/components/admin/CompanyScopeNotice';
 import { useCompanyScope } from '../context/CompanyScopeContext';
@@ -24,6 +23,7 @@ import { useDocumentAlerts } from '../hooks/useDocumentAlerts';
 import { useEmployeeAvatars } from '../hooks/useEmployeeAvatars';
 import { useEmployeeLastSignIn } from '../hooks/useEmployeeLastSignIn';
 import { useEmployeeListActions } from '../hooks/useEmployeeListActions';
+import { useEmployeeRoutes } from '../hooks/useEmployeeRoutes';
 import { useCompanies } from '@/hooks/useCompanies';
 import { companiesOf, companyName, hasBirthdayIn } from '../lib/employeeView';
 import type { Employee } from '../services/employeeService';
@@ -40,6 +40,7 @@ const SORTERS: Record<SortField, (a: Employee, b: Employee) => number> = {
 /** Colaboradores: números da equipa, filtros (no endereço) e a lista pessoal ou financeira. */
 const EmployeesPage = () => {
   const navigate = useNavigate();
+  const routes = useEmployeeRoutes();
   const {
     canExecuteTopic,
     canExecuteTopicFor,
@@ -182,7 +183,7 @@ const EmployeesPage = () => {
     setSortDirection(field === sortField && sortDirection === 'asc' ? 'desc' : 'asc');
     setSortField(field);
   };
-  const open = (employee: Employee) => navigate(`${ROUTES.ADMIN.EMPLOYEES}/${employee.id}`);
+  const open = (employee: Employee) => navigate(routes.record(employee.id));
 
   const canMove = (employee: Employee) =>
     permissionsOf(employee).canEdit && employee.is_active && moveAccess.canOfferMove(employee);
@@ -227,11 +228,7 @@ const EmployeesPage = () => {
                 className="rounded-full"
                 onClick={() =>
                   // Com uma empresa escolhida no filtro, o colaborador novo já nasce nessa empresa
-                  navigate(
-                    companyId === 'all'
-                      ? ROUTES.ADMIN.EMPLOYEE_NEW
-                      : `${ROUTES.ADMIN.EMPLOYEE_NEW}?empresa=${companyId}`
-                  )
+                  navigate(routes.create(companyId === 'all' ? null : companyId))
                 }
               >
                 <Plus className="h-4 w-4" /> Novo colaborador

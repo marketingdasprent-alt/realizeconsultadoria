@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocuments';
+import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
+import { allowedRecordTabs, resolveRecordTab, type RecordTab } from '../../lib/employeeRecordTabs';
+import EmployeeGeneralTab, { type EmployeeRecord, type ManagerScope } from './EmployeeGeneralTab';
+import EmployeeVacationTab from './EmployeeVacationTab';
+import EmployeeDocumentsTab from './EmployeeDocumentsTab';
+import EmployeeAttachmentsTab from './EmployeeAttachmentsTab';
+import EmployeeEmailsTab from './EmployeeEmailsTab';
+import EmployeeFoldersTab from './EmployeeFoldersTab';
+import EmployeePayslipsTab from './EmployeePayslipsTab';
+import EmployeeFinanceHistoryTab from './EmployeeFinanceHistoryTab';
+import { EmployeeProfileHeader } from './EmployeeProfileHeader';
+import { EmployeeDocumentAlerts } from './EmployeeDocumentAlerts';
+import { EmployeeAdminAccountCard } from './EmployeeAdminAccountCard';
+
+interface Company {
+  id: string;
+  name: string;
+}
+
+export interface EmployeeRecordViewProps {
+  /** Id da ficha; sem id é a criação de um colaborador novo. */
+  employeeId?: string;
+  /** Colaborador novo: a empresa que já vem escolhida. */
+  defaultCompanyId?: string;
+  onBack: () => void;
+  onCreated: (employeeId: string) => void;
+  /** Separador pedido (por exemplo de `?tab=`). Sem esta prop, o separador fica em estado local. */
+  tab?: string | null;
+  onTabChange?: (tab: RecordTab) => void;
+}
+
+/**
+ * Ficha do colaborador: cabeçalho com a fotografia, contactos e ações; separadores Perfil,
+ * Férias, Documentos, Recibos, Financeiro, Anexos, Emails e Pastas. Sem id é a criação de um
+ * colaborador novo. Quem a usa decide para onde se volta e onde se abre a ficha criada.
+ */
+export const EmployeeRecordView = ({
+  employeeId: id,
+  defaultCompanyId,
+  onBack,
+  onCreated,
+  tab,
+  onTabChange,
+}: EmployeeRecordViewProps) => {
+  const { toast } = useToast();
+  const permissions = useAdminPermissions();
+  const avatarOf = useEmployeeAvatars();
+
+  const isEditMode = !!id;
+  const [isLoading, setIsLoading] = useState(true);
+  const [employee, setEmployee] = useState<EmployeeRecord | null>(null);
+  const [companies, setCompanies] = useState<Company[]>([]);
+  const [localTab, setLocalTab] = useState<string | null>('perfil');
+  // Validades e documentos por aprovar (aviso no topo); volta a ler ao mudar de separador.
+  const documents = useEmployeeDocuments(id ?? null);
+
+  // Com alcance de equipa, cada funcionalidade vale só para quem está abaixo na chefia.
+  const canEdit = !!id && permissions.canExecuteTopicFor('employees', 'edit', id);
+  const canVacation = !!id && permissions.canExecuteTopicFor('employees', 'vacation', id);
+  const outOfScope =
+    !!id &&
+    !permissions.isLoading &&
+    !permissions.canViewTopicFor('employees', 'view', id) &&
+    permissions.scopeOf('employees', 'view') === 'team';
+  const activeTab = resolveRecordTab(
+    tab === undefined ? localTab : tab,
+    allowedRecordTabs({ isEditMode, canEdit, canVacation })
+  );
+  const changeTab = (next: RecordTab) => {
+    if (tab === undefined) setLocalTab(next);
+    onTabChange?.(next);
+  };
+
+  // Criar ou editar só na equipa: o responsável direto escolhe-se entre a própria pessoa e a equipa.
+  const { scopeOf, teamEmployeeIds, ownEmployeeIds } = permissions;
+  const managerScope = useMemo<ManagerScope | null>(
+    () =>
+      scopeOf('employees', id ? 'edit' : 'create') === 'team'
+        ? { allowedIds: new Set([...ownEmployeeIds, ...teamEmployeeIds]), ownEmployeeIds }
+        : null,
+    [scopeOf, id, teamEmployeeIds, ownEmployeeIds]
+  );
+
+  const fetchData = useCallback(async () => {
+    try {
+      const [companiesRes, employeeRes] = await Promise.all([
+        supabase.from('companies').select('id, name').eq('is_active', true).order('name'),
+        id
+          ? supabase.from('employees').select('*, companies(name)').eq('id', id).single()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+      if (companiesRes.error) throw companiesRes.error;
+      if (employeeRes.error) throw employeeRes.error;
+      setCompanies(companiesRes.data || []);
+      setEmployee(employeeRes.data as EmployeeRecord | null);
+    } catch (error: unknown) {
+      toast({
+        title: 'Erro',
+        description: error instanceof Error ? error.message : 'Não foi possível carregar a ficha.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [id, toast]);
+
+  useEffect(() => {
+    setIsLoading(true);
+    fetchData();
+  }, [fetchData]);
+
+  // Guardar fica na ficha (atualizada), em vez de voltar à lista.
+  const handleSaved = () => {
+    toast({ title: 'Alterações guardadas' });
+    fetchData();
+  };
+
+  if (isLoading || permissions.isLoading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-rz-primary" />
+      </div>
+    );
+  }
+
+  if (outOfScope) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
+        <h1 className="text-xl font-bold">Esta ficha não é da sua equipa</h1>
+        <p className="text-sm text-rz-muted">
+          O seu acesso a colaboradores está limitado a quem está abaixo de si na chefia.
+        </p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-2 rounded-full bg-rz-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-rz-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rz-primary/40"
+        >
+          Voltar aos colaboradores
+        </button>
+      </div>
+    );
+  }
+
+  // Ficha que não existe ou que a pessoa não pode ver (antes mostrava «Novo colaborador»).
+  if (isEditMode && !employee) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center">
+        <h1 className="text-xl font-bold">Este colaborador não existe ou não tem acesso</h1>
+        <p className="text-sm text-rz-muted">
+          Pode ter sido eliminado, ou a ficha não é de uma empresa que possa gerir.
+        </p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="mt-2 rounded-full bg-rz-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-rz-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rz-primary/40"
+        >
+          Voltar aos colaboradores
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {isEditMode && employee ? (
+        <>
+          <EmployeeProfileHeader
+            employee={employee}
+            avatarUrl={avatarOf(employee.user_id)}
+            onChanged={fetchData}
+            onBack={onBack}
+          />
+          {canEdit && (
+            <EmployeeDocumentAlerts
+              documents={documents.all}
+              onShowDocuments={() => changeTab('documentos')}
+            />
+          )}
+        </>
+      ) : (
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={onBack}
+            className="flex h-10 w-10 items-center justify-center rounded-full text-rz-muted hover:bg-white hover:text-rz-ink"
+            aria-label="Voltar aos colaboradores"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </button>
+          <div>
+            <h1 className="text-[26px] font-extrabold leading-tight tracking-tight">
+              Novo colaborador
+            </h1>
+            <p className="text-[14px] text-rz-muted">
+              Depois de criar, a ficha abre com as férias, documentos e anexos.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <Tabs
+        value={activeTab}
+        onValueChange={next => {
+          changeTab(next as RecordTab);
+          documents.refetch();
+        }}
+        className="w-full"
+      >
+        {isEditMode && (
+          <TabsList className="mb-4 h-auto flex-wrap justify-start">
+            <TabsTrigger value="perfil">Perfil</TabsTrigger>
+            {canVacation && <TabsTrigger value="ferias">Férias</TabsTrigger>}
+            {canEdit && <TabsTrigger value="documentos">Documentos</TabsTrigger>}
+            {canEdit && <TabsTrigger value="recibos">Recibos</TabsTrigger>}
+            {canEdit && <TabsTrigger value="financeiro">Financeiro</TabsTrigger>}
+            {canEdit && <TabsTrigger value="anexos">Anexos</TabsTrigger>}
+            {canEdit && <TabsTrigger value="emails">Emails</TabsTrigger>}
+            {canEdit && <TabsTrigger value="pastas">Pastas</TabsTrigger>}
+          </TabsList>
+        )}
+
+        <TabsContent value="perfil" className="mt-0">
+          <EmployeeGeneralTab
+            employee={employee}
+            companies={companies}
+            defaultCompanyId={defaultCompanyId}
+            isEditMode={isEditMode}
+            onSaved={handleSaved}
+            onMoved={fetchData}
+            onCreated={onCreated}
+            onBack={onBack}
+            managerScope={managerScope}
+          />
+          {isEditMode && employee && canEdit && (
+            <EmployeeAdminAccountCard employee={employee} onChanged={fetchData} />
+          )}
+        </TabsContent>
+
+        {isEditMode && employee && canVacation && (
+          <TabsContent value="ferias" className="mt-0">
+            <EmployeeVacationTab employeeId={employee.id} employeeName={employee.name} />
+          </TabsContent>
+        )}
+        {isEditMode && employee && canEdit && (
+          <>
+            <TabsContent value="documentos" className="mt-0">
+              <EmployeeDocumentsTab employeeId={employee.id} />
+            </TabsContent>
+            <TabsContent value="recibos" className="mt-0">
+              <EmployeePayslipsTab employeeId={employee.id} />
+            </TabsContent>
+            <TabsContent value="financeiro" className="mt-0">
+              <EmployeeFinanceHistoryTab employeeId={employee.id} />
+            </TabsContent>
+            <TabsContent value="anexos" className="mt-0">
+              <EmployeeAttachmentsTab employeeId={employee.id} />
+            </TabsContent>
+            <TabsContent value="emails" className="mt-0">
+              <EmployeeEmailsTab employeeId={employee.id} />
+            </TabsContent>
+            <TabsContent value="pastas" className="mt-0">
+              <EmployeeFoldersTab employeeId={employee.id} />
+            </TabsContent>
+          </>
+        )}
+      </Tabs>
+    </div>
+  );
+};

@@ -16,7 +16,6 @@ import {
   Key,
   Headset,
   Briefcase,
-  FolderKey,
   Building2,
   Wrench,
 } from 'lucide-react';
@@ -26,8 +25,6 @@ import SupportSubjectsManager from '@/components/admin/SupportSubjectsManager';
 import SupportDepartmentsManager from '@/components/admin/SupportDepartmentsManager';
 import ChangeAdminPasswordDialog from '@/components/admin/ChangeAdminPasswordDialog';
 import RepairMixedAccountDialog from '@/components/admin/RepairMixedAccountDialog';
-import AdminGroupsManager from '@/components/admin/AdminGroupsManager';
-import AdminGroupMembersManager from '@/components/admin/AdminGroupMembersManager';
 import { NotificationEmailsManager } from '@/components/admin/NotificationEmailsManager';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -137,10 +134,11 @@ const SettingsPage = () => {
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(tabParam ?? 'profile');
-  // ?tab= só abre o separador a quem o pode ver (os separadores de grupos, acessos e suporte têm permissão).
+  // ?tab= só abre o separador a quem o pode ver (os separadores de acessos e suporte têm permissão).
   const tabAllowed = (tab: string) =>
+    // A aba Grupos saiu (as permissões estão nas funções): ?tab=groups abre o Perfil.
     tab === 'groups'
-      ? canViewTopic('settings', 'groups')
+      ? false
       : tab === 'access'
         ? canViewTopic('settings', 'admins')
         : tab === 'suporte'
@@ -630,12 +628,6 @@ const SettingsPage = () => {
                 Acessos
               </TabsTrigger>
             )}
-            {canViewTopic('settings', 'groups') && (
-              <TabsTrigger value="groups" className="gap-2">
-                <FolderKey className="h-4 w-4" />
-                Grupos
-              </TabsTrigger>
-            )}
             <TabsTrigger value="notifications" className="gap-2">
               <Bell className="h-4 w-4" />
               Notificações
@@ -988,17 +980,7 @@ const SettingsPage = () => {
                 onOpenChange={open => !open && setRepairAdmin(null)}
                 onSuccess={fetchAdmins}
               />
-
-              <AdminGroupMembersManager
-                admins={admins}
-                isLoadingAdmins={isLoadingAdmins}
-                onRefresh={fetchAdmins}
-              />
             </div>
-          </TabsContent>
-
-          <TabsContent value="groups">
-            <AdminGroupsManager />
           </TabsContent>
 
           <TabsContent value="notifications">

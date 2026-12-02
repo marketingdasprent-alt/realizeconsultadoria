@@ -1,0 +1,545 @@
+import { useEffect, useState } from 'react';
+import { Building2, ChevronDown, ChevronRight, Loader2, Save, X } from 'lucide-react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { PermissionScopeToggle } from '@/components/admin/PermissionScopeToggle';
+import { supabase } from '@/integrations/supabase/client';
+import { useToast } from '@/hooks/use-toast';
+import {
+  PERMISSIONS_CONFIG,
+  isScopableModule,
+  type PermissionScope,
+} from '@/lib/permissions-config';
+
+interface TopicPermission {
+  module_key: string;
+  topic_key: string | null;
+  can_view: boolean;
+  can_execute: boolean;
+  scope: PermissionScope;
+}
+
+interface SupportDepartment {
+  id: string;
+  name: string;
+}
+
+// position_permission_group ainda não está nos tipos gerados (docs/permissoes-por-funcao.md).
+const untyped = supabase as unknown as SupabaseClient;
+
+const emptyPermissions = (): TopicPermission[] =>
+  PERMISSIONS_CONFIG.flatMap(module =>
+    module.topics.map(topic => ({
+      module_key: module.moduleKey,
+      topic_key: topic.key,
+      can_view: false,
+      can_execute: false,
+      scope: 'all' as PermissionScope,
+    }))
+  );
+
+/** Linha a gravar; o alcance só vai quando é "só a equipa" (o padrão da BD é toda a empresa). */
+const toPermissionRow = (groupId: string, p: TopicPermission) => ({
+  group_id: groupId,
+  module_key: p.module_key,
+  topic_key: p.topic_key,
+  can_view: p.can_view,
+  can_edit: p.can_execute,
+  can_execute: p.can_execute,
+  ...(p.scope === 'team' && isScopableModule(p.module_key) ? { scope: 'team' as const } : {}),
+});
+
+const errorText = (error: unknown) =>
+  (error as { message?: string } | null)?.message || 'Erro inesperado.';
+
+/** Topo de um módulo com alcance: muda o alcance de todas as funcionalidades. */
+const ModuleScopeBar = ({
+  moduleLabel,
+  scope,
+  onChange,
+}: {
+  moduleLabel: string;
+  scope: PermissionScope | 'mixed' | null;
+  onChange: (scope: PermissionScope) => void;
+}) => (
+  <div className="flex flex-col gap-2 border-b px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:pl-12">
+    <div>
+      <p className="text-sm font-medium">Alcance</p>
+      <p className="text-xs text-muted-foreground">
+        {scope === null
+          ? 'Ative uma funcionalidade para escolher o alcance.'
+          : scope === 'mixed'
+            ? 'Cada funcionalidade tem o seu alcance. Escolha aqui para mudar todas.'
+            : '«Só a minha equipa» limita aos colaboradores abaixo de quem tem esta função, pelo responsável direto da ficha.'}
+      </p>
+    </div>
+    <PermissionScopeToggle
+      label={`Alcance de todas as funcionalidades de ${moduleLabel}`}
+      value={scope === 'all' || scope === 'team' ? scope : null}
+      disabled={scope === null}
+      onChange={onChange}
+      className="shrink-0 self-start sm:self-auto"
+    />
+  </div>
+);
+
+interface FunctionPermissionsDialogProps {
+  /** Função aberta (null = fechado). */
+  position: { id: string; name: string } | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+/**
+ * Permissões de uma função (docs/permissoes-por-funcao.md): quem tem a função na ficha fica
+ * administrador com estas permissões. Grava no perfil escondido da função (admin_groups com
+ * job_position_id), o mesmo formato dos antigos grupos de acesso.
+ */
+export const FunctionPermissionsDialog = ({
+  position,
+  onClose,
+  onSaved,
+}: FunctionPermissionsDialogProps) => {
+  const { toast } = useToast();
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [permissions, setPermissions] = useState<TopicPermission[]>(emptyPermissions);
+  const [departments, setDepartments] = useState<SupportDepartment[]>([]);
+  const [selectedDepartments, setSelectedDepartments] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
+  const [isSaving, setIsSaving] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!position) return;
+    let cancelled = false;
+    setState('loading');
+    (async () => {
+      try {
+        const group = await untyped.rpc('position_permission_group', {
+          _position_id: position.id,
+        });
+        if (group.error || !group.data) throw group.error ?? new Error('Sem perfil.');
+        const id = group.data as string;
+        const [perms, depts, groupDepts] = await Promise.all([
+          supabase.from('admin_group_permissions').select('*').eq('group_id', id),
+          supabase
+            .from('support_departments')
+            .select('id, name, is_active')
+            .order('sort_order', { ascending: true }),
+          supabase
+            .from('admin_group_support_departments')
+            .select('department_id')
+            .eq('group_id', id),
+        ]);
+        if (perms.error) throw perms.error;
+        if (depts.error) throw depts.error;
+        if (groupDepts.error) throw groupDepts.error;
+        if (cancelled) return;
+
+        const initial = emptyPermissions();
+        const withPerms = new Set<string>();
+        for (const row of perms.data ?? []) {
+          const target = initial.find(
+            p => p.module_key === row.module_key && p.topic_key === row.topic_key
+          );
+          if (!target) continue;
+          target.can_view = row.can_view;
+          target.can_execute = row.can_execute;
+          target.scope = (row as { scope?: string }).scope === 'team' ? 'team' : 'all';
+          if (row.can_view || row.can_execute) withPerms.add(row.module_key);
+        }
+        setGroupId(id);
+        setPermissions(initial);
+        setExpanded(withPerms);
+        setDepartments((depts.data ?? []).filter(d => d.is_active));
+        setSelectedDepartments(new Set((groupDepts.data ?? []).map(d => d.department_id)));
+        setState('ready');
+      } catch {
+        if (!cancelled) setState('error');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [position, attempt]);
+
+  const setPermission = (
+    moduleKey: string,
+    topicKey: string,
+    field: 'can_view' | 'can_execute',
+    value: boolean
+  ) =>
+    setPermissions(prev =>
+      prev.map(p =>
+        p.module_key === moduleKey && p.topic_key === topicKey ? { ...p, [field]: value } : p
+      )
+    );
+
+  const setScope = (moduleKey: string, topicKey: string | null, scope: PermissionScope) =>
+    setPermissions(prev =>
+      prev.map(p =>
+        p.module_key === moduleKey && (topicKey === null || p.topic_key === topicKey)
+          ? { ...p, scope }
+          : p
+      )
+    );
+
+  const moduleScope = (moduleKey: string): PermissionScope | 'mixed' | null => {
+    const active = permissions.filter(
+      p => p.module_key === moduleKey && (p.can_view || p.can_execute)
+    );
+    if (active.length === 0) return null;
+    return active.every(p => p.scope === active[0].scope) ? active[0].scope : 'mixed';
+  };
+
+  const toggleAll = (moduleKey: string, field: 'can_view' | 'can_execute', value: boolean) =>
+    setPermissions(prev =>
+      prev.map(p => {
+        if (p.module_key !== moduleKey) return p;
+        const topic = PERMISSIONS_CONFIG.find(m => m.moduleKey === moduleKey)?.topics.find(
+          t => t.key === p.topic_key
+        );
+        if (!topic) return p;
+        if (field === 'can_view' && !topic.hasView) return p;
+        if (field === 'can_execute' && !topic.hasExecute) return p;
+        return { ...p, [field]: value };
+      })
+    );
+
+  const moduleState = (
+    moduleKey: string,
+    field: 'can_view' | 'can_execute'
+  ): boolean | 'indeterminate' => {
+    const config = PERMISSIONS_CONFIG.find(m => m.moduleKey === moduleKey);
+    const topics = config?.topics.filter(t => (field === 'can_view' ? t.hasView : t.hasExecute));
+    if (!topics?.length) return false;
+    const checked = permissions.filter(
+      p => p.module_key === moduleKey && p[field] && topics.some(topic => topic.key === p.topic_key)
+    ).length;
+    if (checked === 0) return false;
+    return checked === topics.length ? true : 'indeterminate';
+  };
+
+  const toggleExpanded = (moduleKey: string) =>
+    setExpanded(prev => {
+      const next = new Set(prev);
+      if (next.has(moduleKey)) next.delete(moduleKey);
+      else next.add(moduleKey);
+      return next;
+    });
+
+  const save = async () => {
+    if (!groupId) return;
+    setIsSaving(true);
+    try {
+      const del = await supabase.from('admin_group_permissions').delete().eq('group_id', groupId);
+      if (del.error) throw del.error;
+      const rows = permissions
+        .filter(p => p.can_view || p.can_execute)
+        .map(p => toPermissionRow(groupId, p));
+      if (rows.length > 0) {
+        const ins = await supabase.from('admin_group_permissions').insert(rows);
+        if (ins.error) throw ins.error;
+      }
+      const delDepts = await supabase
+        .from('admin_group_support_departments')
+        .delete()
+        .eq('group_id', groupId);
+      if (delDepts.error) throw delDepts.error;
+      if (selectedDepartments.size > 0) {
+        const insDepts = await supabase.from('admin_group_support_departments').insert(
+          [...selectedDepartments].map(departmentId => ({
+            group_id: groupId,
+            department_id: departmentId,
+          }))
+        );
+        if (insDepts.error) throw insDepts.error;
+      }
+      toast({
+        title: 'Permissões guardadas',
+        description:
+          rows.length > 0
+            ? `Quem tem a função ${position?.name} passa a entrar no admin com estas permissões.`
+            : `A função ${position?.name} deixa de dar acesso ao admin.`,
+      });
+      onSaved();
+      onClose();
+    } catch (error: unknown) {
+      toast({
+        title: 'Não foi possível guardar as permissões',
+        description: errorText(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const activeCount = permissions.filter(p => p.can_view || p.can_execute).length;
+
+  return (
+    <Dialog open={!!position} onOpenChange={open => !open && !isSaving && onClose()}>
+      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Permissões: {position?.name}</DialogTitle>
+          <DialogDescription>
+            Quem tem esta função na ficha entra no admin com estas permissões. Sem nenhuma
+            permissão, a função não dá acesso ao admin.
+          </DialogDescription>
+        </DialogHeader>
+
+        {state === 'loading' ? (
+          <div className="flex justify-center py-10">
+            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+          </div>
+        ) : state === 'error' ? (
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-rose-50 px-3 py-2.5 text-[13px] text-rose-700">
+            <span className="flex-1">Não foi possível carregar as permissões desta função.</span>
+            <button
+              type="button"
+              onClick={() => setAttempt(n => n + 1)}
+              className="font-semibold underline"
+            >
+              Tentar outra vez
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-6 py-2">
+            <div>
+              <Label className="text-base font-medium">Módulos e funcionalidades</Label>
+              <p className="mb-4 text-sm text-muted-foreground">
+                {activeCount > 0
+                  ? `${activeCount} ${activeCount === 1 ? 'funcionalidade ativa' : 'funcionalidades ativas'}.`
+                  : 'Nenhuma permissão: esta função não dá acesso ao admin.'}
+              </p>
+              <div className="divide-y rounded-lg border">
+                {PERMISSIONS_CONFIG.map(module => {
+                  const isOpen = expanded.has(module.moduleKey);
+                  const view = moduleState(module.moduleKey, 'can_view');
+                  const execute = moduleState(module.moduleKey, 'can_execute');
+                  const hasView = module.topics.some(t => t.hasView);
+                  const hasExecute = module.topics.some(t => t.hasExecute);
+                  return (
+                    <Collapsible
+                      key={module.moduleKey}
+                      open={isOpen}
+                      onOpenChange={() => toggleExpanded(module.moduleKey)}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 p-4 hover:bg-muted/50">
+                        <CollapsibleTrigger asChild>
+                          <button
+                            type="button"
+                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                          >
+                            {isOpen ? (
+                              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            ) : (
+                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            )}
+                            <span className="font-medium">{module.moduleLabel}</span>
+                            <Badge variant="outline" className="text-xs">
+                              {module.topics.length} funcionalidades
+                            </Badge>
+                          </button>
+                        </CollapsibleTrigger>
+                        <div className="flex items-center gap-6">
+                          {hasView && (
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                              Ver
+                              <Checkbox
+                                aria-label={`Ver tudo em ${module.moduleLabel}`}
+                                checked={view === 'indeterminate' ? 'indeterminate' : view}
+                                onCheckedChange={checked =>
+                                  toggleAll(module.moduleKey, 'can_view', checked === true)
+                                }
+                              />
+                            </label>
+                          )}
+                          {hasExecute && (
+                            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                              Executar
+                              <Checkbox
+                                aria-label={`Executar tudo em ${module.moduleLabel}`}
+                                checked={execute === 'indeterminate' ? 'indeterminate' : execute}
+                                onCheckedChange={checked =>
+                                  toggleAll(module.moduleKey, 'can_execute', checked === true)
+                                }
+                              />
+                            </label>
+                          )}
+                        </div>
+                      </div>
+                      <CollapsibleContent>
+                        <div className="border-t bg-muted/30">
+                          {isScopableModule(module.moduleKey) && (
+                            <ModuleScopeBar
+                              moduleLabel={module.moduleLabel}
+                              scope={moduleScope(module.moduleKey)}
+                              onChange={scope => setScope(module.moduleKey, null, scope)}
+                            />
+                          )}
+                          <Table>
+                            <TableHeader>
+                              <TableRow className="hover:bg-transparent">
+                                <TableHead className="pl-12">Funcionalidade</TableHead>
+                                <TableHead className="w-24 text-center">Ver</TableHead>
+                                <TableHead className="w-24 text-center">Executar</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {module.topics.map(topic => {
+                                const perm = permissions.find(
+                                  p =>
+                                    p.module_key === module.moduleKey && p.topic_key === topic.key
+                                );
+                                return (
+                                  <TableRow key={topic.key} className="hover:bg-muted/50">
+                                    <TableCell className="pl-12">
+                                      <span className="font-medium">{topic.label}</span>
+                                      <p className="text-xs text-muted-foreground">
+                                        {topic.description}
+                                      </p>
+                                      {isScopableModule(module.moduleKey) &&
+                                        perm &&
+                                        (perm.can_view || perm.can_execute) && (
+                                          <PermissionScopeToggle
+                                            label={`Alcance de ${topic.label}`}
+                                            value={perm.scope}
+                                            onChange={scope =>
+                                              setScope(module.moduleKey, topic.key, scope)
+                                            }
+                                            className="mt-2"
+                                          />
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                      {topic.hasView ? (
+                                        <Checkbox
+                                          aria-label={`Ver: ${topic.label}`}
+                                          checked={perm?.can_view || false}
+                                          onCheckedChange={checked =>
+                                            setPermission(
+                                              module.moduleKey,
+                                              topic.key,
+                                              'can_view',
+                                              checked === true
+                                            )
+                                          }
+                                        />
+                                      ) : (
+                                        <span className="text-muted-foreground">—</span>
+                                      )}
+                                    </TableCell>
+                                    <TableCell className="text-center">
+                                      {topic.hasExecute ? (
+                                        <Checkbox
+                                          aria-label={`Executar: ${topic.label}`}
+                                          checked={perm?.can_execute || false}
+                                          onCheckedChange={checked =>
+                                            setPermission(
+                                              module.moduleKey,
+                                              topic.key,
+                                              'can_execute',
+                                              checked === true
+                                            )
+                                          }
+                                        />
+                                      ) : (
+                                        <span className="text-muted-foreground">—</span>
+                                      )}
+                                    </TableCell>
+                                  </TableRow>
+                                );
+                              })}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      </CollapsibleContent>
+                    </Collapsible>
+                  );
+                })}
+              </div>
+            </div>
+
+            {departments.length > 0 && (
+              <div>
+                <Label className="flex items-center gap-2 text-base font-medium">
+                  <Building2 className="h-4 w-4" />
+                  Departamentos de suporte
+                </Label>
+                <p className="mb-4 text-sm text-muted-foreground">
+                  Tickets de suporte que quem tem esta função pode ver e gerir.
+                </p>
+                <div className="space-y-3 rounded-lg border p-4">
+                  {departments.map(dept => (
+                    <div key={dept.id} className="flex items-center gap-3">
+                      <Checkbox
+                        id={`fn-dept-${dept.id}`}
+                        checked={selectedDepartments.has(dept.id)}
+                        onCheckedChange={checked =>
+                          setSelectedDepartments(prev => {
+                            const next = new Set(prev);
+                            if (checked === true) next.add(dept.id);
+                            else next.delete(dept.id);
+                            return next;
+                          })
+                        }
+                      />
+                      <Label htmlFor={`fn-dept-${dept.id}`} className="cursor-pointer font-normal">
+                        {dept.name}
+                      </Label>
+                    </div>
+                  ))}
+                  {selectedDepartments.size === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                      Nenhum departamento: não vê tickets de suporte com departamento atribuído.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 border-t pt-4">
+          <Button variant="outline" onClick={onClose} disabled={isSaving}>
+            <X className="mr-2 h-4 w-4" />
+            Cancelar
+          </Button>
+          <Button
+            variant="gold"
+            onClick={() => void save()}
+            disabled={isSaving || state !== 'ready'}
+          >
+            {isSaving ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Save className="mr-2 h-4 w-4" />
+            )}
+            {isSaving ? 'A guardar…' : 'Guardar'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+};

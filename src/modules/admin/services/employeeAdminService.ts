@@ -1,36 +1,17 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-
-export interface AdminGroupOption {
-  id: string;
-  name: string;
-  description: string | null;
-  isSuperAdmin: boolean;
-}
 
 export interface EmployeeAdminState {
   isAdmin: boolean;
   groupIds: string[];
 }
 
-/** Ficha → acesso de administrador na própria conta do colaborador (docs/admin-na-ficha.md). */
+/**
+ * Acesso de administrador dado à parte da função (papel admin e grupos da conta). Desde as
+ * permissões por função (docs/permissoes-por-funcao.md) a ficha só o mostra, para se saber quem
+ * ainda o tem até os grupos serem desligados.
+ */
 export const employeeAdminService = {
-  /** Grupos de acesso ativos, para escolher. */
-  groups: async (): Promise<AdminGroupOption[]> => {
-    const { data, error } = await supabase
-      .from('admin_groups')
-      .select('id, name, description, is_super_admin')
-      .eq('is_active', true)
-      .order('name');
-    if (error) throw error;
-    return (data ?? []).map(group => ({
-      id: group.id,
-      name: group.name,
-      description: group.description,
-      isSuperAdmin: group.is_super_admin,
-    }));
-  },
-
-  /** Se a conta do colaborador tem o papel admin e em que grupos está. */
   state: async (userId: string): Promise<EmployeeAdminState> => {
     const [role, members] = await Promise.all([
       supabase
@@ -48,29 +29,14 @@ export const employeeAdminService = {
       groupIds: (members.data ?? []).map(row => row.group_id),
     };
   },
-
-  /** Dá (com grupos) ou tira (lista vazia) o acesso de administrador. Só o super admin. */
-  save: async (employeeId: string, groupIds: string[]): Promise<{ error: unknown }> => {
-    const { error } = await supabase.rpc(
-      'set_employee_admin' as never,
-      {
-        _employee_id: employeeId,
-        _group_ids: groupIds,
-      } as never
-    );
-    return { error };
-  },
 };
 
-/**
- * Mensagem para mostrar ao utilizador. As recusas da função vêm já em português, com os códigos
- * 42501 (sem permissão), 22023 (pedido inválido) e 55000 (último administrador da empresa).
- */
-const USER_FACING_CODES = new Set(['42501', '22023', '55000']);
+// rz_list_super_admins ainda não está nos tipos gerados.
+const untyped = supabase as unknown as SupabaseClient;
 
-export const adminAccessErrorMessage = (error: unknown): string => {
-  const { code, message } = (error ?? {}) as { code?: string; message?: string };
-  return code && USER_FACING_CODES.has(code) && message
-    ? message
-    : 'Não foi possível guardar. Tente outra vez.';
+/** Contas que são Super Admin (platform_admins ativos): acesso total a todas as empresas. */
+export const superAdminIds = async (): Promise<Set<string>> => {
+  const { data, error } = await untyped.rpc('rz_list_super_admins');
+  if (error) throw error;
+  return new Set(((data ?? []) as { user_id: string }[]).map(row => row.user_id));
 };

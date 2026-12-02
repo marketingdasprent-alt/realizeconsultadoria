@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import {
   Briefcase,
+  KeyRound,
+  ShieldCheck,
   Check,
   ChevronDown,
   Loader2,
@@ -21,7 +23,13 @@ import {
 } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { useCatalog, useCatalogUsage, usePositions } from '../../hooks/useCatalog';
+import {
+  useCatalog,
+  useCatalogUsage,
+  usePositionAdminSummary,
+  usePositions,
+} from '../../hooks/useCatalog';
+import { FunctionPermissionsDialog } from './FunctionPermissionsDialog';
 import type { CatalogItem, CatalogKind } from '../../services/catalogService';
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Erro inesperado.');
@@ -191,6 +199,8 @@ export const DepartmentsManager = () => {
   const positions = usePositions();
   const { data: departmentUsage } = useCatalogUsage('departments');
   const { data: positionUsage } = useCatalogUsage('job_positions');
+  const adminSummary = usePositionAdminSummary();
+  const [permissionsOf, setPermissionsOf] = useState<CatalogItem | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<{ kind: CatalogKind; item: CatalogItem } | null>(null);
 
@@ -250,6 +260,31 @@ export const DepartmentsManager = () => {
 
   const usageOf = (kind: CatalogKind, name: string) =>
     (kind === 'departments' ? departmentUsage : positionUsage)?.get(name) ?? 0;
+
+  /** «Admin · N pessoas» quando a função tem permissões, e o botão Permissões. */
+  const permissionsControls = (item: CatalogItem) => {
+    const summary = adminSummary.data?.get(item.id);
+    const isAdmin = (summary?.permissionCount ?? 0) > 0;
+    return (
+      <>
+        {isAdmin && (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700">
+            <ShieldCheck className="h-3 w-3" aria-hidden />
+            Admin · {people(summary?.memberCount ?? 0)}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setPermissionsOf(item)}
+          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold text-rz-primary ring-1 ring-rz-line hover:bg-rz-primary-soft"
+          aria-label={`Permissões de ${item.name}`}
+        >
+          <KeyRound className="h-3.5 w-3.5" aria-hidden />
+          Permissões
+        </button>
+      </>
+    );
+  };
 
   const moveSelect = (item: CatalogItem, currentId: string | null) => (
     <Select value={currentId ?? ''} onValueChange={value => void movePosition(item, value)}>
@@ -392,7 +427,12 @@ export const DepartmentsManager = () => {
                                   </span>
                                 </span>
                               }
-                              extra={moveSelect(position, position.departmentId)}
+                              extra={
+                                <>
+                                  {permissionsControls(position)}
+                                  {moveSelect(position, position.departmentId)}
+                                </>
+                              }
                             />
                           </li>
                         ))}
@@ -430,7 +470,12 @@ export const DepartmentsManager = () => {
                   kind="job_positions"
                   usage={usageOf('job_positions', position.name)}
                   onDelete={() => setDeleting({ kind: 'job_positions', item: position })}
-                  extra={moveSelect(position, null)}
+                  extra={
+                    <>
+                      {permissionsControls(position)}
+                      {moveSelect(position, null)}
+                    </>
+                  }
                 />
               </li>
             ))}
@@ -450,6 +495,12 @@ export const DepartmentsManager = () => {
         itemName={deleting?.item.name}
         onConfirm={confirmDelete}
         isLoading={departments.remove.isPending || positionsCatalog.remove.isPending}
+      />
+
+      <FunctionPermissionsDialog
+        position={permissionsOf}
+        onClose={() => setPermissionsOf(null)}
+        onSaved={() => void adminSummary.refetch()}
       />
     </section>
   );

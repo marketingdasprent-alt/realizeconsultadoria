@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   catalogService,
+  positionAdminService,
   positionService,
   type CatalogItem,
   type CatalogKind,
@@ -112,3 +113,11 @@ export const usePositions = () => {
     move,
   };
 };
+
+/** Funções que dão acesso ao admin (permissões e pessoas), para Configurações → Equipa. */
+export const usePositionAdminSummary = () =>
+  useQuery({
+    queryKey: ['admin', 'position-admin-summary'],
+    queryFn: () => unwrap(positionAdminService.summary()),
+    staleTime: 0,
+  });

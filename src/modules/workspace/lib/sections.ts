@@ -49,6 +49,9 @@ export const SECTIONS: Section[] = [
 /** Páginas do admin que já estão dentro de uma entrada do Workspace (não se repetem na Gestão). */
 export const MERGED_ADMIN_PATHS = new Set<string>([
   ROUTES.ADMIN.TIMECLOCK,
+  // Colaboradores vive dentro de «Pessoas» (Diretório). Explícito, para não voltar à Gestão do
+  // menu se o separador «Fichas e documentos» sair de SECTIONS.
+  ROUTES.ADMIN.EMPLOYEES,
   ...SECTIONS.flatMap(section => section.tabs.filter(tab => tab.adminModule).map(tab => tab.path)),
 ]);
 

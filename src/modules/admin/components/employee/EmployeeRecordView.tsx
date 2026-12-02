@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
@@ -6,12 +6,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocuments';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
-import {
-  allowedRecordTabs,
-  isRecordTab,
-  resolveRecordTab,
-  type RecordTab,
-} from '../../lib/employeeRecordTabs';
+import { allowedRecordTabs, resolveRecordTab } from '../../lib/employeeRecordTabs';
 import EmployeeGeneralTab, { type EmployeeRecord, type ManagerScope } from './EmployeeGeneralTab';
 import EmployeeVacationTab from './EmployeeVacationTab';
 import EmployeeDocumentsTab from './EmployeeDocumentsTab';
@@ -29,6 +24,14 @@ interface Company {
   name: string;
 }
 
+/** Separador acrescentado à frente do Perfil por quem usa a ficha (por exemplo «Sobre»). */
+export interface LeadingTab {
+  value: string;
+  label: string;
+  /** O conteúdo do separador, a partir do colaborador já carregado. */
+  render: (employee: EmployeeRecord) => ReactNode;
+}
+
 export interface EmployeeRecordViewProps {
   /** Id da ficha; sem id é a criação de um colaborador novo. */
   employeeId?: string;
@@ -41,7 +44,15 @@ export interface EmployeeRecordViewProps {
    * o separador fica em estado local; para o controlar, passa-se sempre um valor (e `onTabChange`).
    */
   tab?: string | null;
-  onTabChange?: (tab: RecordTab) => void;
+  onTabChange?: (tab: string) => void;
+  /** Depois de guardar, mover, ativar ou desativar (para atualizar listas fora da ficha). */
+  onChanged?: () => void;
+  /** Substitui o cabeçalho de hoje (fotografia, contactos e menu de ações). */
+  renderHeader?: (args: { employee: EmployeeRecord; onChanged: () => void }) => ReactNode;
+  /** Separadores à frente do Perfil (só ao editar); o primeiro abre quando não se pede nenhum. */
+  leadingTabs?: readonly LeadingTab[];
+  /** Nome do separador do formulário (omissão: Perfil). */
+  profileLabel?: string;
 }
 
 /**
@@ -56,6 +67,10 @@ export const EmployeeRecordView = ({
   onCreated,
   tab,
   onTabChange,
+  onChanged,
+  renderHeader,
+  leadingTabs = [],
+  profileLabel = 'Perfil',
 }: EmployeeRecordViewProps) => {
   const { toast } = useToast();
   const permissions = useAdminPermissions();
@@ -67,7 +82,7 @@ export const EmployeeRecordView = ({
   const [companies, setCompanies] = useState<Company[]>([]);
   // Falhou a leitura da ficha (rede, servidor): diferente de a ficha não existir.
   const [loadFailed, setLoadFailed] = useState(false);
-  const [localTab, setLocalTab] = useState<string | null>('perfil');
+  const [localTab, setLocalTab] = useState<string | null>(null);
   // Validades e documentos por aprovar (aviso no topo); volta a ler ao mudar de separador.
   const documents = useEmployeeDocuments(id ?? null);
 
@@ -79,11 +94,13 @@ export const EmployeeRecordView = ({
     !permissions.isLoading &&
     !permissions.canViewTopicFor('employees', 'view', id) &&
     permissions.scopeOf('employees', 'view') === 'team';
+  const leading = isEditMode ? leadingTabs : [];
   const activeTab = resolveRecordTab(
     tab === undefined ? localTab : tab,
-    allowedRecordTabs({ isEditMode, canEdit, canVacation })
+    allowedRecordTabs({ isEditMode, canEdit, canVacation, extra: leading.map(item => item.value) }),
+    leading[0]?.value ?? 'perfil'
   );
-  const changeTab = (next: RecordTab) => {
+  const changeTab = (next: string) => {
     if (tab === undefined) setLocalTab(next);
     onTabChange?.(next);
   };
@@ -129,9 +146,17 @@ export const EmployeeRecordView = ({
   }, [fetchData]);
 
   // Guardar fica na ficha (atualizada), em vez de voltar à lista.
+  const refresh = () => {
+    fetchData();
+    onChanged?.();
+  };
   const handleSaved = () => {
     toast({ title: 'Alterações guardadas' });
-    fetchData();
+    refresh();
+  };
+  const handleCreated = (newId: string) => {
+    onChanged?.();
+    onCreated(newId);
   };
 
   if (isLoading || permissions.isLoading) {
@@ -215,12 +240,16 @@ export const EmployeeRecordView = ({
     <div className="space-y-4">
       {isEditMode && employee ? (
         <>
-          <EmployeeProfileHeader
-            employee={employee}
-            avatarUrl={avatarOf(employee.user_id)}
-            onChanged={fetchData}
-            onBack={onBack}
-          />
+          {renderHeader ? (
+            renderHeader({ employee, onChanged: refresh })
+          ) : (
+            <EmployeeProfileHeader
+              employee={employee}
+              avatarUrl={avatarOf(employee.user_id)}
+              onChanged={refresh}
+              onBack={onBack}
+            />
+          )}
           {canEdit && (
             <EmployeeDocumentAlerts
               documents={documents.all}
@@ -252,14 +281,19 @@ export const EmployeeRecordView = ({
       <Tabs
         value={activeTab}
         onValueChange={next => {
-          if (isRecordTab(next)) changeTab(next);
+          changeTab(next);
           documents.refetch();
         }}
         className="w-full"
       >
         {isEditMode && (
-          <TabsList className="mb-4 h-auto flex-wrap justify-start">
-            <TabsTrigger value="perfil">Perfil</TabsTrigger>
+          <TabsList aria-label="Secções da ficha" className="mb-4 h-auto flex-wrap justify-start">
+            {leading.map(item => (
+              <TabsTrigger key={item.value} value={item.value}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+            <TabsTrigger value="perfil">{profileLabel}</TabsTrigger>
             {canVacation && <TabsTrigger value="ferias">Férias</TabsTrigger>}
             {canEdit && <TabsTrigger value="documentos">Documentos</TabsTrigger>}
             {canEdit && <TabsTrigger value="recibos">Recibos</TabsTrigger>}
@@ -270,6 +304,12 @@ export const EmployeeRecordView = ({
           </TabsList>
         )}
 
+        {leading.map(item => (
+          <TabsContent key={item.value} value={item.value} className="mt-0">
+            {employee && item.render(employee)}
+          </TabsContent>
+        ))}
+
         <TabsContent value="perfil" className="mt-0">
           <EmployeeGeneralTab
             employee={employee}
@@ -277,13 +317,13 @@ export const EmployeeRecordView = ({
             defaultCompanyId={defaultCompanyId}
             isEditMode={isEditMode}
             onSaved={handleSaved}
-            onMoved={fetchData}
-            onCreated={onCreated}
+            onMoved={refresh}
+            onCreated={handleCreated}
             onBack={onBack}
             managerScope={managerScope}
           />
           {isEditMode && employee && canEdit && (
-            <EmployeeAdminAccountCard employee={employee} onChanged={fetchData} />
+            <EmployeeAdminAccountCard employee={employee} onChanged={refresh} />
           )}
         </TabsContent>
 

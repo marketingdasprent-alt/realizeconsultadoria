@@ -20,9 +20,12 @@ export const allowedRecordTabs = (access: {
   isEditMode: boolean;
   canEdit: boolean;
   canVacation: boolean;
-}): ReadonlySet<RecordTab> => {
-  const tabs = new Set<RecordTab>(['perfil']);
+  /** Separadores acrescentados por quem usa a ficha (por exemplo «sobre»), só ao editar. */
+  extra?: readonly string[];
+}): ReadonlySet<string> => {
+  const tabs = new Set<string>(['perfil']);
   if (!access.isEditMode) return tabs;
+  for (const value of access.extra ?? []) tabs.add(value);
   if (access.canVacation) tabs.add('ferias');
   if (access.canEdit) {
     for (const tab of RECORD_TABS) if (tab !== 'perfil' && tab !== 'ferias') tabs.add(tab);
@@ -30,9 +33,12 @@ export const allowedRecordTabs = (access: {
   return tabs;
 };
 
-/** O separador pedido (por exemplo em `?tab=`); se for inválido ou sem permissão, o Perfil. */
+/**
+ * O separador pedido (por exemplo em `?tab=`); se for inválido ou sem permissão, o separador por
+ * omissão (o Perfil, ou o primeiro de quem usa a ficha).
+ */
 export const resolveRecordTab = (
   requested: string | null | undefined,
-  allowed: ReadonlySet<RecordTab>
-): RecordTab =>
-  requested && isRecordTab(requested) && allowed.has(requested) ? requested : 'perfil';
+  allowed: ReadonlySet<string>,
+  fallback = 'perfil'
+): string => (requested && allowed.has(requested) ? requested : fallback);

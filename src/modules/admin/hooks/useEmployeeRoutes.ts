@@ -17,6 +17,16 @@ export const adminEmployeeRoutes: EmployeeRoutes = Object.freeze({
       : ROUTES.ADMIN.EMPLOYEE_NEW,
 });
 
+/** Páginas de colaboradores dentro do Workspace (Colaboradores → Diretório): ficha e criação. */
+export const workspaceEmployeeRoutes: EmployeeRoutes = Object.freeze({
+  list: '/colaborador/pessoas',
+  record: employeeId => `/colaborador/pessoas/ficha/${employeeId}`,
+  create: companyId =>
+    companyId
+      ? `/colaborador/pessoas/novo?empresa=${encodeURIComponent(companyId)}`
+      : '/colaborador/pessoas/novo',
+});
+
 /**
  * Caminhos de navegação entre as páginas de colaboradores (voltar, abrir ficha, criar). Hoje são
  * sempre os da área de admin; quando as páginas passarem para o Workspace, só este hook muda.

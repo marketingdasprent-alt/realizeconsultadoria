@@ -10,8 +10,15 @@ interface ProfileHeaderProps {
   isOwn: boolean;
   /** Disponível agora (presença); sem valor não mostra o estado. */
   isOnline?: boolean;
+  /** Sem `onMessage` / `onAppreciate`, o botão não aparece (pessoa sem conta, ou o próprio). */
   onMessage?: () => void;
   onAppreciate?: () => void;
+  /** Fotografia já conhecida (quem não está no diretório de colegas, como os inativos). */
+  avatarSrc?: string | null;
+  /** Marcas junto ao nome (por exemplo «Inativo», «Sem conta»). */
+  badges?: readonly string[];
+  /** Mais ações (por exemplo o menu de administração), no fim da linha de ações. */
+  menu?: React.ReactNode;
 }
 
 const ACTION =
@@ -24,6 +31,9 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   isOnline,
   onMessage,
   onAppreciate,
+  avatarSrc,
+  badges = [],
+  menu,
 }) => {
   const details = [user.department, user.companyName].filter(Boolean).join(' · ');
   return (
@@ -40,6 +50,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <UserAvatar
               name={user.name}
               userId={user.userId}
+              src={avatarSrc}
               size="xl"
               status={isOnline === undefined ? undefined : isOnline ? 'online' : 'offline'}
               className="[&>span:first-child]:ring-4"
@@ -47,7 +58,21 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             {isOwn && <AvatarUploadButton />}
           </div>
           <div className="min-w-0 flex-1 md:pt-4">
-            <h1 className="text-2xl font-extrabold md:text-[28px]">{user.name}</h1>
+            {badges.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-2xl font-extrabold md:text-[28px]">{user.name}</h1>
+                {badges.map(badge => (
+                  <span
+                    key={badge}
+                    className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-500"
+                  >
+                    {badge}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <h1 className="text-2xl font-extrabold md:text-[28px]">{user.name}</h1>
+            )}
             <div className="mt-1.5 flex flex-wrap items-center gap-2">
               {user.position && (
                 <span className="rounded-full bg-rz-primary-soft px-3 py-1 text-xs font-bold text-rz-primary">
@@ -74,22 +99,27 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
               </button>
             ) : (
               <>
-                <button
-                  type="button"
-                  onClick={onMessage}
-                  className={`${ACTION} bg-rz-primary text-white`}
-                >
-                  <MessageCircle className="h-4 w-4" /> Mensagem
-                </button>
-                <button
-                  type="button"
-                  onClick={onAppreciate}
-                  className={`${ACTION} bg-rz-canvas text-rz-ink hover:bg-rz-primary-soft`}
-                >
-                  <Award className="h-4 w-4" /> Apreciar
-                </button>
+                {onMessage && (
+                  <button
+                    type="button"
+                    onClick={onMessage}
+                    className={`${ACTION} bg-rz-primary text-white`}
+                  >
+                    <MessageCircle className="h-4 w-4" /> Mensagem
+                  </button>
+                )}
+                {onAppreciate && (
+                  <button
+                    type="button"
+                    onClick={onAppreciate}
+                    className={`${ACTION} bg-rz-canvas text-rz-ink hover:bg-rz-primary-soft`}
+                  >
+                    <Award className="h-4 w-4" /> Apreciar
+                  </button>
+                )}
               </>
             )}
+            {menu}
           </div>
         </div>
       </div>

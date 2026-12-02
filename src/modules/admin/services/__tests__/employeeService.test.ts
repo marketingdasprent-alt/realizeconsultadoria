@@ -35,6 +35,43 @@ describe('employeeService', () => {
     vi.clearAllMocks();
   });
 
+  describe('listForDirectory', () => {
+    const chain = (result: { data: unknown; error: unknown }) => {
+      const query = {
+        select: vi.fn().mockReturnThis(),
+        order: vi.fn().mockReturnThis(),
+        in: vi.fn().mockReturnThis(),
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve),
+      };
+      vi.mocked(supabase.from).mockReturnValue(query as never);
+      return query;
+    };
+
+    it('pede só as colunas do cartão e ordena por nome, sem limitar a empresas com "Todas"', async () => {
+      const query = chain({ data: [{ id: 'e1' }], error: null });
+      const result = await employeeService.listForDirectory(null);
+      expect(supabase.from).toHaveBeenCalledWith('employees');
+      expect(query.select).toHaveBeenCalledWith(
+        'id, user_id, name, position, department, company_id, is_active, companies(name)'
+      );
+      expect(query.order).toHaveBeenCalledWith('name');
+      expect(query.in).not.toHaveBeenCalled();
+      expect(result).toEqual({ data: [{ id: 'e1' }], error: null });
+    });
+
+    it('limita às empresas escolhidas', async () => {
+      const query = chain({ data: [], error: null });
+      await employeeService.listForDirectory(['c1', 'c2']);
+      expect(query.in).toHaveBeenCalledWith('company_id', ['c1', 'c2']);
+    });
+
+    it('devolve o erro em vez de rebentar', async () => {
+      const failure = new Error('rls');
+      chain({ data: null, error: failure });
+      expect(await employeeService.listForDirectory(null)).toEqual({ data: null, error: failure });
+    });
+  });
+
   describe('createWithPassword', () => {
     it('deve criar colaborador com sucesso e retornar dados', async () => {
       const mockEmployee = { id: 'emp-1', name: 'João Silva', email: 'joao@empresa.pt' };

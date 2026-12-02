@@ -58,6 +58,8 @@ describe('cache no aparelho', () => {
     expect(isPersisted(['company-files', 'url', 'DASPRENT/x.png'])).toBe(false);
     expect(isPersisted(['documents'])).toBe(false);
     expect(isPersisted(['mail', 'list', 'all'])).toBe(false);
+    expect(isPersisted(['admin', 'people-directory', 'all'])).toBe(false);
+    expect(isPersisted(['admin', 'people-directory'])).toBe(false);
   });
 
   it('das conversas guarda só a 1.ª página e devolve tudo ao abrir', () => {

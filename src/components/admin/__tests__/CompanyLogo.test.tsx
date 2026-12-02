@@ -57,6 +57,46 @@ describe('CompanyLogo', () => {
     expect(queryByText('AL')).not.toBeInTheDocument();
   });
 
+  it('com logo a caixa ajusta-se à proporção (não é um quadrado fixo) e mantém o fundo branco', () => {
+    const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="lg" />);
+    const box = container.firstElementChild as HTMLElement;
+    expect(box.className).toContain('h-24');
+    expect(box.className).toContain('min-w-24');
+    expect(box.className).toContain('max-w-60');
+    // w-fit: num contentor em coluna a caixa não estica à largura toda.
+    expect(box.className).toContain('w-fit');
+    expect(box.className).not.toMatch(/(^|\s)w-24(\s|$)/);
+    expect(box).toHaveStyle({ backgroundColor: '#fff' });
+    // A imagem enche a altura e a largura segue a proporção do logo.
+    expect(image(container)?.className).toContain('h-full');
+    expect(image(container)?.className).toContain('w-auto');
+  });
+
+  it.each([
+    ['sm', 'h-8', 'min-w-8', 'max-w-20'],
+    ['md', 'h-10', 'min-w-10', 'max-w-28'],
+  ] as const)('tamanho %s: altura fixa e largura que se ajusta ao logo', (size, h, min, max) => {
+    const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size={size} />);
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining([h, min, max, 'w-fit']));
+  });
+
+  it('se a imagem falha, a caixa volta a ser um quadrado com as iniciais', () => {
+    const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="lg" />);
+    fireEvent.error(image(container) as HTMLImageElement);
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['h-24', 'w-24']));
+    expect(classes).not.toContain('min-w-24');
+    expect(classes).not.toContain('w-fit');
+  });
+
+  it('sem logo (iniciais) a caixa continua quadrada', () => {
+    const { container } = render(<CompanyLogo name="Acme Lda" size="lg" />);
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['h-24', 'w-24']));
+    expect(classes).not.toContain('min-w-24');
+  });
+
   it('a imagem é decorativa (alt vazio)', () => {
     const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" />);
     expect(image(container)).toHaveAttribute('alt', '');

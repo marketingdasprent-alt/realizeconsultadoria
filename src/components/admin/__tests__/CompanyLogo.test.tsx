@@ -88,6 +88,13 @@ describe('CompanyLogo', () => {
     expect(image(large.container)?.className.split(/\s+/)).toContain('p-1');
   });
 
+  it('só a caixa grande (ficha) carrega a imagem logo; as das listas carregam ao aparecer', () => {
+    const list = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="md" />);
+    expect(image(list.container)).toHaveAttribute('loading', 'lazy');
+    const header = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="lg" />);
+    expect(image(header.container)).toHaveAttribute('loading', 'eager');
+  });
+
   it('uma className de fora pode baixar a largura máxima da caixa', () => {
     const { container } = render(
       <CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="md" className="max-w-14" />

@@ -49,7 +49,7 @@ export const CompanyLogo: React.FC<CompanyLogoProps> = ({
       <img
         src={url}
         alt=""
-        loading={size === 'sm' ? 'lazy' : 'eager'}
+        loading={size === 'lg' ? 'eager' : 'lazy'}
         className={cn(
           'h-full w-auto max-w-full object-contain',
           // Os ficheiros já levam margem própria: nas caixas pequenas só uma folga mínima.

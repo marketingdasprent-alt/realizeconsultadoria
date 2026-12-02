@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import { PrintPreviewHost } from '@/components/admin/PrintPreviewHost';
@@ -29,13 +29,18 @@ const PersonRecordPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
   const routes = workspaceEmployeeRoutes;
+  const location = useLocation();
+  // Quem veio da vista «Tabela» (com filtros) volta a ela; senão, ao Diretório
+  const from = (location.state as { from?: unknown } | null)?.from;
+  const listPath =
+    typeof from === 'string' && from.startsWith(`${routes.list}?`) ? from : routes.list;
   useAdminTheme(true);
 
   return (
     <WorkspacePage width="full" className="max-w-[1600px]">
       {employeeId && (
         <Link
-          to={routes.list}
+          to={listPath}
           className="mb-3 inline-flex items-center gap-1.5 text-sm font-semibold text-rz-muted hover:text-rz-ink"
         >
           <ArrowLeft className="h-4 w-4" /> Colaboradores
@@ -45,7 +50,7 @@ const PersonRecordPage: React.FC = () => {
         key={employeeId ?? 'novo'}
         employeeId={employeeId}
         defaultCompanyId={params.get('empresa') ?? undefined}
-        onBack={() => navigate(routes.list)}
+        onBack={() => navigate(listPath)}
         onCreated={newId => navigate(routes.record(newId))}
         onChanged={() => queryClient.invalidateQueries({ queryKey: [...DIRECTORY_KEY] })}
         tab={params.get('tab')}

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Loader2, Plus, Search } from 'lucide-react';
 import DeleteConfirmDialog from '@/components/admin/DeleteConfirmDialog';
 import { Button } from '@/components/ui/button';
@@ -12,7 +13,7 @@ import { useOpenChat } from '@/modules/social/hooks/useOpenChat';
 import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { CompanyScopeProvider, useCompanyScope } from '../../context/CompanyScopeContext';
-import { useAdminPeople } from '../../hooks/useAdminPeople';
+import { ADMIN_PEOPLE_KEY, useAdminPeople } from '../../hooks/useAdminPeople';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
 import { useEmployeeDeletion } from '../../hooks/useEmployeeDeletion';
 import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
@@ -20,6 +21,11 @@ import { SCOPE_ALL, companyScope, groupScope } from '../../lib/companyScope';
 import { mergePeople, peopleFromChat } from '../../lib/mergePeople';
 import { AdminPersonCard } from './AdminPersonCard';
 import { AdminPersonContextMenu } from './AdminPersonContextMenu';
+import { useAdminTheme } from '@/components/layout/useAdminTheme';
+import { PeopleViewSwitch, type PeopleView } from './PeopleViewSwitch';
+
+// A vista «Tabela» (a lista de gestão) carrega-se só quando se pede.
+const AdminPeopleTable = lazy(() => import('./AdminPeopleTable'));
 
 /**
  * Diretório para quem gere colaboradores: todas as fichas das empresas escolhidas no menu (também
@@ -54,7 +60,11 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
     permissions;
   const scope = useCompanyScope();
   const { colleagues, isLoading: chatLoading } = useDirectory();
-  const people = useAdminPeople(true);
+  const [params, setParams] = useSearchParams();
+  const table = params.get('vista') === 'tabela';
+  // O tema de administração entra com a tabela, sem esperar pelo código dela
+  useAdminTheme(table);
+  const people = useAdminPeople(!table);
   const avatarOf = useEmployeeAvatars();
   const messenger = useOptionalMessenger();
   const openChat = useOpenChat();
@@ -63,7 +73,33 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const routes = workspaceEmployeeRoutes;
   const [query, setQuery] = useState('');
   const [department, setDepartment] = useState<string | null>(null);
+  const view: PeopleView = table ? 'tabela' : 'cartoes';
+  const queryClient = useQueryClient();
+  const changeView = (next: PeopleView) => {
+    if (next === view) return;
+    // Os cartões leem de novo (a tabela pode ter mudado fichas) e a tabela deixa os seus filtros
+    if (next === 'cartoes') queryClient.invalidateQueries({ queryKey: [...ADMIN_PEOPLE_KEY] });
+    setParams(
+      previous => {
+        const copy = new URLSearchParams(previous);
+        if (next === 'tabela') {
+          copy.set('vista', 'tabela');
+        } else {
+          for (const key of ['vista', 'q', 'status', 'empresa', 'aniversarios', 'acesso']) {
+            copy.delete(key);
+          }
+        }
+        return copy;
+      },
+      { replace: true }
+    );
+  };
 
+  // Na tabela, o filtro de empresa da própria tabela (?empresa=) também vale para «Novo colaborador»
+  const tableCompany = params.get('empresa');
+  const newEmployeeCompanyId =
+    scope.singleCompanyId ??
+    (table && scope.companies.some(company => company.id === tableCompany) ? tableCompany : null);
   const teamOnly = scopeOf('employees', 'view') === 'team';
   const ownIds = useMemo(() => new Set(ownEmployeeIds), [ownEmployeeIds]);
   // Enquanto as fichas chegam (ou se falharem), os colegas do chat, como o Diretório de sempre
@@ -101,32 +137,37 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const active = entries.length - inactive;
 
   return (
-    <WorkspacePage>
+    <WorkspacePage width={table ? 'full' : 'wide'}>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[26px] font-extrabold">Colaboradores</h1>
-          <p className="text-sm text-rz-muted">
-            {active} {active === 1 ? 'ativo' : 'ativos'}
-            {inactive > 0 ? ` · ${inactive} ${inactive === 1 ? 'inativo' : 'inativos'}` : ''}
-            {scope.hasChoice ? ` · ${scope.label}` : ''}
-            {people.isPlaceholderData ? ' · a atualizar' : ''}
-          </p>
+          {!table && (
+            <p className="text-sm text-rz-muted">
+              {active} {active === 1 ? 'ativo' : 'ativos'}
+              {inactive > 0 ? ` · ${inactive} ${inactive === 1 ? 'inativo' : 'inativos'}` : ''}
+              {scope.hasChoice ? ` · ${scope.label}` : ''}
+              {people.isPlaceholderData ? ' · a atualizar' : ''}
+            </p>
+          )}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-rz-muted ring-1 ring-rz-line focus-within:ring-rz-primary/40 sm:w-80 sm:flex-none">
-            <Search className="h-4 w-4" />
-            <input
-              aria-label="Pesquisar colaboradores"
-              value={query}
-              onChange={event => setQuery(event.target.value)}
-              placeholder="Nome, cargo ou departamento"
-              className="w-full bg-transparent text-sm text-rz-ink outline-none"
-            />
-          </label>
+          <PeopleViewSwitch value={view} onChange={changeView} />
+          {!table && (
+            <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-rz-muted ring-1 ring-rz-line focus-within:ring-rz-primary/40 sm:w-80 sm:flex-none">
+              <Search className="h-4 w-4" />
+              <input
+                aria-label="Pesquisar colaboradores"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                placeholder="Nome, cargo ou departamento"
+                className="w-full bg-transparent text-sm text-rz-ink outline-none"
+              />
+            </label>
+          )}
           {canExecuteTopic('employees', 'create') && (
             <Button
               className="h-11 rounded-full"
-              onClick={() => navigate(routes.create(scope.singleCompanyId))}
+              onClick={() => navigate(routes.create(newEmployeeCompanyId))}
             >
               <Plus className="h-4 w-4" /> Novo colaborador
             </Button>
@@ -165,7 +206,7 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
         </div>
       )}
 
-      {people.isError && !people.data && (
+      {!table && people.isError && !people.data && (
         <p role="alert" className="mt-4 text-sm text-rz-muted">
           Não foi possível carregar os inativos e as pessoas sem conta. Só se mostram os colegas
           ativos.{' '}
@@ -179,7 +220,7 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
         </p>
       )}
 
-      {departments.length > 1 && (
+      {!table && departments.length > 1 && (
         <div className="scrollbar-hide mt-4 flex gap-2 overflow-x-auto">
           {[null, ...departments].map(dep => (
             <button
@@ -199,7 +240,11 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
         </div>
       )}
 
-      {loading ? (
+      {table ? (
+        <Suspense fallback={<Loading />}>
+          <AdminPeopleTable />
+        </Suspense>
+      ) : loading ? (
         <Loading />
       ) : (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -237,7 +282,7 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
           })}
         </ul>
       )}
-      {!loading && visible.length === 0 && (
+      {!table && !loading && visible.length === 0 && (
         <p className="mt-10 text-center text-rz-muted">Nenhum colega encontrado.</p>
       )}
 

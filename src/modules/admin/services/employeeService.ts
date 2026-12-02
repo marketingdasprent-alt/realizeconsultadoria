@@ -10,6 +10,18 @@ type Employee = Database['public']['Tables']['employees']['Row'];
 type EmployeeInsert = Database['public']['Tables']['employees']['Insert'];
 type EmployeeUpdate = Database['public']['Tables']['employees']['Update'];
 
+/** O que o Diretório de administração mostra de cada ficha (sem IBAN, notas nem documentos). */
+export interface DirectoryEmployee {
+  id: string;
+  user_id: string | null;
+  name: string;
+  position: string | null;
+  department: string | null;
+  company_id: string;
+  is_active: boolean;
+  companies: { name: string } | null;
+}
+
 export const employeeService = {
   /**
    * Obter colaboradores e nome da empresa.
@@ -35,6 +47,25 @@ export const employeeService = {
       return { data, error: null, count };
     } catch (error) {
       return { data: null, error, count: null };
+    }
+  },
+
+  /**
+   * Fichas do Diretório de administração: só as colunas do cartão, de todas as que a base deixa
+   * ver (ativas, inativas e sem conta). `companyIds` limita às empresas escolhidas no menu.
+   */
+  listForDirectory: async (companyIds: readonly string[] | null) => {
+    try {
+      let query = supabase
+        .from('employees')
+        .select('id, user_id, name, position, department, company_id, is_active, companies(name)')
+        .order('name');
+      if (companyIds) query = query.in('company_id', [...companyIds]);
+      const { data, error } = await query;
+      if (error) throw error;
+      return { data: (data ?? []) as unknown as DirectoryEmployee[], error: null };
+    } catch (error) {
+      return { data: null, error };
     }
   },
 

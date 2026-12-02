@@ -64,7 +64,7 @@ const FeedPage = lazy(() => import('./modules/social/pages/FeedPage'));
 const AbsencesPage = lazy(() => import('./modules/absences/pages/AbsencesPage'));
 const PeoplePage = lazy(() => import('./modules/social/pages/PeoplePage'));
 const AiPage = lazy(() => import('./modules/ai/pages/AiPage'));
-const ColleagueProfilePage = lazy(() => import('./modules/social/pages/ColleagueProfilePage'));
+const ColleagueProfileEntry = lazy(() => import('./modules/social/pages/ColleagueProfileEntry'));
 const AppreciationsPage = lazy(() => import('./modules/social/pages/AppreciationsPage'));
 const AuthCallbackPage = lazy(() => import('./pages/auth/AuthCallbackPage'));
 const SetPasswordPage = lazy(() => import('./pages/auth/SetPasswordPage'));
@@ -190,7 +190,10 @@ const App = () => (
                       element={<Navigate to="/colaborador/feed?filtro=comunicados" replace />}
                     />
                     <Route path="/colaborador/pessoas" element={<PeoplePage />} />
-                    <Route path="/colaborador/pessoas/:userId" element={<ColleagueProfilePage />} />
+                    <Route
+                      path="/colaborador/pessoas/:userId"
+                      element={<ColleagueProfileEntry />}
+                    />
                     {/* Ficha e criação de colaboradores dentro de Colaboradores: só para quem gere
                     colaboradores (os outros voltam ao Diretório). Os segmentos fixos ganham a :userId. */}
                     <Route element={<EmployeesAdminGate />}>

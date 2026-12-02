@@ -24,8 +24,9 @@ describe('rotas de Colaboradores no App', () => {
 
   it('o perfil de colega (:userId) e o Diretório continuam como estavam', () => {
     expect(app).toContain('<Route path="/colaborador/pessoas" element={<PeoplePage />} />');
-    expect(app).toContain(
-      '<Route path="/colaborador/pessoas/:userId" element={<ColleagueProfilePage />} />'
+    // O Prettier pode partir o JSX em linhas: comparar sem espaço em branco
+    expect(app.replace(/\s+/g, '')).toContain(
+      '<Routepath="/colaborador/pessoas/:userId"element={<ColleagueProfileEntry/>}/>'
     );
   });
 

@@ -77,21 +77,24 @@ describe('CompanyLogo', () => {
     ['md', 'h-10', 'min-w-10', 'max-w-28'],
   ] as const)('tamanho %s: altura fixa e largura que se ajusta ao logo', (size, h, min, max) => {
     const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size={size} />);
-    const classes = (container.firstElementChild as HTMLElement).className;
-    expect([h, min, max].every(c => classes.includes(c))).toBe(true);
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining([h, min, max, 'w-fit']));
   });
 
   it('se a imagem falha, a caixa volta a ser um quadrado com as iniciais', () => {
     const { container } = render(<CompanyLogo name="Acme Lda" logoPath="c1/1.webp" size="lg" />);
     fireEvent.error(image(container) as HTMLImageElement);
-    const classes = (container.firstElementChild as HTMLElement).className;
-    expect(classes).toContain('w-24');
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['h-24', 'w-24']));
     expect(classes).not.toContain('min-w-24');
+    expect(classes).not.toContain('w-fit');
   });
 
   it('sem logo (iniciais) a caixa continua quadrada', () => {
     const { container } = render(<CompanyLogo name="Acme Lda" size="lg" />);
-    expect((container.firstElementChild as HTMLElement).className).toContain('w-24');
+    const classes = (container.firstElementChild as HTMLElement).className.split(/\s+/);
+    expect(classes).toEqual(expect.arrayContaining(['h-24', 'w-24']));
+    expect(classes).not.toContain('min-w-24');
   });
 
   it('a imagem é decorativa (alt vazio)', () => {

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   canView: true,
+  canViewFor: true,
   permissionsLoading: false,
   directoryLoading: false,
   people: new Map<string, { employeeId: string }>(),
@@ -13,6 +14,7 @@ vi.mock('@/hooks/useAdminPermissions', () => ({
   useAdminPermissions: () => ({
     isLoading: state.permissionsLoading,
     canView: () => state.canView,
+    canViewTopicFor: () => state.canViewFor,
   }),
 }));
 vi.mock('@/modules/social/hooks/useDirectory', () => ({
@@ -46,20 +48,21 @@ const renderAt = (url: string) =>
 describe('AdminColleagueRedirect', () => {
   beforeEach(() => {
     state.canView = true;
+    state.canViewFor = true;
     state.permissionsLoading = false;
     state.directoryLoading = false;
     state.people = new Map([['u1', { employeeId: 'e1' }]]);
   });
 
   it('leva o administrador com o módulo à ficha da pessoa, mantendo o separador pedido', () => {
-    renderAt('/colaborador/pessoas/u1?tab=documentos');
+    renderAt('/colaborador/pessoas/u1?tab=documentos#x');
     expect(screen.getByTestId('onde')).toHaveTextContent(
       '/colaborador/pessoas/ficha/e1?tab=documentos'
     );
   });
 
-  it('sem o módulo Colaboradores fica o perfil de colega', () => {
-    state.canView = false;
+  it('sem permissão para ver essa ficha (ex.: fora da equipa) fica o perfil de colega', () => {
+    state.canViewFor = false;
     renderAt('/colaborador/pessoas/u1');
     expect(screen.getByText('perfil de colega')).toBeInTheDocument();
     expect(screen.getByTestId('onde')).toHaveTextContent('/colaborador/pessoas/u1');

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { AppWindow, Folder, Mail, MessageCircle, PenLine, Trash2, User } from 'lucide-react';
 import {
   ContextMenu,
@@ -11,6 +12,7 @@ import {
   PersonAccessDialog,
   type PersonAccessTab,
 } from '@/modules/workspace/components/PersonAccessDialog';
+import { prefetchPersonAccess } from '@/modules/workspace/lib/personAccessQuery';
 import type { PersonEntry } from '../../lib/mergePeople';
 
 interface AdminPersonContextMenuProps {
@@ -40,11 +42,16 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
   children,
 }) => {
   const [access, setAccess] = useState<PersonAccessTab | null>(null);
+  const queryClient = useQueryClient();
   const canMessage = person.inChat && !person.isSelf;
 
   return (
     <>
-      <ContextMenu>
+      <ContextMenu
+        onOpenChange={open =>
+          open && person.userId && prefetchPersonAccess(queryClient, person.userId)
+        }
+      >
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
         <ContextMenuContent className="w-60 rounded-xl">
           <ContextMenuItem onSelect={onOpenRecord} className="gap-2">

@@ -114,6 +114,20 @@ describe('useEmployeeDeletion', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
+  it('se a chamada rebenta, avisa e liberta o botão (não fica a carregar)', async () => {
+    mocks.delete.mockRejectedValue(new Error('rede'));
+    const { Wrapper } = makeWrapper();
+    const { result } = renderHook(() => useEmployeeDeletion(), { wrapper: Wrapper });
+    act(() => result.current.setTarget({ employeeId: 'e1', name: 'Ana' }));
+    await act(async () => {
+      await result.current.confirm();
+    });
+    expect(result.current.isDeleting).toBe(false);
+    expect(mocks.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ variant: 'destructive', description: 'rede' })
+    );
+  });
+
   it('sem ficha escolhida não faz nada', async () => {
     const { Wrapper } = makeWrapper();
     const { result } = renderHook(() => useEmployeeDeletion(), { wrapper: Wrapper });

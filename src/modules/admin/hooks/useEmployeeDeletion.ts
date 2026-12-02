@@ -19,8 +19,14 @@ export const useEmployeeDeletion = () => {
   const confirm = async () => {
     if (!target) return;
     setIsDeleting(true);
-    const { error } = await employeeService.delete(target.employeeId);
-    setIsDeleting(false);
+    let error: unknown = null;
+    try {
+      ({ error } = await employeeService.delete(target.employeeId));
+    } catch (thrown) {
+      error = thrown;
+    } finally {
+      setIsDeleting(false);
+    }
     if (error) {
       toast({
         title: 'Erro',

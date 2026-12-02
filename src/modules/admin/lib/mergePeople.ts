@@ -30,6 +30,8 @@ interface MergeInput {
   /** «Ver colaboradores» limitado à equipa. */
   teamOnly: boolean;
   teamEmployeeIds: ReadonlySet<string>;
+  /** Fichas do próprio (conta unificada): nunca saem do alcance de equipa e contam como «eu». */
+  ownEmployeeIds?: ReadonlySet<string>;
 }
 
 const byName = (a: PersonEntry, b: PersonEntry) => compareText(a.name, b.name);
@@ -46,6 +48,7 @@ export const mergePeople = ({
   scopeIds,
   teamOnly,
   teamEmployeeIds,
+  ownEmployeeIds,
 }: MergeInput): PersonEntry[] => {
   const inChat = new Set(chatPeople.map(person => person.employeeId));
   const seen = new Set<string>();
@@ -55,7 +58,9 @@ export const mergePeople = ({
     return true;
   });
   return filterByScope(unique, scopeIds, employee => employee.company_id)
-    .filter(employee => !teamOnly || teamEmployeeIds.has(employee.id))
+    .filter(
+      employee => !teamOnly || teamEmployeeIds.has(employee.id) || ownEmployeeIds?.has(employee.id)
+    )
     .map(
       (employee): PersonEntry => ({
         employeeId: employee.id,
@@ -67,7 +72,9 @@ export const mergePeople = ({
         companyName: employee.companies?.name ?? null,
         isActive: employee.is_active,
         hasAccount: !!employee.user_id,
-        isSelf: !!employee.user_id && employee.user_id === selfUserId,
+        isSelf:
+          (!!employee.user_id && employee.user_id === selfUserId) ||
+          !!ownEmployeeIds?.has(employee.id),
         inChat: inChat.has(employee.id),
       })
     )

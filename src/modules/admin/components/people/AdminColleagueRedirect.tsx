@@ -14,19 +14,32 @@ import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
  */
 const AdminColleagueRedirect: React.FC = () => {
   const { userId = '' } = useParams();
-  const { search } = useLocation();
+  const { search, hash } = useLocation();
   const { user } = useWorkspace();
   const permissions = useAdminPermissions();
   const { byId, isLoading } = useDirectory();
 
   if (permissions.isLoading || isLoading) {
-    return <Loader2 className="mx-auto mt-16 h-7 w-7 animate-spin text-rz-primary" />;
+    return (
+      <Loader2
+        role="status"
+        aria-label="A carregar"
+        className="mx-auto mt-16 h-7 w-7 animate-spin text-rz-primary"
+      />
+    );
   }
   const person = byId.get(userId);
-  if (!permissions.canView('employees') || !person || userId === user.userId) {
+  // Só quem pode ver essa ficha (alcance de equipa incluído) é levado a ela
+  if (
+    !person ||
+    userId === user.userId ||
+    !permissions.canViewTopicFor('employees', 'view', person.employeeId)
+  ) {
     return <ColleagueProfilePage />;
   }
-  return <Navigate to={`${workspaceEmployeeRoutes.record(person.employeeId)}${search}`} replace />;
+  return (
+    <Navigate to={`${workspaceEmployeeRoutes.record(person.employeeId)}${search}${hash}`} replace />
+  );
 };
 
 export default AdminColleagueRedirect;

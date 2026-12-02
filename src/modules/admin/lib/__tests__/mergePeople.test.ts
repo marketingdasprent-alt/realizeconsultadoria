@@ -134,6 +134,21 @@ describe('mergePeople', () => {
     const result = mergePeople({ ...base, employees: [emp({ id: 'a', companies: null })] });
     expect(result[0].companyName).toBeNull();
   });
+
+  it('a própria ficha (conta unificada) conta como «eu» e fica no alcance de equipa', () => {
+    const result = mergePeople({
+      ...base,
+      selfUserId: 'outra-conta',
+      teamOnly: true,
+      teamEmployeeIds: new Set(['b']),
+      ownEmployeeIds: new Set(['a']),
+      employees: [emp({ id: 'a' }), emp({ id: 'b' }), emp({ id: 'c' })],
+    });
+    expect(result.map(p => [p.employeeId, p.isSelf])).toEqual([
+      ['a', true],
+      ['b', false],
+    ]);
+  });
 });
 
 describe('peopleFromChat', () => {

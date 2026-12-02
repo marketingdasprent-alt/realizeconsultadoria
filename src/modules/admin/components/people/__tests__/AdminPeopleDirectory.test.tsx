@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DirectoryEmployee } from '../../../services/employeeService';
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
     canExecuteTopicFor: (_key: string, _topic: string, _id: string): boolean => true,
     scopeOf: (_key: string, _kind: string): string => 'all',
     teamEmployeeIds: new Set<string>(),
+    ownEmployeeIds: [] as string[],
   },
   scope: {
     ids: null as Set<string> | null,
@@ -20,10 +22,15 @@ const mocks = vi.hoisted(() => ({
     hasChoice: false,
     singleCompanyId: null as string | null,
     isLoading: false,
+    scope: 'all',
+    setScope: vi.fn(),
+    companies: [] as Array<{ id: string; name: string }>,
+    groups: [] as Array<{ id: string; name: string; companyIds: string[] }>,
   },
   people: {
     data: undefined as DirectoryEmployee[] | undefined,
-    isLoading: false,
+    isPending: false,
+    isPlaceholderData: false,
     isError: false,
     refetch: vi.fn(),
   },
@@ -41,7 +48,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@/hooks/useAdminPermissions', () => ({ useAdminPermissions: () => mocks.permissions }));
-vi.mock('../../../context/CompanyScopeContext', () => ({ useCompanyScope: () => mocks.scope }));
+vi.mock('../../../context/CompanyScopeContext', () => ({
+  useCompanyScope: () => mocks.scope,
+  CompanyScopeProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock('../../../hooks/useAdminPeople', () => ({ useAdminPeople: () => mocks.people }));
 vi.mock('../../../hooks/useEmployeeAvatars', () => ({ useEmployeeAvatars: () => () => null }));
 vi.mock('../../../hooks/useEmployeeDeletion', () => ({
@@ -64,7 +74,7 @@ vi.mock('@/modules/workspace/components/WorkspacePage', () => ({
 vi.mock('@/modules/workspace/components/PersonAccessDialog', () => ({
   PersonAccessDialog: () => null,
 }));
-vi.mock('@/components/admin/CompanyScopeNotice', () => ({ CompanyScopeNotice: () => null }));
+vi.mock('@/modules/workspace/lib/personAccessQuery', () => ({ prefetchPersonAccess: vi.fn() }));
 vi.mock('@/modules/social/components/ColleaguesDirectory', () => ({
   ColleaguesDirectory: () => <div>diretório de colegas</div>,
 }));
@@ -89,13 +99,15 @@ const Where = () => {
 
 const renderPage = () =>
   render(
-    <MemoryRouter initialEntries={['/colaborador/pessoas']}>
-      <Routes>
-        <Route path="/colaborador/pessoas" element={<AdminPeopleDirectory />} />
-        <Route path="*" element={<div>destino</div>} />
-      </Routes>
-      <Where />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={['/colaborador/pessoas']}>
+        <Routes>
+          <Route path="/colaborador/pessoas" element={<AdminPeopleDirectory />} />
+          <Route path="*" element={<div>destino</div>} />
+        </Routes>
+        <Where />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 
 describe('AdminPeopleDirectory', () => {
@@ -107,17 +119,22 @@ describe('AdminPeopleDirectory', () => {
     mocks.permissions.canExecuteTopicFor = () => true;
     mocks.permissions.scopeOf = () => 'all';
     mocks.permissions.teamEmployeeIds = new Set();
+    mocks.permissions.ownEmployeeIds = [];
     mocks.scope.ids = null;
     mocks.scope.hasChoice = false;
     mocks.scope.singleCompanyId = null;
     mocks.scope.label = 'Todas';
+    mocks.scope.scope = 'all';
+    mocks.scope.companies = [];
+    mocks.scope.groups = [];
     mocks.people.data = [
       emp({ id: 'a', name: 'Ana', user_id: 'u-a' }),
       emp({ id: 'b', name: 'Rui', is_active: false }),
       emp({ id: 'c', name: 'Sem Conta', user_id: null }),
       emp({ id: 'd', name: 'Eu Próprio', user_id: 'u-eu' }),
     ];
-    mocks.people.isLoading = false;
+    mocks.people.isPending = false;
+    mocks.people.isPlaceholderData = false;
     mocks.people.isError = false;
     mocks.chat.colleagues = [
       {
@@ -148,7 +165,7 @@ describe('AdminPeopleDirectory', () => {
     expect(screen.getByText('Inativo')).toBeInTheDocument();
     expect(screen.getByText('Sem conta')).toBeInTheDocument();
     expect(screen.getByText('(eu)')).toBeInTheDocument();
-    expect(screen.getByText(/3 ativos · 1 inativos/)).toBeInTheDocument();
+    expect(screen.getByText(/3 ativos · 1 inativo(?!s)/)).toBeInTheDocument();
   });
 
   it('o cartão abre a ficha pelo id da ficha', () => {
@@ -242,5 +259,68 @@ describe('AdminPeopleDirectory', () => {
   it('com uma só empresa não repete o nome da empresa nos cartões', () => {
     renderPage();
     expect(screen.queryByText('Acme')).not.toBeInTheDocument();
+  });
+
+  it('com alcance «equipa» o administrador continua a ver a sua própria ficha', () => {
+    mocks.permissions.scopeOf = () => 'team';
+    mocks.permissions.teamEmployeeIds = new Set(['a']);
+    mocks.permissions.ownEmployeeIds = ['d'];
+    renderPage();
+    expect(screen.getByText('Eu Próprio')).toBeInTheDocument();
+    expect(screen.queryByText('Rui')).not.toBeInTheDocument();
+  });
+
+  it('a ficha própria (conta unificada) nunca tem Eliminar', async () => {
+    mocks.permissions.ownEmployeeIds = ['a'];
+    renderPage();
+    expect(screen.getAllByText('(eu)')).toHaveLength(2);
+    fireEvent.contextMenu(screen.getByText('Ana'));
+    expect(await screen.findByRole('menuitem', { name: /Ver ficha/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Eliminar/ })).not.toBeInTheDocument();
+  });
+
+  it('com várias empresas há filtro de empresa, que muda o âmbito', async () => {
+    mocks.scope.hasChoice = true;
+    mocks.scope.companies = [
+      { id: 'c1', name: 'Acme' },
+      { id: 'c2', name: 'Beta' },
+    ];
+    mocks.scope.groups = [{ id: 'g1', name: 'Grupo X', companyIds: ['c1', 'c2'] }];
+    renderPage();
+    const group = screen.getByRole('group', { name: 'Empresa' });
+    expect(group).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Todas as empresas' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Beta' }));
+    expect(mocks.scope.setScope).toHaveBeenCalledWith('c:c2');
+    await userEvent.click(screen.getByRole('button', { name: 'Grupo X' }));
+    expect(mocks.scope.setScope).toHaveBeenCalledWith('g:g1');
+  });
+
+  it('com uma só empresa não há filtro de empresa', () => {
+    renderPage();
+    expect(screen.queryByRole('group', { name: 'Empresa' })).not.toBeInTheDocument();
+  });
+
+  it('enquanto nada chegou mostra «a carregar» e não «nenhum colega»', () => {
+    mocks.people.data = undefined;
+    mocks.people.isPending = true;
+    mocks.chat.colleagues = [];
+    mocks.chat.isLoading = true;
+    renderPage();
+    expect(screen.getByRole('status', { name: 'A carregar' })).toBeInTheDocument();
+    expect(screen.queryByText('Nenhum colega encontrado.')).not.toBeInTheDocument();
+  });
+
+  it('a pesquisa tem nome acessível e os filtros indicam o estado', () => {
+    mocks.people.data = [
+      emp({ id: 'a', name: 'Ana', department: 'Vendas' }),
+      emp({ id: 'b', name: 'Rui', department: 'Finanças' }),
+    ];
+    renderPage();
+    expect(screen.getByRole('textbox', { name: 'Pesquisar colaboradores' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, Plus, Search } from 'lucide-react';
-import { CompanyScopeNotice } from '@/components/admin/CompanyScopeNotice';
 import DeleteConfirmDialog from '@/components/admin/DeleteConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
@@ -12,11 +11,12 @@ import { useDirectory } from '@/modules/social/hooks/useDirectory';
 import { useOpenChat } from '@/modules/social/hooks/useOpenChat';
 import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
-import { useCompanyScope } from '../../context/CompanyScopeContext';
+import { CompanyScopeProvider, useCompanyScope } from '../../context/CompanyScopeContext';
 import { useAdminPeople } from '../../hooks/useAdminPeople';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
 import { useEmployeeDeletion } from '../../hooks/useEmployeeDeletion';
 import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
+import { SCOPE_ALL, companyScope, groupScope } from '../../lib/companyScope';
 import { mergePeople, peopleFromChat } from '../../lib/mergePeople';
 import { AdminPersonCard } from './AdminPersonCard';
 import { AdminPersonContextMenu } from './AdminPersonContextMenu';
@@ -26,18 +26,32 @@ import { AdminPersonContextMenu } from './AdminPersonContextMenu';
  * inativas e sem conta, marcadas), com «Novo colaborador» e, no menu de contexto, «Eliminar…».
  * Quem não tem o módulo Colaboradores vê o Diretório de colegas.
  */
+const Loading: React.FC = () => (
+  <Loader2
+    role="status"
+    aria-label="A carregar"
+    className="mx-auto mt-16 h-7 w-7 animate-spin text-rz-primary"
+  />
+);
+
+type Permissions = ReturnType<typeof useAdminPermissions>;
+
 const AdminPeopleDirectory: React.FC = () => {
   const permissions = useAdminPermissions();
-  if (permissions.isLoading) {
-    return <Loader2 className="mx-auto mt-16 h-7 w-7 animate-spin text-rz-primary" />;
-  }
+  if (permissions.isLoading) return <Loading />;
   if (!permissions.canView('employees')) return <ColleaguesDirectory />;
-  return <AdminDirectoryBody />;
+  // O âmbito (empresa ou grupo) é o mesmo da área de administração: aqui escolhe-se nos filtros.
+  return (
+    <CompanyScopeProvider>
+      <AdminDirectoryBody permissions={permissions} />
+    </CompanyScopeProvider>
+  );
 };
 
-const AdminDirectoryBody: React.FC = () => {
+const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permissions }) => {
   const { user } = useWorkspace();
-  const { canExecuteTopic, canExecuteTopicFor, scopeOf, teamEmployeeIds } = useAdminPermissions();
+  const { canExecuteTopic, canExecuteTopicFor, scopeOf, teamEmployeeIds, ownEmployeeIds } =
+    permissions;
   const scope = useCompanyScope();
   const { colleagues, isLoading: chatLoading } = useDirectory();
   const people = useAdminPeople(true);
@@ -51,6 +65,7 @@ const AdminDirectoryBody: React.FC = () => {
   const [department, setDepartment] = useState<string | null>(null);
 
   const teamOnly = scopeOf('employees', 'view') === 'team';
+  const ownIds = useMemo(() => new Set(ownEmployeeIds), [ownEmployeeIds]);
   // Enquanto as fichas chegam (ou se falharem), os colegas do chat, como o Diretório de sempre
   const entries = useMemo(
     () =>
@@ -62,9 +77,10 @@ const AdminDirectoryBody: React.FC = () => {
             scopeIds: scope.ids,
             teamOnly,
             teamEmployeeIds,
+            ownEmployeeIds: ownIds,
           })
         : peopleFromChat(colleagues),
-    [people.data, colleagues, user.userId, scope.ids, teamOnly, teamEmployeeIds]
+    [people.data, colleagues, user.userId, scope.ids, teamOnly, teamEmployeeIds, ownIds]
   );
 
   const labels = useMemo(() => canonicalLabels(entries.map(p => p.department)), [entries]);
@@ -80,7 +96,9 @@ const AdminDirectoryBody: React.FC = () => {
   );
   const inactive = entries.filter(p => !p.isActive).length;
   const showCompany = new Set(entries.map(p => p.companyId).filter(Boolean)).size > 1;
-  const loading = people.isLoading && chatLoading;
+  // Só há «a carregar» quando nem as fichas nem os colegas do chat chegaram
+  const loading = people.isPending && !people.isError && chatLoading;
+  const active = entries.length - inactive;
 
   return (
     <WorkspacePage>
@@ -88,15 +106,17 @@ const AdminDirectoryBody: React.FC = () => {
         <div>
           <h1 className="text-[26px] font-extrabold">Colaboradores</h1>
           <p className="text-sm text-rz-muted">
-            {entries.length - inactive} ativos
-            {inactive > 0 ? ` · ${inactive} inativos` : ''}
-            {scope.label && scope.hasChoice ? ` · ${scope.label}` : ''}
+            {active} {active === 1 ? 'ativo' : 'ativos'}
+            {inactive > 0 ? ` · ${inactive} ${inactive === 1 ? 'inativo' : 'inativos'}` : ''}
+            {scope.hasChoice ? ` · ${scope.label}` : ''}
+            {people.isPlaceholderData ? ' · a atualizar' : ''}
           </p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-rz-muted ring-1 ring-rz-line focus-within:ring-rz-primary/40 sm:w-80 sm:flex-none">
             <Search className="h-4 w-4" />
             <input
+              aria-label="Pesquisar colaboradores"
               value={query}
               onChange={event => setQuery(event.target.value)}
               placeholder="Nome, cargo ou departamento"
@@ -114,9 +134,36 @@ const AdminDirectoryBody: React.FC = () => {
         </div>
       </div>
 
-      <div className="mt-4 empty:hidden">
-        <CompanyScopeNotice />
-      </div>
+      {scope.hasChoice && (
+        <div
+          role="group"
+          aria-label="Empresa"
+          className="scrollbar-hide mt-4 flex gap-2 overflow-x-auto"
+        >
+          {[
+            { value: SCOPE_ALL, label: 'Todas as empresas' },
+            ...scope.groups.map(group => ({ value: groupScope(group.id), label: group.name })),
+            ...scope.companies.map(company => ({
+              value: companyScope(company.id),
+              label: company.name,
+            })),
+          ].map(option => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={scope.scope === option.value}
+              onClick={() => scope.setScope(option.value)}
+              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${
+                scope.scope === option.value
+                  ? 'bg-rz-primary text-white'
+                  : 'bg-white text-rz-muted ring-1 ring-rz-line'
+              }`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {people.isError && !people.data && (
         <p role="alert" className="mt-4 text-sm text-rz-muted">
@@ -138,6 +185,7 @@ const AdminDirectoryBody: React.FC = () => {
             <button
               key={dep ?? 'all'}
               type="button"
+              aria-pressed={department === dep}
               onClick={() => setDepartment(dep)}
               className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${
                 department === dep
@@ -152,7 +200,7 @@ const AdminDirectoryBody: React.FC = () => {
       )}
 
       {loading ? (
-        <Loader2 className="mx-auto mt-12 h-7 w-7 animate-spin text-rz-primary" />
+        <Loading />
       ) : (
         <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map(person => {

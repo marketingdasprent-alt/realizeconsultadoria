@@ -12,4 +12,17 @@ export const profileService = {
       .not('avatar_path', 'is', null);
     return { data: (data ?? []) as { user_id: string; avatar_path: string }[], error };
   },
+
+  /** Fichas com conta de administração à parte: a conta de administração e a de trabalho dela. */
+  getAdminAccountLinks: async (): Promise<{
+    data: { admin_user_id: string; user_id: string }[] | null;
+    error: unknown;
+  }> => {
+    const { data, error } = await supabase
+      .from('employees')
+      .select('user_id, admin_user_id')
+      .not('admin_user_id', 'is', null)
+      .not('user_id', 'is', null);
+    return { data: (data ?? []) as { admin_user_id: string; user_id: string }[], error };
+  },
 };

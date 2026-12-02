@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Loader2, ShieldCheck, UserMinus, UserPlus, UserRound } from 'lucide-react';
+import { Loader2, UserMinus, UserPlus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -19,6 +19,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
+import { usePersonAvatars } from '../hooks/usePersonAvatars';
 import { QueryState } from './sharing/QueryState';
 import { ReauthDialog } from './sharing/ReauthDialog';
 import {
@@ -52,19 +54,11 @@ const ViewerRow: React.FC<{
   onRemove: (viewer: CompanyViewer) => void;
 }> = ({ viewer, lastAdmin, busy, onRemove }) => {
   const removable = canRemoveViewer(viewer);
+  const avatarOf = usePersonAvatars();
   return (
     <li className="flex min-w-0 flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
-          aria-hidden
-        >
-          {viewer.kind === 'super_admin' ? (
-            <ShieldCheck className="h-4 w-4" />
-          ) : (
-            <UserRound className="h-4 w-4" />
-          )}
-        </span>
+        <UserAvatar name={viewer.name} src={avatarOf(viewer.user_id)} size="sm" />
         <div className="min-w-0 flex-1">
           <p className="truncate font-medium" title={viewer.name}>
             {viewer.name}

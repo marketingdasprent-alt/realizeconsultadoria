@@ -209,6 +209,14 @@ describe('EmployeeRecordView', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('/ficha/novo (id que não é um id): diz que não existe, não «não foi possível abrir»', async () => {
+    renderView({ employeeId: 'novo' });
+    expect(
+      await screen.findByText('Este colaborador não existe ou não tem acesso')
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Não foi possível abrir a ficha')).toBeNull();
+  });
+
   it('falha ao ler a ficha: não diz que não existe e deixa tentar outra vez', async () => {
     db.employee = null;
     db.error = { message: 'Failed to fetch' };

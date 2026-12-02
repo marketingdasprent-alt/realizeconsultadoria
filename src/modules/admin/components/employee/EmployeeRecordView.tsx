@@ -119,7 +119,8 @@ export const EmployeeRecordView = ({
     try {
       const [companiesRes, employeeRes] = await Promise.all([
         supabase.from('companies').select('id, name').eq('is_active', true).order('name'),
-        id
+        // «novo» não é um id (é a rota de criação escrita no sítio errado): não há ficha, sem pedir à base
+        id && id !== 'novo'
           ? supabase.from('employees').select('*, companies(name)').eq('id', id).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
       ]);

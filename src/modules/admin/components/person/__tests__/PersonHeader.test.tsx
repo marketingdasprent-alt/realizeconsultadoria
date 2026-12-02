@@ -20,6 +20,7 @@ const ANA = {
 const world = vi.hoisted(() => ({
   self: 'eu',
   directory: new Set<string>(['u1']),
+  directoryLoading: false,
   online: true,
   openChat: vi.fn(),
 }));
@@ -27,7 +28,10 @@ vi.mock('@/modules/workspace/context/workspaceContext', () => ({
   useWorkspace: () => ({ user: { userId: world.self } }),
 }));
 vi.mock('@/modules/social/hooks/useDirectory', () => ({
-  useDirectory: () => ({ byId: new Map([...world.directory].map(id => [id, { userId: id }])) }),
+  useDirectory: () => ({
+    byId: new Map([...world.directory].map(id => [id, { userId: id }])),
+    isLoading: world.directoryLoading,
+  }),
 }));
 vi.mock('@/modules/messenger/context/useMessengerApi', () => ({
   useOptionalMessenger: () => ({ isOnline: () => world.online }),
@@ -40,6 +44,7 @@ vi.mock('@/modules/social/components/SendAppreciationDialog', () => ({
   SendAppreciationDialog: ({ open }: { open: boolean }) =>
     open ? <div>diálogo de apreciação</div> : null,
 }));
+vi.mock('../../../hooks/useEmployeeAvatars', () => ({ useEmployeeAvatars: () => () => null }));
 vi.mock('@/modules/workspace/components/UserAvatar', () => ({ UserAvatar: () => null }));
 vi.mock('../../employee/EmployeeActionsMenu', () => ({
   EmployeeActionsMenu: () => <button type="button">Mais ações</button>,
@@ -52,6 +57,7 @@ describe('PersonHeader', () => {
   beforeEach(() => {
     world.self = 'eu';
     world.directory = new Set(['u1']);
+    world.directoryLoading = false;
     world.online = true;
     world.openChat.mockClear();
   });
@@ -85,6 +91,19 @@ describe('PersonHeader', () => {
     expect(screen.queryByRole('button', { name: /Mensagem/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Apreciar/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Mais ações' })).toBeInTheDocument();
+  });
+
+  it('um colega desativado agora (ainda no diretório em cache) deixa de ter Mensagem e Apreciar', () => {
+    renderHeader({ ...ANA, is_active: false });
+    expect(screen.getByText('Inativo')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Mensagem/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Apreciar/ })).toBeNull();
+  });
+
+  it('enquanto o diretório carrega, os botões esperam', () => {
+    world.directoryLoading = true;
+    renderHeader();
+    expect(screen.queryByRole('button', { name: /Mensagem/ })).toBeNull();
   });
 
   it('sem conta: marca «Sem conta» e sem Mensagem nem Apreciar', () => {

@@ -3,7 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import type { WorkspaceUser } from '../../../context/workspaceContext';
 import { ProfileHeader } from '../ProfileHeader';
 
-vi.mock('../../UserAvatar', () => ({ UserAvatar: () => null }));
+const avatar = vi.hoisted(() => ({ props: null as null | { src?: string | null } }));
+vi.mock('../../UserAvatar', () => ({
+  UserAvatar: (props: { src?: string | null }) => {
+    avatar.props = props;
+    return null;
+  },
+}));
 vi.mock('../AvatarUploadButton', () => ({ AvatarUploadButton: () => null }));
 
 const USER: WorkspaceUser = {
@@ -41,6 +47,11 @@ describe('ProfileHeader (perfil de colega)', () => {
     rerender(<ProfileHeader user={USER} isOwn={false} badges={['Inativo', 'Sem conta']} />);
     expect(screen.getByText('Inativo')).toBeInTheDocument();
     expect(screen.getByText('Sem conta')).toBeInTheDocument();
+  });
+
+  it('passa a fotografia já conhecida ao avatar', () => {
+    render(<ProfileHeader user={USER} isOwn={false} avatarSrc="https://x/ana.png" />);
+    expect(avatar.props?.src).toBe('https://x/ana.png');
   });
 
   it('mostra o menu extra no fim das ações', () => {

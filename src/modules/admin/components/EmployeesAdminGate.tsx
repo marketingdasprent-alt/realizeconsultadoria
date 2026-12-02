@@ -21,7 +21,11 @@ export const EmployeesAdminGate: React.FC<EmployeesAdminGateProps> = ({ requireC
 
   if (access.isLoading || (access.isAdmin && permissions.isLoading)) {
     return (
-      <div className="flex h-full items-center justify-center">
+      <div
+        role="status"
+        aria-label="A carregar"
+        className="flex h-full min-h-[240px] items-center justify-center"
+      >
         <Loader2 className="h-6 w-6 animate-spin text-rz-primary" />
       </div>
     );

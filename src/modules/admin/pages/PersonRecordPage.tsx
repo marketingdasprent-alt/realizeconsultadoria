@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
@@ -11,7 +11,7 @@ import { PersonHeader } from '../components/person/PersonHeader';
 import { workspaceEmployeeRoutes } from '../hooks/useEmployeeRoutes';
 
 /** Chave do Diretório de administração (a lista com inativos e sem conta). Nunca é guardada no aparelho. */
-const DIRECTORY_KEY = ['admin', 'people-directory'];
+const DIRECTORY_KEY = ['admin', 'people-directory'] as const;
 
 const ABOUT_TAB = 'sobre';
 const LEADING_TABS: readonly LeadingTab[] = [
@@ -41,35 +41,31 @@ const PersonRecordPage: React.FC = () => {
           <ArrowLeft className="h-4 w-4" /> Colaboradores
         </Link>
       )}
-      <Suspense
-        fallback={<div className="py-16 text-center text-sm text-rz-muted">A carregar…</div>}
-      >
-        <EmployeeRecordView
-          key={employeeId ?? 'novo'}
-          employeeId={employeeId}
-          defaultCompanyId={params.get('empresa') ?? undefined}
-          onBack={() => navigate(routes.list)}
-          onCreated={newId => navigate(routes.record(newId))}
-          onChanged={() => queryClient.invalidateQueries({ queryKey: DIRECTORY_KEY })}
-          tab={params.get('tab')}
-          onTabChange={next =>
-            setParams(
-              previous => {
-                const updated = new URLSearchParams(previous);
-                if (next === ABOUT_TAB) updated.delete('tab');
-                else updated.set('tab', next);
-                return updated;
-              },
-              { replace: true }
-            )
-          }
-          leadingTabs={LEADING_TABS}
-          profileLabel="Ficha"
-          renderHeader={({ employee, onChanged }) => (
-            <PersonHeader employee={employee} onChanged={onChanged} />
-          )}
-        />
-      </Suspense>
+      <EmployeeRecordView
+        key={employeeId ?? 'novo'}
+        employeeId={employeeId}
+        defaultCompanyId={params.get('empresa') ?? undefined}
+        onBack={() => navigate(routes.list)}
+        onCreated={newId => navigate(routes.record(newId))}
+        onChanged={() => queryClient.invalidateQueries({ queryKey: [...DIRECTORY_KEY] })}
+        tab={params.get('tab')}
+        onTabChange={next =>
+          setParams(
+            previous => {
+              const updated = new URLSearchParams(previous);
+              if (next === ABOUT_TAB) updated.delete('tab');
+              else updated.set('tab', next);
+              return updated;
+            },
+            { replace: true }
+          )
+        }
+        leadingTabs={LEADING_TABS}
+        profileLabel="Ficha"
+        renderHeader={({ employee, onChanged }) => (
+          <PersonHeader employee={employee} onChanged={onChanged} />
+        )}
+      />
       <PrintPreviewHost />
     </WorkspacePage>
   );

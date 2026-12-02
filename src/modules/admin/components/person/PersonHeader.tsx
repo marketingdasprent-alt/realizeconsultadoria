@@ -6,6 +6,7 @@ import { useDirectory } from '@/modules/social/hooks/useDirectory';
 import { useOpenChat } from '@/modules/social/hooks/useOpenChat';
 import { ProfileHeader } from '@/modules/workspace/components/profile/ProfileHeader';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
+import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
 import { personBadges, toColleagueProfile } from '../../lib/personProfile';
 import { EmployeeActionsMenu } from '../employee/EmployeeActionsMenu';
 import type { EmployeeRecord } from '../employee/EmployeeGeneralTab';
@@ -39,13 +40,20 @@ interface PersonHeaderProps {
  */
 export const PersonHeader: React.FC<PersonHeaderProps> = ({ employee, onChanged }) => {
   const { user } = useWorkspace();
-  const { byId } = useDirectory();
+  const { byId, isLoading: directoryLoading } = useDirectory();
+  const avatarOf = useEmployeeAvatars();
   const messenger = useOptionalMessenger();
   const openChat = useOpenChat();
   const [isAppreciating, setIsAppreciating] = useState(false);
 
   const userId = employee.user_id;
-  const isColleague = !!userId && userId !== user.userId && byId.has(userId);
+  // Só colegas ativos do diretório (com o diretório já carregado, para os botões não saltarem)
+  const isColleague =
+    !directoryLoading &&
+    employee.is_active &&
+    !!userId &&
+    userId !== user.userId &&
+    byId.has(userId);
 
   return (
     <>
@@ -55,6 +63,7 @@ export const PersonHeader: React.FC<PersonHeaderProps> = ({ employee, onChanged 
         isOnline={userId && byId.has(userId) ? (messenger?.isOnline(userId) ?? false) : undefined}
         onMessage={isColleague ? () => openChat(userId) : undefined}
         onAppreciate={isColleague ? () => setIsAppreciating(true) : undefined}
+        avatarSrc={avatarOf(userId)}
         badges={personBadges(employee)}
         menu={<EmployeeActionsMenu employee={employee} onChanged={onChanged} />}
       />

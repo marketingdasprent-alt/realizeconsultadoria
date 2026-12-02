@@ -13,6 +13,8 @@ interface ProfileHeaderProps {
   /** Sem `onMessage` / `onAppreciate`, o botão não aparece (pessoa sem conta, ou o próprio). */
   onMessage?: () => void;
   onAppreciate?: () => void;
+  /** Fotografia já conhecida (quem não está no diretório de colegas, como os inativos). */
+  avatarSrc?: string | null;
   /** Marcas junto ao nome (por exemplo «Inativo», «Sem conta»). */
   badges?: readonly string[];
   /** Mais ações (por exemplo o menu de administração), no fim da linha de ações. */
@@ -29,6 +31,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   isOnline,
   onMessage,
   onAppreciate,
+  avatarSrc,
   badges = [],
   menu,
 }) => {
@@ -47,6 +50,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
             <UserAvatar
               name={user.name}
               userId={user.userId}
+              src={avatarSrc}
               size="xl"
               status={isOnline === undefined ? undefined : isOnline ? 'online' : 'offline'}
               className="[&>span:first-child]:ring-4"

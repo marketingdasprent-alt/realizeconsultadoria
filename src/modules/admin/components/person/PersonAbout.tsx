@@ -12,7 +12,7 @@ const Appreciations: React.FC<{ userId: string }> = ({ userId }) => {
 
 /** Separador «Sobre»: a informação e as apreciações do perfil de colega (as apreciações só com conta). */
 export const PersonAbout: React.FC<{ employee: EmployeeRecord }> = ({ employee }) => (
-  <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
+  <div className={employee.user_id ? 'grid gap-4 lg:grid-cols-[1fr_380px]' : 'grid gap-4'}>
     <ProfileInfoCard user={toColleagueProfile(employee)} isOwn={false} />
     {employee.user_id && <Appreciations userId={employee.user_id} />}
   </div>

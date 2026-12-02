@@ -287,7 +287,7 @@ export const EmployeeRecordView = ({
         className="w-full"
       >
         {isEditMode && (
-          <TabsList className="mb-4 h-auto flex-wrap justify-start">
+          <TabsList aria-label="Secções da ficha" className="mb-4 h-auto flex-wrap justify-start">
             {leading.map(item => (
               <TabsTrigger key={item.value} value={item.value}>
                 {item.label}

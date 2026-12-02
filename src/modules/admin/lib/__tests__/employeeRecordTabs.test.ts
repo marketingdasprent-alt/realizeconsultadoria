@@ -58,3 +58,35 @@ describe('resolveRecordTab', () => {
     expect(resolveRecordTab('__proto__', allowed)).toBe('perfil');
   });
 });
+
+describe('separadores acrescentados e separador por omissão', () => {
+  it('extra só conta ao editar', () => {
+    const creating = allowedRecordTabs({
+      isEditMode: false,
+      canEdit: true,
+      canVacation: true,
+      extra: ['sobre'],
+    });
+    expect(creating.has('sobre')).toBe(false);
+    const editing = allowedRecordTabs({
+      isEditMode: true,
+      canEdit: false,
+      canVacation: false,
+      extra: ['sobre'],
+    });
+    expect([...editing].sort()).toEqual(['perfil', 'sobre']);
+  });
+
+  it('aceita o separador acrescentado e usa o fallback quando o pedido é inválido', () => {
+    const allowed = allowedRecordTabs({
+      isEditMode: true,
+      canEdit: true,
+      canVacation: true,
+      extra: ['sobre'],
+    });
+    expect(resolveRecordTab('sobre', allowed, 'sobre')).toBe('sobre');
+    expect(resolveRecordTab('perfil', allowed, 'sobre')).toBe('perfil');
+    expect(resolveRecordTab(null, allowed, 'sobre')).toBe('sobre');
+    expect(resolveRecordTab('xpto', allowed, 'sobre')).toBe('sobre');
+  });
+});

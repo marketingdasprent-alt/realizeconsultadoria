@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronsUpDown, Loader2, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { fold, sameText } from '@/lib/text';
-import { useCatalog } from '../../hooks/useCatalog';
+import { useCatalog, usePositions } from '../../hooks/useCatalog';
 import type { CatalogKind } from '../../services/catalogService';
 
 interface CatalogComboboxProps {
@@ -23,6 +23,11 @@ interface CatalogComboboxProps {
   placeholder: string;
   /** Nome no singular para "Criar …" (ex.: "função"). */
   noun: string;
+  /**
+   * Só nas funções: o departamento escolhido na ficha. Mostra só as funções dele (e as ainda sem
+   * departamento) e cria as novas dentro dele (docs/departamentos-funcoes.md).
+   */
+  department?: string;
 }
 
 /**
@@ -35,15 +40,42 @@ export const CatalogCombobox = ({
   onChange,
   placeholder,
   noun,
+  department,
 }: CatalogComboboxProps) => {
   const { toast } = useToast();
-  const { items, create } = useCatalog(kind);
+  const catalog = useCatalog(kind);
+  const departments = useCatalog('departments');
+  const positions = usePositions();
+  const byDepartment = kind === 'job_positions' && department !== undefined;
+  const departmentId = byDepartment
+    ? (departments.items.find(item => sameText(item.name, department ?? ''))?.id ?? null)
+    : null;
+  const items = byDepartment
+    ? departmentId
+      ? positions.items.filter(p => p.departmentId === departmentId || !p.departmentId)
+      : positions.items
+    : catalog.items;
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const term = search.trim();
-  const exists = items.some(item => sameText(item.name, term));
+  // Os nomes das funções são únicos em todos os departamentos.
+  const exists = (byDepartment ? positions.items : items).some(item => sameText(item.name, term));
+  // Sem departamento escolhido não se cria função: ficava fora de qualquer departamento.
+  const canCreate = !byDepartment || !!departmentId;
+  const isCreating = byDepartment ? positions.create.isPending : catalog.create.isPending;
   // Valor antigo da ficha que (ainda) não está na lista: mostra-se para não se perder.
   const legacy = value && !items.some(item => item.name === value) ? value : null;
+
+  // Mudou o departamento na ficha e a função escolhida é de outro: fica vazia para escolher de
+  // novo. Só numa mudança feita aqui (ao abrir uma ficha antiga não se mexe em nada).
+  const previousDepartment = useRef(department);
+  useEffect(() => {
+    if (!byDepartment || previousDepartment.current === department) return;
+    previousDepartment.current = department;
+    if (!departmentId || !value) return;
+    const current = positions.items.find(item => item.name === value);
+    if (current?.departmentId && current.departmentId !== departmentId) onChange('');
+  }, [byDepartment, department, departmentId, value, positions.items, onChange]);
 
   const pick = (name: string) => {
     onChange(name);
@@ -53,7 +85,10 @@ export const CatalogCombobox = ({
 
   const createItem = async () => {
     try {
-      const created = await create.mutateAsync(term);
+      const created =
+        byDepartment && departmentId
+          ? await positions.create.mutateAsync({ name: term, departmentId })
+          : await catalog.create.mutateAsync(term);
       pick(created.name);
       toast({ title: 'Adicionado à lista', description: created.name });
     } catch (error: unknown) {
@@ -101,7 +136,11 @@ export const CatalogCombobox = ({
                 <CommandItem value={legacy} onSelect={() => pick(legacy)}>
                   <Check className="mr-2 h-4 w-4" />
                   {legacy}{' '}
-                  <span className="ml-1 text-xs text-muted-foreground">(fora da lista)</span>
+                  <span className="ml-1 text-xs text-muted-foreground">
+                    {byDepartment && positions.items.some(item => item.name === legacy)
+                      ? '(de outro departamento)'
+                      : '(fora da lista)'}
+                  </span>
                 </CommandItem>
               )}
               {items.map(item => (
@@ -117,20 +156,27 @@ export const CatalogCombobox = ({
               ))}
             </CommandGroup>
           </CommandList>
-          {term && !exists && (
+          {term && !exists && canCreate && (
             <button
               type="button"
               onClick={createItem}
-              disabled={create.isPending}
+              disabled={isCreating}
               className="flex w-full items-center gap-2 border-t px-3 py-2.5 text-left text-[13.5px] font-semibold text-rz-primary hover:bg-rz-primary-soft"
             >
-              {create.isPending ? (
+              {isCreating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Plus className="h-4 w-4" />
               )}
-              Criar {noun} "{term}"
+              Criar {noun} "{term}"{byDepartment && department ? ` em ${department}` : ''}
             </button>
+          )}
+          {term && !exists && !canCreate && (
+            <p className="border-t px-3 py-2.5 text-[12.5px] text-muted-foreground">
+              {department
+                ? 'Este departamento não está na lista de Configurações → Equipa. Escolha outro para criar uma função nova.'
+                : 'Escolha primeiro o departamento para criar uma função nova.'}
+            </p>
           )}
         </Command>
       </PopoverContent>

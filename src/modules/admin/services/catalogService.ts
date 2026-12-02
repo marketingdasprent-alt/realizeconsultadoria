@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 
 /** Listas geridas no admin: departamentos e funções (cargos) das fichas dos colaboradores. */
@@ -55,6 +56,54 @@ export const catalogService = {
   /** Tira da lista (as fichas guardam o nome que tinham até alguém escolher outro). */
   remove: async (kind: CatalogKind, id: string) => {
     const { error } = await supabase.from(kind).delete().eq('id', id);
-    return { error: error ? new Error(error.message) : null };
+    if (!error) return { error: null };
+    // Departamento com funções (job_positions.department_id ON DELETE RESTRICT).
+    return {
+      error:
+        error.code === '23503' && kind === 'departments'
+          ? new Error('Este departamento ainda tem funções. Mova-as ou apague-as primeiro.')
+          : new Error(error.message),
+    };
+  },
+};
+
+/** Função com o departamento a que pertence (null = ainda por arrumar). */
+export interface PositionItem extends CatalogItem {
+  departmentId: string | null;
+}
+
+// job_positions.department_id ainda não está nos tipos gerados (docs/departamentos-funcoes.md).
+const untyped = supabase as unknown as SupabaseClient;
+
+/** Funções dentro dos departamentos (docs/departamentos-funcoes.md). */
+export const positionService = {
+  list: async (): Promise<{ data: PositionItem[]; error: unknown }> => {
+    const { data, error } = await untyped.from('job_positions').select('id, name, department_id');
+    const items = ((data ?? []) as { id: string; name: string; department_id: string | null }[])
+      .map(row => ({ id: row.id, name: row.name, departmentId: row.department_id }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+    return { data: items, error };
+  },
+
+  create: async (name: string, departmentId: string) => {
+    const { data, error } = await untyped
+      .from('job_positions')
+      .insert({ name: name.trim(), department_id: departmentId })
+      .select('id, name, department_id')
+      .single();
+    const row = data as { id: string; name: string; department_id: string | null } | null;
+    return {
+      data: row ? { id: row.id, name: row.name, departmentId: row.department_id } : null,
+      error: error ? friendly(error) : null,
+    };
+  },
+
+  /** Passa a função para outro departamento (as fichas não mudam: guardam o nome). */
+  move: async (id: string, departmentId: string) => {
+    const { error } = await untyped
+      .from('job_positions')
+      .update({ department_id: departmentId })
+      .eq('id', id);
+    return { error: error ? friendly(error) : null };
   },
 };

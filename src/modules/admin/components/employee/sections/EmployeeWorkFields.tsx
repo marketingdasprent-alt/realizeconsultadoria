@@ -78,15 +78,6 @@ export const EmployeeWorkFields = ({
         />
       </Field>
     )}
-    <Field label="Função">
-      <CatalogCombobox
-        kind="job_positions"
-        noun="função"
-        placeholder="Escolher função"
-        value={position}
-        onChange={value => setValue('position', value, { shouldDirty: true })}
-      />
-    </Field>
     <Field label="Departamento">
       <CatalogCombobox
         kind="departments"
@@ -94,6 +85,16 @@ export const EmployeeWorkFields = ({
         placeholder="Escolher departamento"
         value={department}
         onChange={value => setValue('department', value, { shouldDirty: true })}
+      />
+    </Field>
+    <Field label="Função" hint={department ? `Funções de ${department}.` : undefined}>
+      <CatalogCombobox
+        kind="job_positions"
+        noun="função"
+        placeholder={department ? 'Escolher função' : 'Escolha primeiro o departamento'}
+        value={position}
+        department={department}
+        onChange={value => setValue('position', value, { shouldDirty: true })}
       />
     </Field>
     <Field

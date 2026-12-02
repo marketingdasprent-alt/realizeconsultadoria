@@ -8,6 +8,7 @@ import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+import { CountryCombobox } from '../CountryCombobox';
 import { Field } from '../FormSection';
 
 interface EmployeePersonalFieldsProps {
@@ -87,8 +88,21 @@ export const EmployeePersonalFields = ({
         )}
       />
     </Field>
-    <Field label="Nacionalidade">
-      <Input {...register('nationality')} />
+    <Field label="Nacionalidade" htmlFor="employee-nationality">
+      <Controller
+        control={control}
+        name="nationality"
+        render={({ field }) => (
+          <CountryCombobox
+            id="employee-nationality"
+            value={field.value ?? ''}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            disabled={field.disabled}
+            placeholder="Escolher país"
+          />
+        )}
+      />
     </Field>
     <Field label="Nº documento de identificação">
       <Input {...register('document_number')} />

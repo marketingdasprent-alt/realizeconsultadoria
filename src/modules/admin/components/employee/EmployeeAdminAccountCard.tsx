@@ -1,14 +1,20 @@
 import React from 'react';
 import { Loader2, Unlink } from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
 import { useEmployeeAdminAccount } from '../../hooks/useEmployeeAdminAccount';
 import type { AdminAccount } from '../../lib/adminLink';
 import { PersonAvatar } from '../requests/requestStyles';
 import { FileSection } from './files/FileRow';
-import { EmployeeAdminAccessForm } from './EmployeeAdminAccessForm';
+import { EmployeeAdminStatus } from './EmployeeAdminStatus';
 
 interface EmployeeAdminAccountCardProps {
-  employee: { id: string; name: string; user_id: string | null; admin_user_id?: string | null };
+  employee: {
+    id: string;
+    name: string;
+    user_id: string | null;
+    admin_user_id?: string | null;
+    position?: string | null;
+    is_active?: boolean | null;
+  };
   onChanged: () => void;
 }
 
@@ -27,26 +33,22 @@ const AccountRow: React.FC<{ account: AdminAccount; children: React.ReactNode }>
 );
 
 /**
- * Ficha do colaborador → Acesso de administrador (só super admins): "É administrador" na própria
- * conta do colaborador (mesmo login, docs/admin-na-ficha.md). Ligar contas de admin à parte deixou
- * de estar no ecrã (pedido do Thiago, 30/11); as que já estão ligadas mostram-se só para Desligar,
- * porque enquanto houver uma ligada o "É administrador" não se pode usar.
+ * Ficha do colaborador → Acesso de administrador (só super admins), só de leitura: o acesso vem
+ * da função da ficha (docs/permissoes-por-funcao.md). Contas de admin à parte que ainda estejam
+ * ligadas mostram-se só para Desligar.
  */
 export const EmployeeAdminAccountCard: React.FC<EmployeeAdminAccountCardProps> = ({
   employee,
   onChanged,
 }) => {
   const account = useEmployeeAdminAccount(employee, onChanged);
-  const { user } = useAuth();
   if (!account.isSuperAdmin) return null;
-
-  const isSelf = !!user?.id && user.id === employee.user_id;
 
   return (
     <div className="mt-4">
       <FileSection
         title="Acesso de administrador"
-        description="Dá acesso ao admin com o mesmo login da app. A pessoa passa do Workspace para o admin (e ao contrário) pelo botão do topo, sem voltar a pôr a palavra-passe."
+        description="Vem da função: se a função da ficha tem permissões, a pessoa entra no admin com o mesmo login da app."
       >
         {account.isLoading ? (
           <Loader2 className="mx-auto my-6 h-6 w-6 animate-spin text-rz-primary" />
@@ -67,13 +69,8 @@ export const EmployeeAdminAccountCard: React.FC<EmployeeAdminAccountCardProps> =
               </button>
             </AccountRow>
           </div>
-        ) : employee.user_id ? (
-          <EmployeeAdminAccessForm employee={employee} isSelf={isSelf} onChanged={onChanged} />
         ) : (
-          <p className="rounded-2xl bg-rz-canvas px-3 py-2.5 text-[13px] text-rz-muted">
-            Este colaborador ainda não tem conta na app. Crie-a primeiro para lhe dar acesso de
-            administrador.
-          </p>
+          <EmployeeAdminStatus employee={employee} />
         )}
       </FileSection>
     </div>

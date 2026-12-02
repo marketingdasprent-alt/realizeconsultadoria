@@ -107,3 +107,30 @@ export const positionService = {
     return { error: error ? friendly(error) : null };
   },
 };
+
+/** Por função: quantas permissões tem e quantas pessoas ficam admin por ela. */
+export interface PositionAdminSummary {
+  groupId: string;
+  permissionCount: number;
+  memberCount: number;
+}
+
+export const positionAdminService = {
+  summary: async (): Promise<{ data: Map<string, PositionAdminSummary>; error: unknown }> => {
+    const { data, error } = await untyped.rpc('position_admin_summary');
+    const map = new Map<string, PositionAdminSummary>();
+    for (const row of (data ?? []) as {
+      position_id: string;
+      group_id: string;
+      permission_count: number;
+      member_count: number;
+    }[]) {
+      map.set(row.position_id, {
+        groupId: row.group_id,
+        permissionCount: Number(row.permission_count) || 0,
+        memberCount: Number(row.member_count) || 0,
+      });
+    }
+    return { data: map, error };
+  },
+};

@@ -28,10 +28,10 @@ import EmployeeAvisoDialog from '@/components/admin/EmployeeAvisoDialog';
 import ChangeEmployeePasswordDialog from '@/components/admin/ChangeEmployeePasswordDialog';
 import ResendInviteSuccessDialog from '@/components/admin/ResendInviteSuccessDialog';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
-import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import { useEmployeeProfileActions } from '../../hooks/useEmployeeProfileActions';
+import { useEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
 import { useMoveAccess } from '../../hooks/useCompanyMembership';
 import { MoveEmployeesDialog } from '../employees/MoveEmployeesDialog';
 import type { EmployeeRecord } from './EmployeeGeneralTab';
@@ -73,6 +73,7 @@ export const EmployeeProfileHeader = ({
   onChanged,
 }: EmployeeProfileHeaderProps) => {
   const navigate = useNavigate();
+  const routes = useEmployeeRoutes();
   const { canExecuteTopicFor } = useAdminPermissions();
   // Cada ação respeita o alcance (com "Só a minha equipa", só para quem está abaixo na chefia).
   const canExecuteTopic = (moduleKey: string, topicKey: string) =>
@@ -93,7 +94,7 @@ export const EmployeeProfileHeader = ({
       <div className="flex items-start gap-3 sm:gap-4">
         <button
           type="button"
-          onClick={() => navigate(ROUTES.ADMIN.EMPLOYEES)}
+          onClick={() => navigate(routes.list)}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-rz-muted transition-colors hover:bg-rz-canvas hover:text-rz-ink"
           aria-label="Voltar aos colaboradores"
         >

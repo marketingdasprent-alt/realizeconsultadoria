@@ -5,7 +5,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
-import { ROUTES } from '@/lib/constants';
 import EmployeeGeneralTab, {
   type EmployeeRecord,
   type ManagerScope,
@@ -22,6 +21,7 @@ import { EmployeeDocumentAlerts } from '../components/employee/EmployeeDocumentA
 import { EmployeeAdminAccountCard } from '../components/employee/EmployeeAdminAccountCard';
 import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocuments';
 import { useEmployeeAvatars } from '../hooks/useEmployeeAvatars';
+import { useEmployeeRoutes } from '../hooks/useEmployeeRoutes';
 
 interface Company {
   id: string;
@@ -35,6 +35,7 @@ interface Company {
 const EmployeeFormPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const routes = useEmployeeRoutes();
   const [params] = useSearchParams();
   const { toast } = useToast();
   const permissions = useAdminPermissions();
@@ -118,7 +119,7 @@ const EmployeeFormPage = () => {
         </p>
         <button
           type="button"
-          onClick={() => navigate(ROUTES.ADMIN.EMPLOYEES)}
+          onClick={() => navigate(routes.list)}
           className="mt-2 rounded-full bg-rz-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-rz-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rz-primary/40"
         >
           Voltar aos colaboradores
@@ -147,7 +148,7 @@ const EmployeeFormPage = () => {
         <div className="flex items-center gap-3">
           <button
             type="button"
-            onClick={() => navigate(ROUTES.ADMIN.EMPLOYEES)}
+            onClick={() => navigate(routes.list)}
             className="flex h-10 w-10 items-center justify-center rounded-full text-rz-muted hover:bg-white hover:text-rz-ink"
             aria-label="Voltar aos colaboradores"
           >
@@ -193,7 +194,7 @@ const EmployeeFormPage = () => {
             isEditMode={isEditMode}
             onSaved={handleSaved}
             onMoved={fetchData}
-            onCreated={newId => navigate(`${ROUTES.ADMIN.EMPLOYEES}/${newId}`)}
+            onCreated={newId => navigate(routes.record(newId))}
             managerScope={managerScope}
           />
           {isEditMode && employee && canEdit && (

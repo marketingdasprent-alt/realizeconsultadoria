@@ -23,7 +23,7 @@ vi.mock('@/integrations/supabase/client', () => ({
         select: () => chain,
         eq: () => chain,
         order: () => Promise.resolve({ data: [], error: null }),
-        single: () =>
+        maybeSingle: () =>
           table === 'employees'
             ? Promise.resolve({ data: db.employee, error: db.error })
             : Promise.resolve({ data: null, error: null }),
@@ -42,12 +42,15 @@ const perms = vi.hoisted(() => ({
   canVacation: true,
   outOfScope: false,
   isLoading: false,
+  askedFor: [] as string[],
 }));
 vi.mock('@/hooks/useAdminPermissions', () => ({
   useAdminPermissions: () => ({
     isLoading: perms.isLoading,
-    canExecuteTopicFor: (_module: string, topic: string) =>
-      topic === 'vacation' ? perms.canVacation : perms.canEdit,
+    canExecuteTopicFor: (_module: string, topic: string, employeeId: string) => {
+      perms.askedFor.push(employeeId);
+      return topic === 'vacation' ? perms.canVacation : perms.canEdit;
+    },
     canViewTopicFor: () => !perms.outOfScope,
     scopeOf: () => (perms.outOfScope ? 'team' : 'all'),
     teamEmployeeIds: new Set<string>(),
@@ -122,6 +125,7 @@ describe('EmployeeRecordView', () => {
     perms.canVacation = true;
     perms.outOfScope = false;
     perms.isLoading = false;
+    perms.askedFor = [];
     general.props = null;
   });
 
@@ -196,7 +200,6 @@ describe('EmployeeRecordView', () => {
 
   it('ficha inexistente: diz que não existe e não mostra «Novo colaborador»', async () => {
     db.employee = null;
-    db.error = { message: 'JSON object requested, multiple (or no) rows returned' };
     const { onBack } = renderView({ employeeId: 'nao-existe' });
     expect(
       await screen.findByText('Este colaborador não existe ou não tem acesso')
@@ -204,6 +207,32 @@ describe('EmployeeRecordView', () => {
     expect(screen.queryByText('Novo colaborador')).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar aos colaboradores' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('falha ao ler a ficha: não diz que não existe e deixa tentar outra vez', async () => {
+    db.employee = null;
+    db.error = { message: 'Failed to fetch' };
+    renderView();
+    expect(await screen.findByText('Não foi possível abrir a ficha')).toBeInTheDocument();
+    expect(screen.queryByText('Este colaborador não existe ou não tem acesso')).toBeNull();
+    db.employee = ANA;
+    db.error = null;
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar outra vez' }));
+    expect(await screen.findByText('Cabeçalho de Ana Silva')).toBeInTheDocument();
+  });
+
+  it('pede as permissões pelo id da ficha (alcance de equipa)', async () => {
+    renderView({ employeeId: 'e1' });
+    await screen.findByText('Cabeçalho de Ana Silva');
+    expect(perms.askedFor.length).toBeGreaterThan(0);
+    expect(new Set(perms.askedFor)).toEqual(new Set(['e1']));
+  });
+
+  it('enquanto as permissões carregam mostra o carregamento', () => {
+    perms.isLoading = true;
+    renderView();
+    expect(screen.queryByText('Cabeçalho de Ana Silva')).toBeNull();
+    expect(screen.queryAllByRole('tab')).toHaveLength(0);
   });
 
   it('ficha fora da equipa: mostra o aviso de equipa', async () => {

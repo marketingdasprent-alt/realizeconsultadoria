@@ -12,6 +12,9 @@ export const RECORD_TABS = [
 
 export type RecordTab = (typeof RECORD_TABS)[number];
 
+export const isRecordTab = (value: string): value is RecordTab =>
+  (RECORD_TABS as readonly string[]).includes(value);
+
 /** Separadores que a pessoa pode abrir: o Perfil é sempre; os outros dependem das permissões. */
 export const allowedRecordTabs = (access: {
   isEditMode: boolean;
@@ -32,4 +35,4 @@ export const resolveRecordTab = (
   requested: string | null | undefined,
   allowed: ReadonlySet<RecordTab>
 ): RecordTab =>
-  requested && allowed.has(requested as RecordTab) ? (requested as RecordTab) : 'perfil';
+  requested && isRecordTab(requested) && allowed.has(requested) ? requested : 'perfil';

@@ -6,7 +6,12 @@ import { useToast } from '@/hooks/use-toast';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocuments';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
-import { allowedRecordTabs, resolveRecordTab, type RecordTab } from '../../lib/employeeRecordTabs';
+import {
+  allowedRecordTabs,
+  isRecordTab,
+  resolveRecordTab,
+  type RecordTab,
+} from '../../lib/employeeRecordTabs';
 import EmployeeGeneralTab, { type EmployeeRecord, type ManagerScope } from './EmployeeGeneralTab';
 import EmployeeVacationTab from './EmployeeVacationTab';
 import EmployeeDocumentsTab from './EmployeeDocumentsTab';
@@ -31,7 +36,10 @@ export interface EmployeeRecordViewProps {
   defaultCompanyId?: string;
   onBack: () => void;
   onCreated: (employeeId: string) => void;
-  /** Separador pedido (por exemplo de `?tab=`). Sem esta prop, o separador fica em estado local. */
+  /**
+   * Separador pedido (por exemplo de `?tab=`; `null` = sem pedido, abre o Perfil). Com `undefined`
+   * o separador fica em estado local; para o controlar, passa-se sempre um valor (e `onTabChange`).
+   */
   tab?: string | null;
   onTabChange?: (tab: RecordTab) => void;
 }
@@ -57,6 +65,8 @@ export const EmployeeRecordView = ({
   const [isLoading, setIsLoading] = useState(true);
   const [employee, setEmployee] = useState<EmployeeRecord | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
+  // Falhou a leitura da ficha (rede, servidor): diferente de a ficha não existir.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [localTab, setLocalTab] = useState<string | null>('perfil');
   // Validades e documentos por aprovar (aviso no topo); volta a ler ao mudar de separador.
   const documents = useEmployeeDocuments(id ?? null);
@@ -93,14 +103,16 @@ export const EmployeeRecordView = ({
       const [companiesRes, employeeRes] = await Promise.all([
         supabase.from('companies').select('id, name').eq('is_active', true).order('name'),
         id
-          ? supabase.from('employees').select('*, companies(name)').eq('id', id).single()
+          ? supabase.from('employees').select('*, companies(name)').eq('id', id).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
       ]);
       if (companiesRes.error) throw companiesRes.error;
       if (employeeRes.error) throw employeeRes.error;
       setCompanies(companiesRes.data || []);
       setEmployee(employeeRes.data as EmployeeRecord | null);
+      setLoadFailed(false);
     } catch (error: unknown) {
+      setLoadFailed(true);
       toast({
         title: 'Erro',
         description: error instanceof Error ? error.message : 'Não foi possível carregar a ficha.',
@@ -144,6 +156,38 @@ export const EmployeeRecordView = ({
         >
           Voltar aos colaboradores
         </button>
+      </div>
+    );
+  }
+
+  // Não foi possível ler a ficha: tentar de novo (não é o mesmo que a ficha não existir).
+  if (isEditMode && !employee && loadFailed) {
+    return (
+      <div
+        role="alert"
+        className="mx-auto flex max-w-md flex-col items-center gap-3 py-16 text-center"
+      >
+        <h1 className="text-xl font-bold">Não foi possível abrir a ficha</h1>
+        <p className="text-sm text-rz-muted">Verifique a ligação e tente outra vez.</p>
+        <div className="mt-2 flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setIsLoading(true);
+              fetchData();
+            }}
+            className="rounded-full bg-rz-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-rz-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rz-primary/40"
+          >
+            Tentar outra vez
+          </button>
+          <button
+            type="button"
+            onClick={onBack}
+            className="rounded-full px-5 py-2.5 text-sm font-semibold text-rz-muted ring-1 ring-rz-line hover:bg-rz-canvas hover:text-rz-ink"
+          >
+            Voltar aos colaboradores
+          </button>
+        </div>
       </div>
     );
   }
@@ -208,7 +252,7 @@ export const EmployeeRecordView = ({
       <Tabs
         value={activeTab}
         onValueChange={next => {
-          changeTab(next as RecordTab);
+          if (isRecordTab(next)) changeTab(next);
           documents.refetch();
         }}
         className="w-full"

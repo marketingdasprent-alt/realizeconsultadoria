@@ -77,6 +77,8 @@ export const EmployeeRecordView = ({
   const avatarOf = useEmployeeAvatars();
 
   const isEditMode = !!id;
+  // «novo» não é um id (é a rota de criação escrita no sítio errado): não há ficha nem pedidos à base
+  const recordId = id && id !== 'novo' ? id : null;
   const [isLoading, setIsLoading] = useState(true);
   const [employee, setEmployee] = useState<EmployeeRecord | null>(null);
   const [companies, setCompanies] = useState<Company[]>([]);
@@ -84,7 +86,7 @@ export const EmployeeRecordView = ({
   const [loadFailed, setLoadFailed] = useState(false);
   const [localTab, setLocalTab] = useState<string | null>(null);
   // Validades e documentos por aprovar (aviso no topo); volta a ler ao mudar de separador.
-  const documents = useEmployeeDocuments(id ?? null);
+  const documents = useEmployeeDocuments(recordId);
 
   // Com alcance de equipa, cada funcionalidade vale só para quem está abaixo na chefia.
   const canEdit = !!id && permissions.canExecuteTopicFor('employees', 'edit', id);
@@ -119,9 +121,8 @@ export const EmployeeRecordView = ({
     try {
       const [companiesRes, employeeRes] = await Promise.all([
         supabase.from('companies').select('id, name').eq('is_active', true).order('name'),
-        // «novo» não é um id (é a rota de criação escrita no sítio errado): não há ficha, sem pedir à base
-        id && id !== 'novo'
-          ? supabase.from('employees').select('*, companies(name)').eq('id', id).maybeSingle()
+        recordId
+          ? supabase.from('employees').select('*, companies(name)').eq('id', recordId).maybeSingle()
           : Promise.resolve({ data: null, error: null }),
       ]);
       if (companiesRes.error) throw companiesRes.error;
@@ -139,7 +140,7 @@ export const EmployeeRecordView = ({
     } finally {
       setIsLoading(false);
     }
-  }, [id, toast]);
+  }, [recordId, toast]);
 
   useEffect(() => {
     setIsLoading(true);

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { AppWindow, Folder, Mail, MessageCircle, PenLine, Trash2, User } from 'lucide-react';
 import {
@@ -47,13 +47,6 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
   const [access, setAccess] = useState<PersonAccessTab | null>(null);
   const queryClient = useQueryClient();
   const canMessage = person.inChat && !person.isSelf;
-  // Ao escolher uma ação que abre um diálogo, o foco vai para o diálogo e não volta ao cartão
-  // (senão o cartão fica com o foco por baixo do fundo escondido do diálogo)
-  const opensDialog = useRef(false);
-  const withDialog = (action: () => void) => () => {
-    opensDialog.current = true;
-    action();
-  };
 
   return (
     <>
@@ -65,14 +58,7 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
         <ContextMenuTrigger asChild disabled={disabled}>
           {children}
         </ContextMenuTrigger>
-        <ContextMenuContent
-          className="w-60 rounded-xl"
-          onCloseAutoFocus={event => {
-            if (!opensDialog.current) return;
-            opensDialog.current = false;
-            event.preventDefault();
-          }}
-        >
+        <ContextMenuContent className="w-60 rounded-xl">
           <ContextMenuItem onSelect={onOpenRecord} className="gap-2">
             <User className={ICON} /> Ver ficha
           </ContextMenuItem>
@@ -92,16 +78,13 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
           {person.userId && (
             <>
               <ContextMenuSeparator />
-              <ContextMenuItem onSelect={withDialog(() => setAccess('mail'))} className="gap-2">
+              <ContextMenuItem onSelect={() => setAccess('mail')} className="gap-2">
                 <Mail className={ICON} /> Dar acesso a caixa de email…
               </ContextMenuItem>
-              <ContextMenuItem onSelect={withDialog(() => setAccess('folders'))} className="gap-2">
+              <ContextMenuItem onSelect={() => setAccess('folders')} className="gap-2">
                 <Folder className={ICON} /> Dar acesso a pasta…
               </ContextMenuItem>
-              <ContextMenuItem
-                onSelect={withDialog(() => setAccess('signatures'))}
-                className="gap-2"
-              >
+              <ContextMenuItem onSelect={() => setAccess('signatures')} className="gap-2">
                 <PenLine className={ICON} /> Assinaturas de email…
               </ContextMenuItem>
             </>
@@ -110,7 +93,7 @@ export const AdminPersonContextMenu: React.FC<AdminPersonContextMenuProps> = ({
             <>
               <ContextMenuSeparator />
               <ContextMenuItem
-                onSelect={withDialog(onDelete)}
+                onSelect={onDelete}
                 className="gap-2 text-destructive focus:text-destructive"
               >
                 <Trash2 className={ICON} /> Eliminar…

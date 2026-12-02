@@ -20,9 +20,13 @@ const AdminColleagueRedirect: React.FC = () => {
   const permissions = useAdminPermissions();
   const { byId, isLoading } = useDirectory();
   const canManage = !permissions.isLoading && permissions.canView('employees');
-  const records = usePersonRecords(userId, canManage);
+  const records = usePersonRecords(userId, canManage && userId !== user.userId);
 
-  if (permissions.isLoading || isLoading || (canManage && records.isPending && !records.isError)) {
+  if (
+    permissions.isLoading ||
+    isLoading ||
+    (canManage && userId !== user.userId && records.isPending && !records.isError)
+  ) {
     return (
       <Loader2
         role="status"

@@ -5,7 +5,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import ColleagueProfilePage from '@/modules/social/pages/ColleagueProfilePage';
 import { useDirectory } from '@/modules/social/hooks/useDirectory';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
-import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
+import { workspaceEmployeeRoutes } from '../../lib/employeeRoutes';
 import { usePersonRecords } from '../../hooks/usePersonRecords';
 
 /**

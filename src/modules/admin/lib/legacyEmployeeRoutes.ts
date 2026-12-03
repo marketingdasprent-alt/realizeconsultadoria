@@ -1,5 +1,5 @@
 import { ROUTES } from '@/lib/constants';
-import { workspaceEmployeeRoutes } from '../hooks/useEmployeeRoutes';
+import { workspaceEmployeeRoutes } from './employeeRoutes';
 
 /**
  * Traduz um endereço antigo de colaboradores (`/admin/colaboradores…`) no equivalente do Workspace

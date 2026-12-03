@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { ROUTES } from '@/lib/constants';
 import { CatalogCombobox } from '../CatalogCombobox';
+import { EmployeeExtraPositions } from '../EmployeeExtraPositions';
 import { Field } from '../FormSection';
 import { ManagerSelect } from './ManagerSelect';
 
@@ -97,6 +98,15 @@ export const EmployeeWorkFields = ({
         onChange={value => setValue('position', value, { shouldDirty: true })}
       />
     </Field>
+    {employeeId && (
+      <Field
+        label="Funções adicionais"
+        hint="Além da função principal. Dão as permissões delas e, com «A minha equipa», juntam os departamentos dessas funções à equipa."
+        className="md:col-span-2"
+      >
+        <EmployeeExtraPositions employeeId={employeeId} mainPosition={position} />
+      </Field>
+    )}
     <Field
       label="Responsável direto"
       htmlFor="employee-manager"

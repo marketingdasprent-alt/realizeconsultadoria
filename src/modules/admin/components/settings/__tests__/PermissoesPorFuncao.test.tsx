@@ -424,6 +424,33 @@ describe('Permissão de admin e alcance (FunctionPermissionsDialog + FunctionCom
   });
 });
 
+describe('Guardar com alcances misturados (erro de produção, mensagem 2534)', () => {
+  it('Colaboradores só da equipa e Calendário: todas as linhas levam scope e as mesmas chaves', async () => {
+    h.perms = h.perms.map(p => (p.module_key === 'employees' ? { ...p, scope: 'team' } : p));
+    const inserted: Record<string, unknown>[][] = [];
+    const orig = h.perms;
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ver tudo em Calendário' }));
+    await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    inserted.push(
+      h.perms.filter(p => p.group_id === 'grp-p-dir') as unknown as Record<string, unknown>[]
+    );
+    const rows = inserted[0];
+    expect(rows).toHaveLength(3);
+    const keys = rows.map(r => Object.keys(r).sort().join(','));
+    expect(new Set(keys).size).toBe(1);
+    expect(rows.every(r => r.scope === 'team' || r.scope === 'all')).toBe(true);
+    expect(Object.fromEntries(rows.map(r => [`${r.module_key}.${r.topic_key}`, r.scope]))).toEqual({
+      'employees.view': 'team',
+      'requests.approve': 'all',
+      'calendar.view': 'all',
+    });
+    expect(orig).toBeDefined();
+  });
+});
+
 describe('Copiar e Colar as permissões entre funções', () => {
   const KEY = 'rz.function-permissions-clipboard';
   const A = { id: 'p-dir', name: 'Diretor TVDE' };
@@ -553,7 +580,12 @@ const ficha = (
     position: string | null;
     is_active: boolean;
   }> = {}
-) => wrap(<EmployeeAdminStatus employee={{ user_id: 'u-1', position: 'Diretor TVDE', ...over }} />);
+) =>
+  wrap(
+    <EmployeeAdminStatus
+      employee={{ id: 'e-1', user_id: 'u-1', position: 'Diretor TVDE', ...over }}
+    />
+  );
 
 describe('Ficha → acesso de administrador (EmployeeAdminStatus)', () => {
   beforeEach(() => {
@@ -620,6 +652,71 @@ describe('Ficha → acesso de administrador (EmployeeAdminStatus)', () => {
     expect(
       await screen.findByText('A função Mecânico não tem a permissão de admin ligada.')
     ).toBeInTheDocument();
+  });
+
+  describe('com funções adicionais', () => {
+    beforeEach(() => {
+      h.positions.push(
+        { id: 'p-frota', name: 'Diretor de Frota', departmentId: 'd-frota' },
+        { id: 'p-gestor', name: 'Gestor TVDE', departmentId: 'd-tvde' }
+      );
+      h.summary.set('p-frota', {
+        groupId: 'grp-frota',
+        adminEnabled: true,
+        permissionCount: 5,
+        memberCount: 1,
+      });
+      h.summary.set('p-gestor', {
+        groupId: 'grp-gestor',
+        adminEnabled: false,
+        permissionCount: 3,
+        memberCount: 0,
+      });
+      h.legacy = { isAdmin: false, groupIds: ['grp-p-dir', 'grp-frota'] };
+    });
+
+    it('só a adicional dá admin: a função e as permissões dela', async () => {
+      h.t.employee_extra_positions = [{ employee_id: 'e-1', position_id: 'p-frota' }];
+      ficha({ position: 'Gestor TVDE' });
+      expect(
+        await screen.findByText('É administrador pela função Diretor de Frota')
+      ).toBeInTheDocument();
+      expect(screen.getByText(/5 permissões/)).toBeInTheDocument();
+      expect(screen.queryByText(/Sem acesso/)).toBeNull();
+      expect(screen.queryByText(/dado à parte/)).toBeNull();
+    });
+
+    it('principal e adicional com admin: as duas, juntando as permissões', async () => {
+      h.t.employee_extra_positions = [{ employee_id: 'e-1', position_id: 'p-frota' }];
+      ficha();
+      expect(
+        await screen.findByText('É administrador pelas funções Diretor TVDE e Diretor de Frota')
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Junta as permissões destas funções/)).toBeInTheDocument();
+    });
+
+    it('adicional sem admin ligado não conta; o texto fala da principal', async () => {
+      h.t.employee_extra_positions = [{ employee_id: 'e-1', position_id: 'p-gestor' }];
+      ficha({ position: 'Mecânico' });
+      expect(
+        await screen.findByText('A função Mecânico não tem a permissão de admin ligada.')
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/É administrador/)).toBeNull();
+    });
+
+    it('ficha inativa não é admin nem pela adicional', async () => {
+      h.t.employee_extra_positions = [{ employee_id: 'e-1', position_id: 'p-frota' }];
+      ficha({ position: 'Gestor TVDE', is_active: false });
+      expect(
+        await screen.findByText('A ficha está inativa: não entra no admin pela função.')
+      ).toBeInTheDocument();
+    });
+
+    it('as adicionais de outra ficha não contam', async () => {
+      h.t.employee_extra_positions = [{ employee_id: 'outra', position_id: 'p-frota' }];
+      ficha({ position: 'Gestor TVDE' });
+      expect(await screen.findByText(/Sem acesso ao admin pela função/)).toBeInTheDocument();
+    });
   });
 
   it('função com permissões mas com a permissão de admin desligada não é admin', async () => {

@@ -2,6 +2,8 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Crown, Loader2, ShieldCheck, ShieldOff } from 'lucide-react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
 import { ROUTES } from '@/lib/constants';
 import { sameText } from '@/lib/text';
 import { usePositionAdminSummary, usePositions } from '../../hooks/useCatalog';
@@ -9,6 +11,7 @@ import { employeeAdminService, superAdminIds } from '../../services/employeeAdmi
 
 interface EmployeeAdminStatusProps {
   employee: {
+    id?: string;
     user_id: string | null;
     admin_user_id?: string | null;
     position?: string | null;
@@ -59,7 +62,21 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
     enabled: !!employee.user_id,
   });
   const supers = useQuery({ queryKey: ['admin', 'super-admin-ids'], queryFn: superAdminIds });
-  const queries = [positions, summary, legacy, supers];
+  // Funções adicionais da ficha (docs/funcoes-adicionais.md): também dão acesso ao admin.
+  const extras = useQuery({
+    queryKey: ['admin', 'employee-extra-positions', employee.id],
+    queryFn: async () => {
+      const untyped = supabase as unknown as SupabaseClient;
+      const { data, error } = await untyped
+        .from('employee_extra_positions')
+        .select('position_id')
+        .eq('employee_id', employee.id!);
+      if (error) throw error;
+      return ((data ?? []) as { position_id: string }[]).map(row => row.position_id);
+    },
+    enabled: !!employee.id,
+  });
+  const queries = [positions, summary, legacy, supers, extras];
 
   if (queries.some(q => q.isLoading)) {
     return <Loader2 className="mx-auto my-6 h-6 w-6 animate-spin text-rz-primary" />;
@@ -86,10 +103,25 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
     ? positions.items.find(item => sameText(item.name, employee.position ?? ''))
     : undefined;
   const positionSummary = position ? summary.data?.get(position.id) : undefined;
-  const permissionCount = positionSummary?.permissionCount ?? 0;
   const adminEnabled = !!positionSummary?.adminEnabled;
   const isActive = employee.is_active !== false;
-  const byFunction = !!employee.user_id && isActive && adminEnabled && permissionCount > 0;
+  // Funções (principal e adicionais) com a permissão de admin ligada e permissões.
+  const adminFunctions = [
+    ...(position ? [position] : []),
+    ...positions.items.filter(p => (extras.data ?? []).includes(p.id) && p.id !== position?.id),
+  ].filter(p => {
+    const sum = summary.data?.get(p.id);
+    return !!sum?.adminEnabled && (sum?.permissionCount ?? 0) > 0;
+  });
+  const byFunction = !!employee.user_id && isActive && adminFunctions.length > 0;
+  const onlyCount = adminFunctions[0]
+    ? (summary.data?.get(adminFunctions[0].id)?.permissionCount ?? 0)
+    : 0;
+  const functionNames = adminFunctions.map(p => p.name);
+  const functionList =
+    functionNames.length > 1
+      ? `${functionNames.slice(0, -1).join(', ')} e ${functionNames[functionNames.length - 1]}`
+      : (functionNames[0] ?? '');
   // Acesso dado à parte: papel admin ou um grupo que não é o perfil de uma função.
   const functionGroups = new Set([...(summary.data?.values() ?? [])].map(s => s.groupId));
   const legacyAdmin =
@@ -143,9 +175,11 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
         <StatusRow
           tone="ok"
           icon={<ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden />}
-          title={`É administrador pela função ${position?.name}`}
-          text={`${permissionCount} ${
-            permissionCount === 1 ? 'permissão' : 'permissões'
+          title={`É administrador ${adminFunctions.length > 1 ? 'pelas funções' : 'pela função'} ${functionList}`}
+          text={`${
+            adminFunctions.length > 1
+              ? 'Junta as permissões destas funções'
+              : `${onlyCount} ${onlyCount === 1 ? 'permissão' : 'permissões'}`
           }. Passa do Workspace para o admin pelo botão do topo.`}
         />
       ) : (

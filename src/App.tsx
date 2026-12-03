@@ -17,6 +17,7 @@ import { GlobalErrorBoundary } from '@/components/GlobalErrorBoundary';
 import {
   AdminGate,
   AdminPageFrame,
+  AdminEmployeesRoute,
   AdminTimeClockRoute,
   AppShell,
 } from './components/layout/AdminArea';
@@ -145,9 +146,20 @@ const App = () => (
                         <Route path="/admin/empresas/:id" element={<CompanyFormPage />} />
                         {/* A Partilha entre empresas passou para a ficha de cada empresa (links antigos) */}
                         <Route path="/admin/partilha" element={<LegacySharingRedirect />} />
-                        <Route path="/admin/colaboradores" element={<EmployeesPage />} />
-                        <Route path="/admin/colaboradores/novo" element={<EmployeeFormPage />} />
-                        <Route path="/admin/colaboradores/:id" element={<EmployeeFormPage />} />
+                        {/* Colaboradores vive em /colaborador/pessoas: no Workspace estes endereços
+                        antigos levam lá; no painel de administração ficam as páginas de sempre */}
+                        <Route
+                          path="/admin/colaboradores"
+                          element={<AdminEmployeesRoute page={<EmployeesPage />} />}
+                        />
+                        <Route
+                          path="/admin/colaboradores/novo"
+                          element={<AdminEmployeesRoute page={<EmployeeFormPage />} />}
+                        />
+                        <Route
+                          path="/admin/colaboradores/:id"
+                          element={<AdminEmployeesRoute page={<EmployeeFormPage />} />}
+                        />
                         <Route path="/admin/calendario" element={<CalendarPage />} />
                         {/* Pedidos passou para Férias e Ausências (aba Pedidos) */}
                         <Route path="/admin/pedidos" element={<RequestsRedirect />} />

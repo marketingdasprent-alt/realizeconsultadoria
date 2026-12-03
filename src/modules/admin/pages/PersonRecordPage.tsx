@@ -8,7 +8,7 @@ import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { EmployeeRecordView, type LeadingTab } from '../components/employee/EmployeeRecordView';
 import { PersonAbout } from '../components/person/PersonAbout';
 import { PersonHeader } from '../components/person/PersonHeader';
-import { workspaceEmployeeRoutes } from '../hooks/useEmployeeRoutes';
+import { workspaceEmployeeRoutes } from '../lib/employeeRoutes';
 
 /** Chave do Diretório de administração (a lista com inativos e sem conta). Nunca é guardada no aparelho. */
 const DIRECTORY_KEY = ['admin', 'people-directory'] as const;

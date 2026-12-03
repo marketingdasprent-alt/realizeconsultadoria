@@ -3,7 +3,7 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useAdminAccess } from '@/modules/workspace/hooks/useIsAdmin';
-import { workspaceEmployeeRoutes } from '../hooks/useEmployeeRoutes';
+import { workspaceEmployeeRoutes } from '../lib/employeeRoutes';
 
 interface EmployeesAdminGateProps {
   /** Só quem pode criar colaboradores (a página «Novo colaborador»). */

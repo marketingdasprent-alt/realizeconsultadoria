@@ -17,6 +17,7 @@ const RUI = { ...ANA, id: 'e2', name: 'Rui Costa', is_active: false };
 
 // Os ecrãs filhos pesados não interessam: guarda-se o que a página lhes passa.
 const table = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
 vi.mock('../../components/employees/EmployeesTable', () => ({
   EmployeesTable: (props: Record<string, unknown>) => {
     table.props = props;

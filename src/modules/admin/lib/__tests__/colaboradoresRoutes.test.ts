@@ -30,10 +30,17 @@ describe('rotas de Colaboradores no App', () => {
     );
   });
 
-  it('as rotas antigas de /admin continuam a existir (links de emails e marcadores)', () => {
-    expect(app).toContain('path="/admin/colaboradores" element={<EmployeesPage />}');
-    expect(app).toContain('path="/admin/colaboradores/novo" element={<EmployeeFormPage />}');
-    expect(app).toContain('path="/admin/colaboradores/:id" element={<EmployeeFormPage />}');
+  it('as rotas antigas de /admin continuam a existir, atrás do AdminEmployeesRoute (links de emails e marcadores)', () => {
+    const flat = app.replace(/\s+/g, '');
+    expect(flat).toContain(
+      '<Routepath="/admin/colaboradores"element={<AdminEmployeesRoutepage={<EmployeesPage/>}/>}/>'
+    );
+    expect(flat).toContain(
+      '<Routepath="/admin/colaboradores/novo"element={<AdminEmployeesRoutepage={<EmployeeFormPage/>}/>}/>'
+    );
+    expect(flat).toContain(
+      '<Routepath="/admin/colaboradores/:id"element={<AdminEmployeesRoutepage={<EmployeeFormPage/>}/>}/>'
+    );
   });
 
   it('a página nova carrega-se à parte (o colaborador normal não descarrega o código de admin)', () => {

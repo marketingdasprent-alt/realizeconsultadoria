@@ -16,7 +16,7 @@ import { useCompanyScope } from '../../context/CompanyScopeContext';
 import { ADMIN_PEOPLE_KEY, useAdminPeople } from '../../hooks/useAdminPeople';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
 import { useEmployeeDeletion } from '../../hooks/useEmployeeDeletion';
-import { workspaceEmployeeRoutes } from '../../hooks/useEmployeeRoutes';
+import { workspaceEmployeeRoutes } from '../../lib/employeeRoutes';
 import { SCOPE_ALL, companyScope, groupScope } from '../../lib/companyScope';
 import { mergePeople } from '../../lib/mergePeople';
 import { AdminPersonCard } from './AdminPersonCard';

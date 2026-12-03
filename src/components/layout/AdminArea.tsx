@@ -6,6 +6,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { RemountOnUserChange } from '@/components/RemountOnUserChange';
 import { useAuth } from '@/contexts/AuthContext';
 import { MfaGate } from '@/modules/auth/components/MfaGate';
+import { workspaceEmployeeTarget } from '@/modules/admin/lib/legacyEmployeeRoutes';
 import { ROUTES } from '@/lib/constants';
 import { WorkdayProvider } from '@/modules/timeclock/context/WorkdayProvider';
 import WorkspaceLayout from '@/modules/workspace/components/WorkspaceLayout';
@@ -82,6 +83,20 @@ export const AdminTimeClockRoute: React.FC<{ page: React.ReactElement }> = ({ pa
   if (role !== 'employee') return page;
   const tab = new URLSearchParams(search).get('tab') || 'hoje';
   return <Navigate to={`${ROUTES.EMPLOYEE.TIMECLOCK}?tab=${encodeURIComponent(tab)}`} replace />;
+};
+
+/**
+ * /admin/colaboradores (lista, /novo e /:id): no Workspace a lista e a ficha vivem em Colaboradores
+ * (Diretório, vista «Tabela», ficha e criação) e os endereços antigos (emails, marcadores,
+ * notificações) levam lá, com o mesmo ?tab=, ?empresa= e filtros; no painel de administração
+ * ficam as páginas de sempre.
+ */
+export const AdminEmployeesRoute: React.FC<{ page: React.ReactElement }> = ({ page }) => {
+  const { role } = useAuth();
+  const { pathname, search, hash } = useLocation();
+  if (role !== 'employee') return page;
+  const target = workspaceEmployeeTarget(pathname, search, hash);
+  return target ? <Navigate to={target} replace /> : page;
 };
 
 /**

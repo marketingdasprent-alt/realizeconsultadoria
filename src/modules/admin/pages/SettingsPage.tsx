@@ -9,28 +9,20 @@ import {
   Trash2,
   Plus,
   Users,
-  UserPlus,
-  Loader2,
   Pencil,
   X,
-  Key,
   Headset,
   Briefcase,
-  Building2,
-  Wrench,
 } from 'lucide-react';
 import { AdminPageTitle } from '@/components/admin/AdminPageHeader';
 import { DepartmentsManager } from '../components/settings/DepartmentsManager';
 import SupportSubjectsManager from '@/components/admin/SupportSubjectsManager';
 import SupportDepartmentsManager from '@/components/admin/SupportDepartmentsManager';
-import ChangeAdminPasswordDialog from '@/components/admin/ChangeAdminPasswordDialog';
-import RepairMixedAccountDialog from '@/components/admin/RepairMixedAccountDialog';
 import { NotificationEmailsManager } from '@/components/admin/NotificationEmailsManager';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
@@ -41,30 +33,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
-import { CompanyAdminsSection } from '../components/CompanyAdminsSection';
+import { AdminsManager } from '../components/settings/admins/AdminsManager';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 
@@ -82,19 +55,9 @@ interface Notification {
   created_at: string;
 }
 
-interface AdminUser {
-  user_id: string;
-  name: string;
-  email: string;
-  auth_email?: string; // The actual email in auth.users (may differ from profile)
-  has_email_conflict?: boolean;
-  created_at: string;
-}
-
 const SettingsPage = () => {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [authEmailsVerified, setAuthEmailsVerified] = useState(true);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState({
     name: '',
@@ -117,18 +80,7 @@ const SettingsPage = () => {
   const [editingNotification, setEditingNotification] = useState<Notification | null>(null);
 
   // Admin access state
-  const [admins, setAdmins] = useState<AdminUser[]>([]);
-  const [isLoadingAdmins, setIsLoadingAdmins] = useState(false);
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [inviteName, setInviteName] = useState('');
-  const [invitePassword, setInvitePassword] = useState('');
-  const [inviteCompanyId, setInviteCompanyId] = useState('');
   const [adminCompanyIds, setAdminCompanyIds] = useState<string[]>([]);
-  const [isInviting, setIsInviting] = useState(false);
-  const [removingUserId, setRemovingUserId] = useState<string | null>(null);
-  const [changePasswordAdmin, setChangePasswordAdmin] = useState<AdminUser | null>(null);
-  const [repairAdmin, setRepairAdmin] = useState<AdminUser | null>(null);
-
   const { canViewTopic, isSuperAdmin, isLoading: isLoadingPermissions } = useAdminPermissions();
   // Separador aberto por ligação (ex.: ?tab=equipa a partir da ficha do colaborador).
   const [searchParams] = useSearchParams();
@@ -190,88 +142,8 @@ const SettingsPage = () => {
       if (adminIdsError) console.error('Erro ao ler as empresas que administro:', adminIdsError);
       const ids = Array.isArray(adminIds) ? (adminIds as string[]) : [];
       setAdminCompanyIds(ids);
-      setInviteCompanyId(current => current || (ids.length === 1 ? ids[0] : ''));
     };
     fetchCompaniesAndNotifications();
-  }, []);
-
-  const fetchAdmins = async () => {
-    setIsLoadingAdmins(true);
-    try {
-      // Get all admin user_ids from user_roles
-      const { data: adminRoles, error: rolesError } = await supabase
-        .from('user_roles')
-        .select('user_id, created_at')
-        .eq('role', 'admin');
-
-      if (rolesError) throw rolesError;
-
-      if (!adminRoles || adminRoles.length === 0) {
-        setAdmins([]);
-        return;
-      }
-
-      // Get profiles for these users
-      const userIds = adminRoles.map(r => r.user_id);
-      const { data: profiles, error: profilesError } = await supabase
-        .from('profiles')
-        .select('user_id, name, email')
-        .in('user_id', userIds);
-
-      if (profilesError) throw profilesError;
-
-      // Get auth emails to detect conflicts
-      let authEmails: Record<string, string> = {};
-      let verified = false;
-      try {
-        const { data: authData, error: authError } = await supabase.functions.invoke(
-          'get-admin-auth-emails',
-          {
-            body: { user_ids: userIds },
-          }
-        );
-        if (!authError && authData?.auth_emails) {
-          authEmails = authData.auth_emails;
-          verified = true;
-        }
-      } catch (e) {
-        console.error('Error fetching auth emails:', e);
-      }
-      // Só o super admin pode ler os emails de login: sem isso o conflito fica por verificar
-      setAuthEmailsVerified(verified);
-
-      // Combine data
-      const adminUsers: AdminUser[] = adminRoles.map(role => {
-        const profile = profiles?.find(p => p.user_id === role.user_id);
-        const profileEmail = profile?.email?.toLowerCase() || '';
-        const authEmail = authEmails[role.user_id]?.toLowerCase() || '';
-        const hasConflict = authEmail && profileEmail && authEmail !== profileEmail;
-
-        return {
-          user_id: role.user_id,
-          name: profile?.name || 'Sem nome',
-          email: profile?.email || 'Email não disponível',
-          auth_email: authEmail || undefined,
-          has_email_conflict: hasConflict,
-          created_at: role.created_at,
-        };
-      });
-
-      setAdmins(adminUsers);
-    } catch (error: any) {
-      console.error('Error fetching admins:', error);
-      toast({
-        title: 'Erro',
-        description: 'Não foi possível carregar os administradores',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoadingAdmins(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchAdmins();
   }, []);
 
   const handleProfileSave = async () => {
@@ -498,111 +370,6 @@ const SettingsPage = () => {
     return companies.find(c => c.id === companyId)?.name || 'Empresa desconhecida';
   };
 
-  const handleInviteAdmin = async () => {
-    if (!inviteEmail.trim()) {
-      toast({
-        title: 'Erro',
-        description: 'Por favor insira o email do novo administrador.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!inviteCompanyId) {
-      toast({
-        title: 'Erro',
-        description: 'Escolha a empresa de que esta conta será administradora.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    if (!invitePassword || invitePassword.length < 8) {
-      toast({
-        title: 'Erro',
-        description: 'A palavra-passe deve ter pelo menos 8 caracteres.',
-        variant: 'destructive',
-      });
-      return;
-    }
-
-    setIsInviting(true);
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) throw new Error('Sessão não encontrada');
-
-      const { data, error } = await supabase.functions.invoke('invite-admin', {
-        body: {
-          email: inviteEmail.trim(),
-          name: inviteName.trim() || undefined,
-          password: invitePassword,
-          company_id: inviteCompanyId,
-        },
-      });
-
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
-
-      setInviteEmail('');
-      setInviteName('');
-      setInvitePassword('');
-      setInviteCompanyId(adminCompanyIds.length === 1 ? adminCompanyIds[0] : '');
-      await fetchAdmins();
-
-      toast({
-        title: 'Administrador criado!',
-        description: 'O novo administrador receberá um email com os dados de acesso.',
-      });
-    } catch (error: any) {
-      toast({
-        title: 'Erro',
-        description: error.message,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsInviting(false);
-    }
-  };
-
-  const handleRemoveAdmin = async (userId: string) => {
-    setRemovingUserId(userId);
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!session) throw new Error('Sessão não encontrada');
-
-      const { data, error } = await supabase.functions.invoke('remove-admin', {
-        body: { user_id: userId },
-      });
-
-      if (error) {
-        let message = 'Não foi possível remover o administrador.';
-        try {
-          const body = await (error as { context?: Response }).context?.json();
-          if (typeof body?.error === 'string' && body.error) message = body.error;
-        } catch {
-          /* o corpo não é JSON: fica a mensagem geral */
-        }
-        throw new Error(message);
-      }
-      if (data?.error) throw new Error(data.error);
-
-      await fetchAdmins();
-      toast({ title: 'Administrador removido com sucesso!' });
-    } catch (error: any) {
-      toast({
-        title: 'Erro',
-        description: error.message,
-        variant: 'destructive',
-      });
-    } finally {
-      setRemovingUserId(null);
-    }
-  };
-
   return (
     <>
       <div className="space-y-6">
@@ -741,246 +508,11 @@ const SettingsPage = () => {
           </TabsContent>
 
           <TabsContent value="access">
-            <div className="space-y-6">
-              <Card className="shadow-card">
-                <CardHeader>
-                  <CardTitle className="font-display text-xl">Criar Novo Administrador</CardTitle>
-                  <CardDescription>
-                    O novo administrador receberá um email com os dados de acesso
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <Label htmlFor="invite-name">Nome *</Label>
-                      <Input
-                        id="invite-name"
-                        value={inviteName}
-                        onChange={e => setInviteName(e.target.value)}
-                        placeholder="Nome do administrador"
-                        className="mt-1"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="invite-email">Email *</Label>
-                      <Input
-                        id="invite-email"
-                        type="email"
-                        value={inviteEmail}
-                        onChange={e => setInviteEmail(e.target.value)}
-                        placeholder="email@exemplo.pt"
-                        className="mt-1"
-                      />
-                    </div>
-                    <div className="md:col-span-2">
-                      <Label htmlFor="invite-company">Empresa *</Label>
-                      <Select value={inviteCompanyId} onValueChange={setInviteCompanyId}>
-                        <SelectTrigger id="invite-company" className="mt-1">
-                          <SelectValue placeholder="Escolha a empresa" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {companies
-                            .filter(company => adminCompanyIds.includes(company.id))
-                            .map(company => (
-                              <SelectItem key={company.id} value={company.id}>
-                                {company.name}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        O administrador só gere esta empresa.
-                      </p>
-                    </div>
-                    <div className="md:col-span-2">
-                      <Label htmlFor="invite-password">Palavra-passe *</Label>
-                      <Input
-                        id="invite-password"
-                        type="password"
-                        value={invitePassword}
-                        onChange={e => setInvitePassword(e.target.value)}
-                        placeholder="Mínimo 8 caracteres"
-                        className="mt-1"
-                      />
-                      {invitePassword.length > 0 && invitePassword.length < 8 ? (
-                        <p className="text-xs text-destructive mt-1">
-                          A palavra-passe deve ter pelo menos 8 caracteres.
-                        </p>
-                      ) : (
-                        <p className="text-xs text-muted-foreground mt-1">
-                          Esta será a palavra-passe inicial do administrador
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex justify-end pt-2">
-                    <Button variant="gold" onClick={handleInviteAdmin} disabled={isInviting}>
-                      {isInviting ? (
-                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      ) : (
-                        <UserPlus className="h-4 w-4 mr-2" />
-                      )}
-                      {isInviting ? 'A criar...' : 'Criar Administrador'}
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-
-              {companies
-                .filter(company => adminCompanyIds.includes(company.id))
-                .map(company => (
-                  <CompanyAdminsSection key={company.id} company={company} />
-                ))}
-
-              {isSuperAdmin && (
-                <Card className="shadow-card">
-                  <CardHeader>
-                    <CardTitle className="font-display text-xl">Administradores Atuais</CardTitle>
-                    <CardDescription>Gerir acessos de administração do sistema</CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    {isLoadingAdmins ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                      </div>
-                    ) : admins.length === 0 ? (
-                      <p className="text-muted-foreground text-center py-8">
-                        Nenhum administrador encontrado.
-                      </p>
-                    ) : (
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Nome</TableHead>
-                            <TableHead>Email</TableHead>
-                            <TableHead>Data de Criação</TableHead>
-                            <TableHead className="text-right">Ações</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {admins.map(admin => (
-                            <TableRow key={admin.user_id}>
-                              <TableCell className="font-medium">
-                                <div className="flex flex-col gap-1">
-                                  <div className="flex items-center gap-2">
-                                    {admin.name}
-                                    {admin.user_id === currentUserId && (
-                                      <Badge variant="secondary">Você</Badge>
-                                    )}
-                                  </div>
-                                  {admin.has_email_conflict && (
-                                    <div className="flex items-center gap-1 text-xs text-amber-600">
-                                      <AlertTriangle className="h-3 w-3" />
-                                      <span>Conflito de email</span>
-                                    </div>
-                                  )}
-                                  {!authEmailsVerified && (
-                                    <span className="text-xs text-muted-foreground">
-                                      Email de login não verificado
-                                    </span>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex flex-col gap-0.5">
-                                  <span>{admin.email}</span>
-                                  {admin.has_email_conflict && admin.auth_email && (
-                                    <span className="text-xs text-muted-foreground">
-                                      Login: {admin.auth_email}
-                                    </span>
-                                  )}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                {format(new Date(admin.created_at), "d 'de' MMMM 'de' yyyy", {
-                                  locale: pt,
-                                })}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {admin.user_id !== currentUserId ? (
-                                  <div className="flex items-center justify-end gap-1">
-                                    {admin.has_email_conflict && (
-                                      <Button
-                                        variant="ghost"
-                                        size="sm"
-                                        onClick={() => setRepairAdmin(admin)}
-                                        className="text-amber-600 hover:text-amber-700 hover:bg-amber-50"
-                                        title="Reparar conta misturada"
-                                      >
-                                        <Wrench className="h-4 w-4" />
-                                      </Button>
-                                    )}
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => setChangePasswordAdmin(admin)}
-                                      title="Alterar Palavra-passe"
-                                    >
-                                      <Key className="h-4 w-4" />
-                                    </Button>
-                                    <AlertDialog>
-                                      <AlertDialogTrigger asChild>
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          className="text-destructive hover:text-destructive"
-                                          disabled={removingUserId === admin.user_id}
-                                        >
-                                          {removingUserId === admin.user_id ? (
-                                            <Loader2 className="h-4 w-4 animate-spin" />
-                                          ) : (
-                                            <Trash2 className="h-4 w-4" />
-                                          )}
-                                        </Button>
-                                      </AlertDialogTrigger>
-                                      <AlertDialogContent>
-                                        <AlertDialogHeader>
-                                          <AlertDialogTitle>Remover Administrador</AlertDialogTitle>
-                                          <AlertDialogDescription>
-                                            Tem a certeza que deseja remover o acesso de
-                                            administrador de <strong>{admin.name}</strong>? Esta
-                                            ação pode ser revertida convidando o utilizador
-                                            novamente.
-                                          </AlertDialogDescription>
-                                        </AlertDialogHeader>
-                                        <AlertDialogFooter>
-                                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                                          <AlertDialogAction
-                                            onClick={() => handleRemoveAdmin(admin.user_id)}
-                                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                          >
-                                            Remover
-                                          </AlertDialogAction>
-                                        </AlertDialogFooter>
-                                      </AlertDialogContent>
-                                    </AlertDialog>
-                                  </div>
-                                ) : (
-                                  <span className="text-muted-foreground text-sm">—</span>
-                                )}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    )}
-                  </CardContent>
-                </Card>
-              )}
-
-              <ChangeAdminPasswordDialog
-                admin={changePasswordAdmin}
-                open={!!changePasswordAdmin}
-                onOpenChange={open => !open && setChangePasswordAdmin(null)}
-              />
-
-              <RepairMixedAccountDialog
-                admin={repairAdmin}
-                open={!!repairAdmin}
-                onOpenChange={open => !open && setRepairAdmin(null)}
-                onSuccess={fetchAdmins}
-              />
-            </div>
+            <AdminsManager
+              companies={companies.filter(company => adminCompanyIds.includes(company.id))}
+              isSuperAdmin={isSuperAdmin}
+              currentUserId={currentUserId}
+            />
           </TabsContent>
 
           <TabsContent value="notifications">

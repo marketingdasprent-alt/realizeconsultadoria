@@ -21,7 +21,7 @@ import type { PositionItem } from '../../../services/catalogService';
 
 /** Linhas da tabela: Função · Pessoas · Admin · ações (mesmas colunas no cabeçalho). */
 export const POSITION_GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_96px_132px_auto]';
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 md:grid-cols-[minmax(0,1fr)_110px_160px_176px]';
 
 interface PositionRowProps {
   position: PositionItem;
@@ -83,7 +83,7 @@ export const PositionRow: React.FC<PositionRowProps> = ({
         </span>
         <span>
           {admin ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11.5px] font-semibold text-emerald-700">
               <ShieldCheck className="h-3 w-3" aria-hidden />
               Admin · {people(admin.memberCount)}
             </span>

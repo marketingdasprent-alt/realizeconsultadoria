@@ -5,6 +5,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DirectoryEmployee } from '../../../services/employeeService';
 
+// As listas (Radix Select) usam APIs do browser que o jsdom não tem.
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => undefined;
+Element.prototype.scrollIntoView ??= () => undefined;
+
 // O que interessa é a lista, as marcas e as ações; o resto das peças tem os seus testes.
 const mocks = vi.hoisted(() => ({
   permissions: {
@@ -170,7 +175,7 @@ describe('AdminPeopleDirectory', () => {
     for (const name of ['Ana', 'Rui', 'Sem Conta', 'Eu Próprio']) {
       expect(screen.getByText(name)).toBeInTheDocument();
     }
-    expect(screen.getByText('Inativo')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Inativos/ })).toBeInTheDocument();
     expect(screen.getByText('Sem conta')).toBeInTheDocument();
     expect(screen.getByText('(eu)')).toBeInTheDocument();
     expect(screen.getByText(/3 ativos · 1 inativo(?!s)/)).toBeInTheDocument();
@@ -331,21 +336,19 @@ describe('AdminPeopleDirectory', () => {
     ];
     mocks.scope.groups = [{ id: 'g1', name: 'Grupo X', companyIds: ['c1', 'c2'] }];
     renderPage();
-    const group = screen.getByRole('group', { name: 'Empresa' });
-    expect(group).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Todas as empresas' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Beta' }));
+    const company = screen.getByRole('combobox', { name: 'Empresa' });
+    expect(company).toHaveTextContent('Todas as empresas');
+    await userEvent.click(company);
+    await userEvent.click(await screen.findByRole('option', { name: 'Beta' }));
     expect(mocks.scope.setScope).toHaveBeenCalledWith('c:c2');
-    await userEvent.click(screen.getByRole('button', { name: 'Grupo X' }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Empresa' }));
+    await userEvent.click(await screen.findByRole('option', { name: 'Grupo X' }));
     expect(mocks.scope.setScope).toHaveBeenCalledWith('g:g1');
   });
 
   it('com uma só empresa não há filtro de empresa', () => {
     renderPage();
-    expect(screen.queryByRole('group', { name: 'Empresa' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Empresa' })).not.toBeInTheDocument();
   });
 
   it('enquanto nada chegou mostra «a carregar» e não «nenhum colega»', () => {
@@ -375,7 +378,20 @@ describe('AdminPeopleDirectory', () => {
     ];
     renderPage();
     expect(screen.getByRole('textbox', { name: 'Pesquisar colaboradores' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('combobox', { name: 'Departamento' })).toHaveTextContent(
+      'Todos os departamentos'
+    );
+  });
+
+  it('os inativos ficam numa secção própria, depois dos ativos', () => {
+    mocks.people.data = [
+      emp({ id: 'a', name: 'Ana' }),
+      emp({ id: 'b', name: 'Rui', is_active: false }),
+    ];
+    renderPage();
+    const section = screen.getByRole('region', { name: /Inativos/ });
+    expect(section).toHaveTextContent('Rui');
+    expect(section).not.toHaveTextContent('Ana');
   });
 
   it('abre nos cartões e a tabela só carrega quando se pede', () => {

@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   Trash2,
   Plus,
-  Users,
   Pencil,
   X,
   Headset,
@@ -37,7 +36,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
-import { AdminsManager } from '../components/settings/admins/AdminsManager';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 
@@ -58,7 +56,6 @@ interface Notification {
 const SettingsPage = () => {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [profile, setProfile] = useState({
     name: '',
     email: '',
@@ -79,23 +76,22 @@ const SettingsPage = () => {
   const [isSendingMessage, setIsSendingMessage] = useState(false);
   const [editingNotification, setEditingNotification] = useState<Notification | null>(null);
 
-  // Admin access state
+  // Empresas que administro (para os avisos)
   const [adminCompanyIds, setAdminCompanyIds] = useState<string[]>([]);
   const { canViewTopic, isSuperAdmin, isLoading: isLoadingPermissions } = useAdminPermissions();
   // Separador aberto por ligação (ex.: ?tab=equipa a partir da ficha do colaborador).
   const [searchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
   const [activeTab, setActiveTab] = useState(tabParam ?? 'profile');
-  // ?tab= só abre o separador a quem o pode ver (os separadores de acessos e suporte têm permissão).
+  // ?tab= só abre o separador a quem o pode ver (o de suporte tem permissão).
+  // As abas Grupos e Acessos saíram (permissões nas funções; administradores em Empresas):
+  // ?tab=groups e ?tab=access abrem o Perfil.
   const tabAllowed = (tab: string) =>
-    // A aba Grupos saiu (as permissões estão nas funções): ?tab=groups abre o Perfil.
-    tab === 'groups'
+    tab === 'groups' || tab === 'access'
       ? false
-      : tab === 'access'
-        ? canViewTopic('settings', 'admins')
-        : tab === 'suporte'
-          ? canViewTopic('settings', 'support_subjects')
-          : true;
+      : tab === 'suporte'
+        ? canViewTopic('settings', 'support_subjects')
+        : true;
   useEffect(() => {
     if (!isLoadingPermissions && !tabAllowed(activeTab)) setActiveTab('profile');
     // eslint-disable-next-line react-hooks/exhaustive-deps -- tabAllowed deriva de canViewTopic
@@ -107,7 +103,6 @@ const SettingsPage = () => {
         data: { session },
       } = await supabase.auth.getSession();
       if (session) {
-        setCurrentUserId(session.user.id);
         const { data } = await supabase
           .from('profiles')
           .select('*')
@@ -389,12 +384,6 @@ const SettingsPage = () => {
               <Shield className="h-4 w-4" />
               Segurança
             </TabsTrigger>
-            {canViewTopic('settings', 'admins') && (
-              <TabsTrigger value="access" className="gap-2">
-                <Users className="h-4 w-4" />
-                Acessos
-              </TabsTrigger>
-            )}
             <TabsTrigger value="notifications" className="gap-2">
               <Bell className="h-4 w-4" />
               Notificações
@@ -505,14 +494,6 @@ const SettingsPage = () => {
                 </div>
               </CardContent>
             </Card>
-          </TabsContent>
-
-          <TabsContent value="access">
-            <AdminsManager
-              companies={companies.filter(company => adminCompanyIds.includes(company.id))}
-              isSuperAdmin={isSuperAdmin}
-              currentUserId={currentUserId}
-            />
           </TabsContent>
 
           <TabsContent value="notifications">

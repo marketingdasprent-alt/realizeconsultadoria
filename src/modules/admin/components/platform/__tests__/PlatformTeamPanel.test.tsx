@@ -1,3 +1,4 @@
+import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   levels: vi.fn(),
   mfaStatus: vi.fn(),
   mfaVerify: vi.fn(),
+  profiles: new Map<string, string>(),
 }));
 
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: mocks.toast }) }));
@@ -34,6 +36,40 @@ vi.mock('@/modules/auth/services/mfaService', () => ({
 }));
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { email: 'ana@realize.pt' } }),
+}));
+
+vi.mock('../../../hooks/useProfileEmails', async importOriginal => ({
+  ...(await importOriginal<typeof import('../../../hooks/useProfileEmails')>()),
+  useProfileEmails: () => ({ data: mocks.profiles, refetch: vi.fn() }),
+}));
+vi.mock('@/components/admin/ChangeAdminPasswordDialog', () => ({
+  default: ({ admin }: { admin: { name: string } | null }) =>
+    admin ? <p>Palavra-passe de {admin.name}</p> : null,
+}));
+vi.mock('@/components/admin/RepairMixedAccountDialog', () => ({
+  default: ({ admin }: { admin: { email: string; auth_email?: string } | null }) =>
+    admin ? (
+      <p>
+        Reparar {admin.auth_email} → {admin.email}
+      </p>
+    ) : null,
+}));
+// O menu «⋯» da Radix não abre no jsdom: o gatilho e os itens como botões simples.
+vi.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuItem: ({
+    children,
+    onSelect,
+  }: {
+    children: React.ReactNode;
+    onSelect: () => void;
+  }) => (
+    <button type="button" role="menuitem" onClick={onSelect}>
+      {children}
+    </button>
+  ),
 }));
 
 import { PlatformTeamPanel } from '../PlatformTeamPanel';
@@ -588,5 +624,35 @@ describe('PlatformTeamPanel', () => {
       );
       expect(mocks.add).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('PlatformTeamPanel: palavra-passe e conta misturada', () => {
+  beforeEach(() => {
+    mocks.list.mockResolvedValue([ANA, RUI]);
+    mocks.profiles = new Map([
+      ['u1', 'ana@realize.pt'],
+      ['u2', 'rui.costa@realize.pt'],
+    ]);
+  });
+
+  it('mostra a conta misturada e abre a palavra-passe e a reparação no «⋯»', async () => {
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter>
+          <PlatformTeamPanel />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const rui = (await screen.findByText('Rui Costa')).closest('li')!;
+    expect(within(rui).getByText(/Conta misturada/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mais ações de Ana Silva' })).toBeNull();
+
+    await userEvent.click(within(rui).getByRole('menuitem', { name: /Alterar palavra-passe/ }));
+    expect(screen.getByText('Palavra-passe de Rui Costa')).toBeInTheDocument();
+    await userEvent.click(within(rui).getByRole('menuitem', { name: /Reparar conta/ }));
+    expect(screen.getByText('Reparar rui@realize.pt → rui.costa@realize.pt')).toBeInTheDocument();
   });
 });

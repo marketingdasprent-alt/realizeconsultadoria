@@ -1158,9 +1158,8 @@ const SettingsPage = () => {
 
           {/* Listas das fichas dos colaboradores: departamentos e, dentro deles, as funções */}
           <TabsContent value="equipa">
-            <div className="max-w-3xl">
-              <DepartmentsManager />
-            </div>
+            {/* Duas colunas: ocupa a largura toda */}
+            <DepartmentsManager />
           </TabsContent>
         </Tabs>
       </div>

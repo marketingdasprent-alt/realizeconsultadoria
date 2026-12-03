@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import {
+  ArrowRightLeft,
   Briefcase,
   KeyRound,
   ShieldCheck,
@@ -31,6 +32,7 @@ import {
 } from '../../hooks/useCatalog';
 import { CatalogPeoplePopover } from './CatalogPeoplePopover';
 import { FunctionPermissionsDialog } from './FunctionPermissionsDialog';
+import { MovePositionDialog } from './MovePositionDialog';
 import type { CatalogItem, CatalogKind } from '../../services/catalogService';
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : 'Erro inesperado.');
@@ -46,6 +48,7 @@ const ItemRow = ({
   kind,
   usage,
   onDelete,
+  onMove,
   leading,
   extra,
 }: {
@@ -53,6 +56,8 @@ const ItemRow = ({
   kind: CatalogKind;
   usage: number;
   onDelete: () => void;
+  /** Só nas funções: abre a janela para mudar de departamento. */
+  onMove?: () => void;
   leading?: ReactNode;
   extra?: ReactNode;
 }) => {
@@ -133,6 +138,17 @@ const ItemRow = ({
       >
         <Pencil className="h-4 w-4" />
       </button>
+      {onMove && (
+        <button
+          type="button"
+          onClick={onMove}
+          className={cn(ICON_BUTTON, 'hover:bg-rz-canvas hover:text-rz-ink')}
+          aria-label={`Mudar ${item.name} de departamento`}
+          title="Mudar de departamento"
+        >
+          <ArrowRightLeft className="h-4 w-4" />
+        </button>
+      )}
       <button
         type="button"
         onClick={onDelete}
@@ -198,6 +214,9 @@ export const DepartmentsManager = () => {
   const { data: positionUsage } = useCatalogUsage('job_positions');
   const adminSummary = usePositionAdminSummary();
   const [permissionsOf, setPermissionsOf] = useState<CatalogItem | null>(null);
+  const [moving, setMoving] = useState<(CatalogItem & { departmentId: string | null }) | null>(
+    null
+  );
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const [deleting, setDeleting] = useState<{ kind: CatalogKind; item: CatalogItem } | null>(null);
 
@@ -238,6 +257,7 @@ export const DepartmentsManager = () => {
       await positions.move.mutateAsync({ id: item.id, departmentId });
       const target = departments.items.find(d => d.id === departmentId)?.name ?? '';
       toast({ title: 'Função mudada de departamento', description: `${item.name} → ${target}` });
+      setMoving(null);
     } catch (error: unknown) {
       fail('Não foi possível mudar de departamento', error);
     }
@@ -283,6 +303,7 @@ export const DepartmentsManager = () => {
     );
   };
 
+  /** Só para as funções «Sem departamento»: escolher o primeiro departamento. */
   const moveSelect = (item: CatalogItem, currentId: string | null) => (
     <Select value={currentId ?? ''} onValueChange={value => void movePosition(item, value)}>
       <SelectTrigger
@@ -413,6 +434,7 @@ export const DepartmentsManager = () => {
                               onDelete={() =>
                                 setDeleting({ kind: 'job_positions', item: position })
                               }
+                              onMove={() => setMoving(position)}
                               leading={
                                 <span className="flex min-w-0 flex-1 items-center gap-2">
                                   <Briefcase
@@ -424,12 +446,7 @@ export const DepartmentsManager = () => {
                                   </span>
                                 </span>
                               }
-                              extra={
-                                <>
-                                  {permissionsControls(position)}
-                                  {moveSelect(position, position.departmentId)}
-                                </>
-                              }
+                              extra={permissionsControls(position)}
                             />
                           </li>
                         ))}
@@ -492,6 +509,16 @@ export const DepartmentsManager = () => {
         itemName={deleting?.item.name}
         onConfirm={confirmDelete}
         isLoading={departments.remove.isPending || positionsCatalog.remove.isPending}
+      />
+
+      <MovePositionDialog
+        position={moving}
+        departments={departments.items}
+        isPending={positions.move.isPending}
+        onClose={() => setMoving(null)}
+        onConfirm={departmentId =>
+          moving ? movePosition(moving, departmentId) : Promise.resolve()
+        }
       />
 
       <FunctionPermissionsDialog

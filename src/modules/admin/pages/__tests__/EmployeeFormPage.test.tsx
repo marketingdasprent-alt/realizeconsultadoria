@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import EmployeeFormPage from '../EmployeeFormPage';
 
 // A ficha em si tem os seus testes: aqui só interessa o que a página lhe liga ao endereço.
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
 const record = vi.hoisted(() => ({ props: null as null | Record<string, unknown> }));
 vi.mock('../../components/employee/EmployeeRecordView', () => ({
   EmployeeRecordView: (props: {

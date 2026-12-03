@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '@/lib/constants';
-import { MERGED_ADMIN_PATHS, SECTIONS } from '../../lib/sections';
+import { MERGED_ADMIN_PATHS, SECTIONS, sectionFor } from '../../lib/sections';
 import { MANAGEMENT_LABEL, useAdminMenu } from '../useManagementGroup';
 
 const access = vi.hoisted(() => ({ isAdmin: true }));
@@ -31,9 +31,18 @@ describe('menu do admin no Workspace', () => {
   it('o caminho de Colaboradores está explícito, sem depender dos separadores', () => {
     const tabPaths = SECTIONS.flatMap(section => section.tabs.map(tab => tab.path));
     expect(MERGED_ADMIN_PATHS.has(ROUTES.ADMIN.EMPLOYEES)).toBe(true);
-    // Continua a valer se o separador «Fichas e documentos» sair de SECTIONS
     expect(MERGED_ADMIN_PATHS.has(ROUTES.ADMIN.TIMECLOCK)).toBe(true);
     expect(tabPaths).toContain('/colaborador/pessoas');
+  });
+
+  it('«Pessoas» já não tem a aba «Fichas e documentos»: só o Diretório', () => {
+    const people = SECTIONS.find(section => section.module === 'people');
+    expect(people?.tabs.map(tab => tab.label)).toEqual(['Diretório']);
+    expect(SECTIONS.flatMap(section => section.tabs.map(tab => tab.path))).not.toContain(
+      ROUTES.ADMIN.EMPLOYEES
+    );
+    // Sem a aba, o admin vê o Diretório e a barra de separadores não aparece (menos de 2)
+    expect(sectionFor('/colaborador/pessoas/ficha/e1')?.section.tabs).toHaveLength(1);
   });
 
   it('as outras páginas só de admin continuam na Gestão', () => {

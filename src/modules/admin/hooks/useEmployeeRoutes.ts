@@ -1,3 +1,4 @@
+import { useAuth } from '@/contexts/AuthContext';
 import { ROUTES } from '@/lib/constants';
 
 /** Caminhos das páginas de colaboradores: a lista, a ficha de um colaborador e a criação. */
@@ -28,8 +29,12 @@ export const workspaceEmployeeRoutes: EmployeeRoutes = Object.freeze({
 });
 
 /**
- * Caminhos de navegação entre as páginas de colaboradores (voltar, abrir ficha, criar). Hoje são
- * sempre os da área de admin; quando as páginas passarem para o Workspace, só este hook muda.
- * Devolve sempre o mesmo objeto: quem o usar em dependências de hooks não provoca re-renders.
+ * Caminhos de navegação entre as páginas de colaboradores (voltar, abrir ficha, criar): no
+ * Workspace (conta de colaborador, também com a de admin ligada) são os de Colaboradores; no painel
+ * de administração, os de /admin. Devolve sempre um destes dois objetos: quem o usar em
+ * dependências de hooks não provoca re-renders.
  */
-export const useEmployeeRoutes = (): EmployeeRoutes => adminEmployeeRoutes;
+export const useEmployeeRoutes = (): EmployeeRoutes => {
+  const { role } = useAuth();
+  return role === 'employee' ? workspaceEmployeeRoutes : adminEmployeeRoutes;
+};

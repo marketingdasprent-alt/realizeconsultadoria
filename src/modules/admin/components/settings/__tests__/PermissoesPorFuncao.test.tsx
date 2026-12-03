@@ -114,6 +114,34 @@ vi.mock('@/integrations/supabase/client', () => {
     },
   };
 });
+// O Select da Radix não abre no jsdom: um <select> nativo (só o «Copiar de outra função» o usa).
+vi.mock('@/components/ui/select', () => ({
+  Select: ({
+    onValueChange,
+    disabled,
+    children,
+  }: {
+    onValueChange: (v: string) => void;
+    disabled?: boolean;
+    children: React.ReactNode;
+  }) => (
+    <select
+      data-testid="copy-from"
+      value=""
+      disabled={disabled}
+      onChange={e => onValueChange(e.target.value)}
+    >
+      <option value="">Copiar permissões de outra função…</option>
+      {children}
+    </select>
+  ),
+  SelectTrigger: () => null,
+  SelectValue: () => null,
+  SelectContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  SelectItem: ({ value, children }: { value: string; children: React.ReactNode }) => (
+    <option value={value}>{children}</option>
+  ),
+}));
 vi.mock('../../../hooks/useCatalog', () => ({
   usePositions: () => ({
     items: h.positions,
@@ -421,6 +449,114 @@ describe('Permissão de admin e alcance (FunctionPermissionsDialog + FunctionCom
     adminSwitch().focus();
     await user.keyboard(' ');
     expect(adminSwitch()).not.toBeChecked();
+  });
+});
+
+describe('Copiar permissões de outra função', () => {
+  const copy = () => screen.queryByTestId('copy-from') as HTMLSelectElement | null;
+  const options = () => [...(copy()?.options ?? [])].slice(1).map(o => o.textContent);
+
+  beforeEach(() => {
+    h.positions = [
+      { id: 'p-dir', name: 'Diretor TVDE', departmentId: 'd-tvde' },
+      { id: 'p-com', name: 'Diretor Comercial', departmentId: 'd-com' },
+      { id: 'p-mec', name: 'Mecânico', departmentId: 'd-ofi' },
+      { id: 'p-sem', name: 'Sem Perfil', departmentId: 'd-ofi' },
+      { id: 'p-off', name: 'Desligada Com Perms', departmentId: 'd-ofi' },
+    ];
+    h.summary = new Map([
+      ['p-dir', { groupId: 'grp-p-dir', adminEnabled: true, permissionCount: 2, memberCount: 3 }],
+      ['p-com', { groupId: 'grp-com', adminEnabled: true, permissionCount: 1, memberCount: 0 }],
+      ['p-mec', { groupId: 'grp-mec', adminEnabled: false, permissionCount: 0, memberCount: 0 }],
+      ['p-sem', { groupId: 'grp-sem', adminEnabled: true, permissionCount: 0, memberCount: 0 }],
+      ['p-off', { groupId: 'grp-off', adminEnabled: false, permissionCount: 3, memberCount: 0 }],
+    ]);
+    h.t.admin_groups.push(
+      { id: 'grp-com', job_position_id: 'p-com', is_active: true, admin_scope: 'custom' },
+      { id: 'grp-off', job_position_id: 'p-off', is_active: false, admin_scope: 'company' }
+    );
+    h.perms.push({
+      group_id: 'grp-com',
+      module_key: 'calendar',
+      topic_key: 'view',
+      can_view: true,
+      can_edit: false,
+      can_execute: false,
+      scope: 'all',
+    });
+    h.groupDepts.push({ group_id: 'grp-com', department_id: 'sd-rh' });
+    h.t.admin_group_companies.push({ group_id: 'grp-com', company_id: 'c-ua' });
+  });
+
+  it('lista só as outras funções com permissões ou admin ligado, sem a própria', async () => {
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(options()).toEqual(['Diretor Comercial', 'Sem Perfil', 'Desligada Com Perms']);
+  });
+
+  it('copiar preenche tudo, avisa e não grava nada sozinho', async () => {
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    const before = h.calls.length;
+    await userEvent.selectOptions(copy()!, 'p-com');
+    await waitFor(() =>
+      expect(h.toast).toHaveBeenCalledWith(
+        expect.objectContaining({
+          title: 'Permissões de Diretor Comercial copiadas',
+          description: 'Reveja e carregue em Guardar para as gravar nesta função.',
+        })
+      )
+    );
+    expect(screen.getByText('1 funcionalidade ativa.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Ver: Ver calendário' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Ver: Ver colaboradores' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'RH' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'TVDE' })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Empresas escolhidas/ })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'UseAuto' })).toBeChecked();
+    expect(h.calls.slice(before).some(c => /insert|update|delete|rpc/.test(c))).toBe(false);
+    expect(onSaved).not.toHaveBeenCalled();
+    // A origem não muda.
+    expect(h.perms.filter(p => p.group_id === 'grp-p-dir')).toHaveLength(2);
+
+    await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(h.perms.filter(p => p.group_id === 'grp-p-dir').map(p => p.topic_key)).toEqual(['view']);
+    expect(h.perms.find(p => p.group_id === 'grp-p-dir')?.module_key).toBe('calendar');
+    expect(h.t.admin_groups[0]).toMatchObject({ is_active: true, admin_scope: 'custom' });
+    expect(h.t.admin_group_companies.filter(r => r.group_id === 'grp-p-dir')).toEqual([
+      { group_id: 'grp-p-dir', company_id: 'c-ua' },
+    ]);
+  });
+
+  it('copiar uma função com a permissão de admin desligada desliga-a aqui', async () => {
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    await userEvent.selectOptions(copy()!, 'p-off');
+    await waitFor(() =>
+      expect(screen.getByRole('switch', { name: 'Permissão de admin' })).not.toBeChecked()
+    );
+  });
+
+  it('função sem perfil: avisa que ainda não tem permissões e não mexe na janela', async () => {
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    await userEvent.selectOptions(copy()!, 'p-sem');
+    await waitFor(() =>
+      expect(h.toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'A função Sem Perfil ainda não tem permissões' })
+      )
+    );
+    expect(screen.getByText('2 funcionalidades ativas.')).toBeInTheDocument();
+  });
+
+  it('sem outras funções com permissões, a lista não aparece', async () => {
+    h.summary = new Map([
+      ['p-dir', { groupId: 'grp-p-dir', adminEnabled: true, permissionCount: 2, memberCount: 3 }],
+    ]);
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(copy()).toBeNull();
   });
 });
 

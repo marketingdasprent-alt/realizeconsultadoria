@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, ChevronDown, ChevronRight, Loader2, Save, X } from 'lucide-react';
+import { Building2, ChevronDown, ChevronRight, Copy, Loader2, Save, X } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,13 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import {
   Table,
@@ -24,6 +31,7 @@ import {
 } from '@/components/ui/table';
 import { PermissionScopeToggle } from '@/components/admin/PermissionScopeToggle';
 import { supabase } from '@/integrations/supabase/client';
+import { usePositionAdminSummary, usePositions } from '../../hooks/useCatalog';
 import {
   FunctionCompaniesSection,
   type CompanyOption,
@@ -138,6 +146,8 @@ export const FunctionPermissionsDialog = ({
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [isSaving, setIsSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const positions = usePositions();
+  const adminSummary = usePositionAdminSummary();
   const [companies, setCompanies] = useState<CompanyOption[]>([]);
   const [companyGroups, setCompanyGroups] = useState<CompanyOption[]>([]);
   const [adminEnabled, setAdminEnabled] = useState(false);
@@ -235,6 +245,94 @@ export const FunctionPermissionsDialog = ({
       cancelled = true;
     };
   }, [position, attempt]);
+
+  // «Copiar de outra função»: preenche a janela com o perfil da outra função (sem gravar).
+  const [copying, setCopying] = useState(false);
+  const copyFrom = async (source: { id: string; name: string }) => {
+    setCopying(true);
+    try {
+      const found = await untyped
+        .from('admin_groups')
+        .select('*')
+        .eq('job_position_id', source.id)
+        .maybeSingle();
+      if (found.error) throw found.error;
+      const profile = found.data as {
+        id: string;
+        is_active: boolean;
+        admin_scope?: AdminScope;
+      } | null;
+      if (!profile) {
+        toast({
+          title: `A função ${source.name} ainda não tem permissões`,
+          description: 'Não há nada para copiar.',
+        });
+        return;
+      }
+      const [perms, groupDepts, chosenComps, chosenGroups] = await Promise.all([
+        supabase.from('admin_group_permissions').select('*').eq('group_id', profile.id),
+        supabase
+          .from('admin_group_support_departments')
+          .select('department_id')
+          .eq('group_id', profile.id),
+        untyped.from('admin_group_companies').select('company_id').eq('group_id', profile.id),
+        untyped
+          .from('admin_group_company_groups')
+          .select('company_group_id')
+          .eq('group_id', profile.id),
+      ]);
+      for (const res of [perms, groupDepts, chosenComps, chosenGroups]) {
+        if (res.error) throw res.error;
+      }
+      const copied = emptyPermissions();
+      const withPerms = new Set<string>();
+      for (const row of perms.data ?? []) {
+        const target = copied.find(
+          p => p.module_key === row.module_key && p.topic_key === row.topic_key
+        );
+        if (!target) continue;
+        target.can_view = row.can_view;
+        target.can_execute = row.can_execute;
+        target.scope = (row as { scope?: string }).scope === 'team' ? 'team' : 'all';
+        if (row.can_view || row.can_execute) withPerms.add(row.module_key);
+      }
+      const companyIds = new Set(
+        ((chosenComps.data ?? []) as { company_id: string }[]).map(r => r.company_id)
+      );
+      const companyGroupIds = new Set(
+        ((chosenGroups.data ?? []) as { company_group_id: string }[]).map(r => r.company_group_id)
+      );
+      setPermissions(copied);
+      setExpanded(withPerms);
+      setSelectedDepartments(new Set((groupDepts.data ?? []).map(d => d.department_id)));
+      setAdminEnabled(!!profile.is_active);
+      setCompanyScope({
+        mode:
+          profile.admin_scope ??
+          (companyIds.size + companyGroupIds.size > 0 ? 'custom' : 'company'),
+        companyIds,
+        companyGroupIds,
+      });
+      toast({
+        title: `Permissões de ${source.name} copiadas`,
+        description: 'Reveja e carregue em Guardar para as gravar nesta função.',
+      });
+    } catch (error: unknown) {
+      toast({
+        title: 'Não foi possível copiar as permissões',
+        description: errorText(error),
+        variant: 'destructive',
+      });
+    } finally {
+      setCopying(false);
+    }
+  };
+  const copySources = positions.items.filter(
+    p =>
+      p.id !== position?.id &&
+      ((adminSummary.data?.get(p.id)?.permissionCount ?? 0) > 0 ||
+        !!adminSummary.data?.get(p.id)?.adminEnabled)
+  );
 
   const setPermission = (
     moduleKey: string,
@@ -412,6 +510,36 @@ export const FunctionPermissionsDialog = ({
           </div>
         ) : (
           <div className="space-y-6 py-2">
+            {copySources.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Copy className="h-4 w-4 text-muted-foreground" aria-hidden />
+                <Select
+                  value=""
+                  onValueChange={id => {
+                    const source = copySources.find(p => p.id === id);
+                    if (source) void copyFrom(source);
+                  }}
+                  disabled={copying || isSaving}
+                >
+                  <SelectTrigger
+                    aria-label="Copiar permissões de outra função"
+                    className="h-9 w-auto min-w-[240px] rounded-full text-[13px]"
+                  >
+                    <SelectValue
+                      placeholder={copying ? 'A copiar…' : 'Copiar permissões de outra função…'}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {copySources.map(p => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
             <div className="flex items-start gap-3 rounded-lg border p-4">
               <div className="min-w-0 flex-1">
                 <Label htmlFor="function-admin-enabled" className="text-base font-medium">

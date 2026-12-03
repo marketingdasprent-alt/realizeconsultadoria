@@ -33,6 +33,7 @@ export const useCompanyEmployeesWithAccount = (company: string) =>
   useQuery({
     queryKey: ['admin', 'company-employees-with-account', company],
     queryFn: () => companyMembershipService.companyEmployeesWithAccount(company),
+    enabled: !!company,
     staleTime: 30_000,
   });
 

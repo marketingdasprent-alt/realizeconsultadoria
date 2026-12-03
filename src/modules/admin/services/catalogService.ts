@@ -111,6 +111,8 @@ export const positionService = {
 /** Por função: quantas permissões tem e quantas pessoas ficam admin por ela. */
 export interface PositionAdminSummary {
   groupId: string;
+  /** Marca «Função de administrador» (o perfil da função está ativo). */
+  adminEnabled: boolean;
   permissionCount: number;
   memberCount: number;
 }
@@ -122,11 +124,14 @@ export const positionAdminService = {
     for (const row of (data ?? []) as {
       position_id: string;
       group_id: string;
+      is_active?: boolean;
+      admin_enabled?: boolean;
       permission_count: number;
       member_count: number;
     }[]) {
       map.set(row.position_id, {
         groupId: row.group_id,
+        adminEnabled: Boolean(row.admin_enabled ?? row.is_active),
         permissionCount: Number(row.permission_count) || 0,
         memberCount: Number(row.member_count) || 0,
       });

@@ -85,9 +85,11 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
   const position = employee.position?.trim()
     ? positions.items.find(item => sameText(item.name, employee.position ?? ''))
     : undefined;
-  const permissionCount = position ? (summary.data?.get(position.id)?.permissionCount ?? 0) : 0;
+  const positionSummary = position ? summary.data?.get(position.id) : undefined;
+  const permissionCount = positionSummary?.permissionCount ?? 0;
+  const adminEnabled = !!positionSummary?.adminEnabled;
   const isActive = employee.is_active !== false;
-  const byFunction = !!employee.user_id && isActive && permissionCount > 0;
+  const byFunction = !!employee.user_id && isActive && adminEnabled && permissionCount > 0;
   // Acesso dado à parte: papel admin ou um grupo que não é o perfil de uma função.
   const functionGroups = new Set([...(summary.data?.values() ?? [])].map(s => s.groupId));
   const legacyAdmin =
@@ -131,7 +133,9 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
       ? 'A ficha não tem função. Escolha-a acima.'
       : !position
         ? `A função «${employee.position}» não está na lista de Configurações → Equipa.`
-        : `A função ${position.name} não tem permissões.`;
+        : !adminEnabled
+          ? `A função ${position.name} não tem a permissão de admin ligada.`
+          : `A função ${position.name} não tem permissões.`;
 
   return (
     <div className="space-y-2">

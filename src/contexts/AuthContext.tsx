@@ -47,8 +47,8 @@ const writeCachedRole = (userId: string, role: UserRole | null) => {
 };
 
 /**
- * Na área do colaborador quem também é admin (na mesma conta) entra como colaborador; no
- * admin entra como admin. A área vem da página (/admin… ou /colaborador…) e, no login, do endereço.
+ * Página da área do colaborador (/colaborador… ou, fora dela, o endereço). Só serve para não
+ * confiar num "admin" guardado no aparelho fora do admin: o papel lido na BD já não depende dela.
  */
 const isWorkspaceArea = (): boolean =>
   typeof window !== 'undefined' &&
@@ -168,8 +168,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     generation: number,
     attempt = 0
   ): Promise<RoleLookup> => {
+    // Quem tem ficha de colaborador é sempre "employee", também numa página /admin/…: as contas
+    // unificadas usam o admin dentro do Workspace. Antes a preferência vinha do endereço e um
+    // recarregar (ou reabrir a app) numa página /admin/… lia "admin" e abria o painel antigo.
+    // As contas só de admin (sem ficha) continuam a ler "admin".
     const { data: rawRole, error: lookupError } = await accessService.getUserRole(session.user.id, {
-      preferEmployee: isWorkspaceArea(),
+      preferEmployee: true,
     });
     const lookup: RoleLookup = { role: normalizeRole(rawRole), unavailable: !!lookupError };
     if (generation !== lookupGenerationRef.current) return lookup;

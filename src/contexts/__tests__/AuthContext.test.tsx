@@ -328,6 +328,31 @@ describe('AuthContext', () => {
     });
   });
 
+  it('numa página /admin/… a conta com ficha continua a ser lida como colaborador', async () => {
+    window.history.pushState({}, '', '/admin/configuracoes');
+    try {
+      vi.mocked(authService.getSession).mockResolvedValue({
+        data: { session: { user: { id: 'user-unificado' }, access_token: 't' } },
+        error: null,
+      } as any);
+      vi.mocked(accessService.getUserRole).mockResolvedValue({ data: 'employee', error: null });
+
+      render(
+        <AuthProvider>
+          <TestComponent />
+        </AuthProvider>
+      );
+
+      await waitFor(() => {
+        expect(accessService.getUserRole).toHaveBeenCalledWith('user-unificado', {
+          preferEmployee: true,
+        });
+      });
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('should have checkAuth method', async () => {
     vi.mocked(authService.getSession).mockResolvedValue({
       data: { session: null },

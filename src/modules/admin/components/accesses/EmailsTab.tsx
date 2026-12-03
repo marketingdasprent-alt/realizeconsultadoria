@@ -3,6 +3,7 @@ import { useCompanyScope } from '../../context/CompanyScopeContext';
 import DeleteConfirmDialog from '@/components/admin/DeleteConfirmDialog';
 import { useScopedCredentials } from '../../hooks/useCredentials';
 import { useEmailActions } from '../../hooks/useEmailActions';
+import { countByCompany } from '../../lib/companyCounts';
 import { isDepartmentCategory, type Credential } from '../../lib/credentials';
 import {
   buildEmailRows,
@@ -12,14 +13,16 @@ import {
   withoutPersonalEmail,
   type EmailFilters,
 } from '../../lib/emailRows';
+import { CompanyLayout } from './CompanyRail';
+import { EmailDetailPanel } from './EmailDetailPanel';
 import { EmailPeopleDialog } from './EmailPeopleDialog';
-import { EmailRow } from './EmailRow';
+import { EmailsList } from './EmailsList';
 import { EmailsToolbar } from './EmailsToolbar';
 import { MissingPeopleNotice } from './MissingPeopleNotice';
 import { AccessPanel } from './panel/AccessPanel';
 import type { AccessPanelTarget } from './panel/useAccessForm';
 
-/** Acessos → Emails: cada caixa, de quem é e se está ligada ao Webmail. */
+/** Acessos → Emails: empresas à esquerda; cada caixa, de quem é e se está ligada ao Webmail. */
 export const EmailsTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const data = useScopedCredentials();
   const scope = useCompanyScope();
@@ -35,6 +38,7 @@ export const EmailsTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const [panel, setPanel] = useState<AccessPanelTarget | null>(null);
   const [peopleOf, setPeopleOf] = useState<Credential | null>(null);
   const [toDelete, setToDelete] = useState<Credential | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const rows = useMemo(() => buildEmailRows(data), [data]);
   const scoped = useMemo(
@@ -44,9 +48,30 @@ export const EmailsTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const list = filters.state === 'all' ? scoped : scoped.filter(r => r.state === filters.state);
   const counts = countStates(scoped);
   const missing = withoutPersonalEmail(data, filters.companyId);
+  const perCompany = useMemo(
+    () =>
+      countByCompany(
+        filterEmailRows(rows, { ...filters, companyId: 'all' }),
+        r => r.credential.company_id
+      ),
+    [rows, filters]
+  );
+  const open = openId ? (rows.find(r => r.credential.id === openId) ?? null) : null;
+  const handlers = (credential: Credential) => ({
+    onLink: () => void actions.link(credential),
+    onPeople: () => setPeopleOf(credential),
+    onEdit: () => setPanel({ credential }),
+    onDelete: () => setToDelete(credential),
+  });
 
   return (
-    <div className="space-y-4">
+    <CompanyLayout
+      companies={data.companies}
+      value={filters.companyId}
+      onChange={companyId => setFilters(current => ({ ...current, companyId }))}
+      counts={perCompany}
+      withNoCompany
+    >
       <MissingPeopleNotice
         people={missing}
         what="com conta na app mas sem email pessoal"
@@ -65,7 +90,6 @@ export const EmailsTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
         <EmailsToolbar
           filters={filters}
           counts={counts}
-          companies={data.companies}
           canManage={canManage}
           bulk={actions.bulk}
           onChange={patch => setFilters(current => ({ ...current, ...patch }))}
@@ -74,36 +98,25 @@ export const EmailsTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
           }
           onNew={() => setPanel({ kind: 'email_personal' })}
         />
-        {data.isLoading ? (
-          <div className="space-y-2 p-4">
-            {[0, 1, 2, 3, 4].map(key => (
-              <div key={key} className="h-12 animate-pulse rounded-xl bg-rz-canvas" />
-            ))}
-          </div>
-        ) : list.length === 0 ? (
-          <p className="px-6 py-12 text-center text-[14px] text-rz-muted">
-            {data.isError
-              ? 'Não foi possível carregar os emails.'
-              : 'Sem emails com estes filtros.'}
-          </p>
-        ) : (
-          <ul className="divide-y divide-rz-line">
-            {list.map(row => (
-              <EmailRow
-                key={row.credential.id}
-                {...row}
-                linking={actions.linking.has(row.credential.id)}
-                canManage={canManage}
-                onLink={() => void actions.link(row.credential)}
-                onPeople={() => setPeopleOf(row.credential)}
-                onEdit={() => setPanel({ credential: row.credential })}
-                onDelete={() => setToDelete(row.credential)}
-              />
-            ))}
-          </ul>
-        )}
+        <EmailsList
+          rows={list}
+          isLoading={data.isLoading}
+          isError={data.isError}
+          showCompany={filters.companyId === 'all'}
+          openId={openId}
+          canManage={canManage}
+          onOpen={setOpenId}
+          handlers={handlers}
+        />
       </section>
 
+      <EmailDetailPanel
+        row={open}
+        linking={!!open && actions.linking.has(open.credential.id)}
+        canManage={canManage}
+        onClose={() => setOpenId(null)}
+        {...(open ? handlers(open.credential) : NO_HANDLERS)}
+      />
       <AccessPanel
         target={panel}
         data={data}
@@ -131,9 +144,12 @@ export const EmailsTab: React.FC<{ canManage: boolean }> = ({ canManage }) => {
         itemName={toDelete?.username}
         onConfirm={async () => {
           if (toDelete) await actions.remove(toDelete);
+          if (toDelete?.id === openId) setOpenId(null);
           setToDelete(null);
         }}
       />
-    </div>
+    </CompanyLayout>
   );
 };
+
+const NO_HANDLERS = { onLink: () => {}, onPeople: () => {}, onEdit: () => {}, onDelete: () => {} };

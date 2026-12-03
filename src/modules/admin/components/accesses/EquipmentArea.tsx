@@ -5,6 +5,7 @@ import AssignmentsTab from '@/components/admin/AssignmentsTab';
 import EquipmentsTab from '@/components/admin/EquipmentsTab';
 import PhonesTab from '@/components/admin/PhonesTab';
 import { cn } from '@/lib/utils';
+import { CompanyLayout } from './CompanyRail';
 import { EquipmentDriftNotice } from './EquipmentDriftNotice';
 
 const VIEWS = [
@@ -59,10 +60,19 @@ export const EquipmentArea: React.FC<EquipmentAreaProps> = props => {
           </button>
         ))}
       </div>
-      {view === 'inventario' && <EquipmentDriftNotice canManage={props.canManage} />}
-      {view === 'inventario' && <EquipmentsTab {...props} />}
-      {view === 'sim' && <PhonesTab {...props} />}
-      {view === 'entregas' && <AssignmentsTab />}
+      {view === 'entregas' ? (
+        <AssignmentsTab />
+      ) : (
+        <CompanyLayout
+          companies={props.companies}
+          value={props.companyFilter}
+          onChange={props.setCompanyFilter}
+        >
+          {view === 'inventario' && <EquipmentDriftNotice canManage={props.canManage} />}
+          {view === 'inventario' && <EquipmentsTab {...props} />}
+          {view === 'sim' && <PhonesTab {...props} />}
+        </CompanyLayout>
+      )}
     </div>
   );
 };

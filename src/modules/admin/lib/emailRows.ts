@@ -181,3 +181,10 @@ export const emailCandidates = (
     ...found.filter(c => !suggested.includes(c)),
   ].slice(0, 20);
 };
+
+/** «Ana, Rui +3»: os primeiros nomes de duas pessoas e quantas faltam; «Ninguém» sem pessoas. */
+export const peopleSummary = (people: readonly string[]): string => {
+  if (people.length === 0) return 'Ninguém';
+  const first = people.slice(0, 2).map(name => name.trim().split(/\s+/)[0]);
+  return people.length > 2 ? `${first.join(', ')} +${people.length - 2}` : first.join(', ');
+};

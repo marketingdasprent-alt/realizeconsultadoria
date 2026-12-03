@@ -1,160 +1,119 @@
 import React from 'react';
+import { Link2, MoreHorizontal, Pencil, Trash2, Users } from 'lucide-react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleDashed,
-  Loader2,
-  Pencil,
-  Trash2,
-  Users,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import {
-  mailboxActionLabel,
-  type Credential,
-  type MailboxState,
-  type MailboxStatus,
-} from '../../lib/credentials';
-import { credentialService } from '../../services/credentialService';
-import { CopyButton, SecretText } from './SecretText';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { mailboxActionLabel } from '../../lib/credentials';
+import { peopleSummary, type EmailRowData } from '../../lib/emailRows';
+import { MailboxBadge } from './MailboxBadge';
 
-interface EmailRowProps {
-  credential: Credential;
-  department: boolean;
-  people: string[];
-  mailbox: MailboxStatus | undefined;
-  state: MailboxState;
-  linking: boolean;
+/** Colunas da tabela de emails (cabeçalho e linhas). */
+export const EMAIL_GRID =
+  'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_120px_36px]';
+
+interface EmailRowProps extends EmailRowData {
+  /** Mostra a empresa por baixo do endereço (quando se vêem todas). */
+  showCompany: boolean;
+  selected: boolean;
   canManage: boolean;
+  onOpen: () => void;
   onLink: () => void;
   onPeople: () => void;
   onEdit: () => void;
   onDelete: () => void;
 }
 
-const STATE: Record<MailboxState, { label: string; icon: typeof CheckCircle2; className: string }> =
-  {
-    linked: { label: 'Ligada', icon: CheckCircle2, className: 'bg-emerald-50 text-emerald-700' },
-    error: { label: 'Com erro', icon: AlertTriangle, className: 'bg-rose-50 text-rose-700' },
-    pending: { label: 'Por ligar', icon: CircleDashed, className: 'bg-amber-50 text-amber-800' },
-    nobody: { label: 'Sem pessoas', icon: CircleDashed, className: 'bg-rz-canvas text-rz-muted' },
-  };
-
-const ACTION =
-  'flex h-8 w-8 items-center justify-center rounded-full text-rz-muted hover:bg-rz-canvas hover:text-rz-ink';
-
-/** Uma caixa de email: endereço, de quem é, estado no Webmail e ações. */
+/** Uma caixa de email numa linha: endereço, pessoas, estado e o menu «⋯». */
 export const EmailRow: React.FC<EmailRowProps> = ({
   credential,
   department,
   people,
   mailbox,
   state,
-  linking,
+  showCompany,
+  selected,
   canManage,
+  onOpen,
   onLink,
   onPeople,
   onEdit,
   onDelete,
 }) => {
-  const badge = STATE[state];
-  const Icon = badge.icon;
-  const shown = people.slice(0, 3).join(', ');
+  const kind = department ? 'Departamental' : 'Pessoal';
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 lg:flex-nowrap">
-      <span className="min-w-0 flex-1 basis-56">
-        <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-[14px] font-semibold text-rz-ink">
-            {credential.username}
-          </span>
-          <CopyButton value={credential.username} label="Copiar endereço" />
+    <li
+      onClick={onOpen}
+      className={`${EMAIL_GRID} cursor-pointer px-4 py-2.5 hover:bg-rz-canvas/60 ${selected ? 'bg-rz-primary-soft/50' : ''}`}
+    >
+      <button
+        type="button"
+        onClick={event => {
+          event.stopPropagation();
+          onOpen();
+        }}
+        className="min-w-0 text-left"
+        aria-label={`Ver detalhes de ${credential.username}`}
+      >
+        <span className="block truncate text-[13.5px] font-semibold text-rz-ink">
+          {credential.username}
         </span>
-        <span className="block truncate text-[12.5px] text-rz-muted">
-          {department ? 'Departamental' : 'Pessoal'} · {credential.companies?.name ?? 'Outro'}
+        <span className="block truncate text-[12px] text-rz-muted">
+          {showCompany ? `${kind} · ${credential.companies?.name ?? 'Outro'}` : kind}
+          <span className="md:hidden"> · {peopleSummary(people)}</span>
         </span>
+      </button>
+
+      <span
+        className={`hidden truncate text-[13px] md:block ${people.length ? '' : 'text-rz-muted'}`}
+        title={people.join(', ')}
+      >
+        {peopleSummary(people)}
       </span>
 
-      <span className="min-w-0 basis-44 text-[13px]">
-        {people.length === 0 ? (
-          <span className="text-rz-muted">Ninguém</span>
+      <MailboxBadge state={state} title={mailbox?.last_error ?? undefined} />
+
+      <span onClick={event => event.stopPropagation()}>
+        {canManage ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="rounded-full p-2 text-rz-muted hover:bg-rz-canvas hover:text-rz-ink"
+                aria-label={`Mais ações de ${credential.username}`}
+              >
+                <MoreHorizontal className="h-4 w-4" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {state !== 'nobody' && (
+                <DropdownMenuItem onSelect={onLink}>
+                  <Link2 className="mr-2 h-4 w-4" aria-hidden />
+                  {mailboxActionLabel(state)} no Webmail
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={onPeople}>
+                <Users className="mr-2 h-4 w-4" aria-hidden />
+                Pessoas
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={onEdit}>
+                <Pencil className="mr-2 h-4 w-4" aria-hidden />
+                Editar
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={onDelete} className="text-red-600 focus:text-red-600">
+                <Trash2 className="mr-2 h-4 w-4" aria-hidden />
+                Eliminar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         ) : (
-          <span className="block truncate" title={people.join(', ')}>
-            {shown}
-            {people.length > 3 ? ` +${people.length - 3}` : ''}
-          </span>
+          <span className="block w-8" />
         )}
       </span>
-
-      <SecretText
-        load={() => credentialService.revealPassword(credential.id)}
-        className="w-[150px] shrink-0"
-      />
-
-      <span className="flex w-[150px] shrink-0 flex-col">
-        <span
-          className={cn(
-            'inline-flex w-fit items-center gap-1 rounded-full px-2.5 py-0.5 text-[12px] font-semibold',
-            badge.className
-          )}
-          title={mailbox?.last_error ?? undefined}
-        >
-          <Icon className="h-3.5 w-3.5" /> {badge.label}
-        </span>
-        {state === 'linked' && mailbox && (
-          <span className="mt-0.5 text-[11.5px] text-rz-muted">
-            no Webmail de {mailbox.members.length}{' '}
-            {mailbox.members.length === 1 ? 'pessoa' : 'pessoas'}
-          </span>
-        )}
-        {state === 'error' && mailbox?.last_error && (
-          <span className="mt-0.5 line-clamp-2 text-[11.5px] text-rose-700">
-            {mailbox.last_error}
-          </span>
-        )}
-      </span>
-
-      {canManage && (
-        <span className="flex shrink-0 items-center gap-0.5">
-          {state !== 'nobody' && (
-            <button
-              type="button"
-              onClick={onLink}
-              disabled={linking}
-              className="mr-1 inline-flex h-8 items-center gap-1 rounded-full bg-white px-3 text-[12.5px] font-semibold ring-1 ring-rz-line hover:bg-rz-canvas disabled:opacity-50"
-            >
-              {linking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              {mailboxActionLabel(state)}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onPeople}
-            className={ACTION}
-            aria-label="Pessoas"
-            title="Pessoas"
-          >
-            <Users className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onEdit}
-            className={ACTION}
-            aria-label="Editar"
-            title="Editar"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={onDelete}
-            className={cn(ACTION, 'hover:bg-rose-50 hover:text-rose-600')}
-            aria-label="Eliminar"
-            title="Eliminar"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </span>
-      )}
     </li>
   );
 };

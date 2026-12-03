@@ -1,5 +1,4 @@
 import { useState, useMemo } from 'react';
-import { CompanySelect } from '@/components/admin/CompanySelect';
 import { useCompanyScope } from '@/modules/admin/context/CompanyScopeContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -109,7 +108,8 @@ interface EquipmentsTabProps {
   canManage: boolean;
   companies: Company[];
   companyFilter: string;
-  setCompanyFilter: (value: string) => void;
+  /** A empresa escolhe-se na coluna à esquerda (EquipmentArea). */
+  setCompanyFilter?: (value: string) => void;
 }
 
 // Mapeamento de ícones por categoria
@@ -123,12 +123,7 @@ const getCategoryIcon = (categoryName: string | null | undefined) => {
   return Package;
 };
 
-const EquipmentsTab = ({
-  canManage,
-  companies,
-  companyFilter,
-  setCompanyFilter,
-}: EquipmentsTabProps) => {
+const EquipmentsTab = ({ canManage, companies, companyFilter }: EquipmentsTabProps) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -774,18 +769,6 @@ const EquipmentsTab = ({
                 onChange={e => setSearchTerm(e.target.value)}
                 className="pl-10"
               />
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3">
-              {!scope.singleCompanyId && (
-                <CompanySelect
-                  companies={companies}
-                  value={companyFilter}
-                  onChange={setCompanyFilter}
-                  allLabel="Todas as empresas"
-                  aria-label="Empresa"
-                  className="w-full sm:w-56"
-                />
-              )}
             </div>
           </div>
 

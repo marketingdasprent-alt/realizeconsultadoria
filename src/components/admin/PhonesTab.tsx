@@ -1,5 +1,4 @@
 import { useState, useMemo } from 'react';
-import { CompanySelect } from '@/components/admin/CompanySelect';
 import { useCompanyScope } from '@/modules/admin/context/CompanyScopeContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -89,10 +88,11 @@ interface PhonesTabProps {
   canManage: boolean;
   companies: Company[];
   companyFilter: string;
-  setCompanyFilter: (value: string) => void;
+  /** A empresa escolhe-se na coluna à esquerda (EquipmentArea). */
+  setCompanyFilter?: (value: string) => void;
 }
 
-const PhonesTab = ({ canManage, companies, companyFilter, setCompanyFilter }: PhonesTabProps) => {
+const PhonesTab = ({ canManage, companies, companyFilter }: PhonesTabProps) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const isMobile = useIsMobile();
@@ -520,18 +520,6 @@ const PhonesTab = ({ canManage, companies, companyFilter, setCompanyFilter }: Ph
                 onChange={e => setSearchTerm(e.target.value)}
                 className="pl-10"
               />
-            </div>
-            <div className="flex flex-col sm:flex-row gap-3">
-              {!scope.singleCompanyId && (
-                <CompanySelect
-                  companies={companies}
-                  value={companyFilter}
-                  onChange={setCompanyFilter}
-                  allLabel="Todas as empresas"
-                  aria-label="Empresa"
-                  className="w-full sm:w-56"
-                />
-              )}
             </div>
           </div>
 

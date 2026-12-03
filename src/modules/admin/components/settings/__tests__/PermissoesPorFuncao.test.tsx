@@ -114,34 +114,6 @@ vi.mock('@/integrations/supabase/client', () => {
     },
   };
 });
-// O Select da Radix não abre no jsdom: um <select> nativo (só o «Copiar de outra função» o usa).
-vi.mock('@/components/ui/select', () => ({
-  Select: ({
-    onValueChange,
-    disabled,
-    children,
-  }: {
-    onValueChange: (v: string) => void;
-    disabled?: boolean;
-    children: React.ReactNode;
-  }) => (
-    <select
-      data-testid="copy-from"
-      value=""
-      disabled={disabled}
-      onChange={e => onValueChange(e.target.value)}
-    >
-      <option value="">Copiar permissões de outra função…</option>
-      {children}
-    </select>
-  ),
-  SelectTrigger: () => null,
-  SelectValue: () => null,
-  SelectContent: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  SelectItem: ({ value, children }: { value: string; children: React.ReactNode }) => (
-    <option value={value}>{children}</option>
-  ),
-}));
 vi.mock('../../../hooks/useCatalog', () => ({
   usePositions: () => ({
     items: h.positions,
@@ -452,111 +424,125 @@ describe('Permissão de admin e alcance (FunctionPermissionsDialog + FunctionCom
   });
 });
 
-describe('Copiar permissões de outra função', () => {
-  const copy = () => screen.queryByTestId('copy-from') as HTMLSelectElement | null;
-  const options = () => [...(copy()?.options ?? [])].slice(1).map(o => o.textContent);
+describe('Copiar e Colar as permissões entre funções', () => {
+  const KEY = 'rz.function-permissions-clipboard';
+  const A = { id: 'p-dir', name: 'Diretor TVDE' };
+  const B = { id: 'p-com', name: 'Diretor Comercial' };
+  const renderFor = (pos: { id: string; name: string }, onSaved = vi.fn()) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ui = (p: { id: string; name: string }) => (
+      <QueryClientProvider client={client}>
+        <MemoryRouter>
+          <FunctionPermissionsDialog position={p} onClose={vi.fn()} onSaved={onSaved} />
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const view = render(ui(pos));
+    return { onSaved, openOther: (p: { id: string; name: string }) => view.rerender(ui(p)) };
+  };
+  const pasteButton = () => screen.queryByRole('button', { name: /^Colar de / });
 
   beforeEach(() => {
-    h.positions = [
-      { id: 'p-dir', name: 'Diretor TVDE', departmentId: 'd-tvde' },
-      { id: 'p-com', name: 'Diretor Comercial', departmentId: 'd-com' },
-      { id: 'p-mec', name: 'Mecânico', departmentId: 'd-ofi' },
-      { id: 'p-sem', name: 'Sem Perfil', departmentId: 'd-ofi' },
-      { id: 'p-off', name: 'Desligada Com Perms', departmentId: 'd-ofi' },
-    ];
-    h.summary = new Map([
-      ['p-dir', { groupId: 'grp-p-dir', adminEnabled: true, permissionCount: 2, memberCount: 3 }],
-      ['p-com', { groupId: 'grp-com', adminEnabled: true, permissionCount: 1, memberCount: 0 }],
-      ['p-mec', { groupId: 'grp-mec', adminEnabled: false, permissionCount: 0, memberCount: 0 }],
-      ['p-sem', { groupId: 'grp-sem', adminEnabled: true, permissionCount: 0, memberCount: 0 }],
-      ['p-off', { groupId: 'grp-off', adminEnabled: false, permissionCount: 3, memberCount: 0 }],
-    ]);
-    h.t.admin_groups.push(
-      { id: 'grp-com', job_position_id: 'p-com', is_active: true, admin_scope: 'custom' },
-      { id: 'grp-off', job_position_id: 'p-off', is_active: false, admin_scope: 'company' }
+    sessionStorage.clear();
+    h.t.admin_groups.push({ id: 'grp-p-com', is_active: false, admin_scope: 'company' });
+  });
+
+  it('sem nada copiado só há Copiar; Copiar avisa e guarda, e não aparece Colar na própria função', async () => {
+    renderFor(A);
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(screen.getByRole('button', { name: 'Copiar' })).toBeInTheDocument();
+    expect(pasteButton()).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Copiar' }));
+    expect(h.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Permissões de Diretor TVDE copiadas',
+        description: 'Abra outra função e carregue em Colar.',
+      })
     );
-    h.perms.push({
-      group_id: 'grp-com',
-      module_key: 'calendar',
-      topic_key: 'view',
-      can_view: true,
-      can_edit: false,
-      can_execute: false,
-      scope: 'all',
+    expect(JSON.parse(sessionStorage.getItem(KEY) ?? '{}')).toMatchObject({
+      sourceId: 'p-dir',
+      sourceName: 'Diretor TVDE',
     });
-    h.groupDepts.push({ group_id: 'grp-com', department_id: 'sd-rh' });
-    h.t.admin_group_companies.push({ group_id: 'grp-com', company_id: 'c-ua' });
+    expect(pasteButton()).toBeNull();
   });
 
-  it('lista só as outras funções com permissões ou admin ligado, sem a própria', async () => {
-    openDialog();
+  it('copia o que está na janela (mesmo por gravar) e cola tudo noutra função; só grava no Guardar', async () => {
+    const { onSaved, openOther } = renderFor(A);
     await screen.findByText('2 funcionalidades ativas.');
-    expect(options()).toEqual(['Diretor Comercial', 'Sem Perfil', 'Desligada Com Perms']);
-  });
+    // Alterações por gravar em A: calendário, departamento RH, alcance «Empresas escolhidas» com UseAuto.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Ver tudo em Calendário' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'RH' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Empresas escolhidas/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'UseAuto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Copiar' }));
+    const writesBefore = h.calls.filter(c => /insert|update|delete/.test(c)).length;
+    expect(writesBefore).toBe(0);
 
-  it('copiar preenche tudo, avisa e não grava nada sozinho', async () => {
-    const { onSaved } = openDialog();
-    await screen.findByText('2 funcionalidades ativas.');
-    const before = h.calls.length;
-    await userEvent.selectOptions(copy()!, 'p-com');
-    await waitFor(() =>
-      expect(h.toast).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: 'Permissões de Diretor Comercial copiadas',
-          description: 'Reveja e carregue em Guardar para as gravar nesta função.',
-        })
-      )
+    openOther(B);
+    await screen.findByText('Nenhuma permissão: esta função não dá acesso ao admin.');
+    await waitFor(() => expect(pasteButton()).toHaveTextContent('Colar de Diretor TVDE'));
+    expect(screen.getByRole('switch', { name: 'Permissão de admin' })).not.toBeChecked();
+    await userEvent.click(pasteButton()!);
+    expect(h.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'Permissões de Diretor TVDE coladas',
+        description: 'Reveja e carregue em Guardar para as gravar nesta função.',
+      })
     );
-    expect(screen.getByText('1 funcionalidade ativa.')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Ver: Ver calendário' })).toBeChecked();
-    expect(screen.queryByRole('checkbox', { name: 'Ver: Ver colaboradores' })).toBeNull();
+    expect(screen.getByText('3 funcionalidades ativas.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Ver: Ver colaboradores' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Ver tudo em Calendário' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'TVDE' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'RH' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'TVDE' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Permissão de admin' })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Empresas escolhidas/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'UseAuto' })).toBeChecked();
-    expect(h.calls.slice(before).some(c => /insert|update|delete|rpc/.test(c))).toBe(false);
-    expect(onSaved).not.toHaveBeenCalled();
-    // A origem não muda.
-    expect(h.perms.filter(p => p.group_id === 'grp-p-dir')).toHaveLength(2);
+    expect(h.calls.filter(c => /insert|update|delete/.test(c))).toHaveLength(0);
 
     await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
-    expect(h.perms.filter(p => p.group_id === 'grp-p-dir').map(p => p.topic_key)).toEqual(['view']);
-    expect(h.perms.find(p => p.group_id === 'grp-p-dir')?.module_key).toBe('calendar');
-    expect(h.t.admin_groups[0]).toMatchObject({ is_active: true, admin_scope: 'custom' });
-    expect(h.t.admin_group_companies.filter(r => r.group_id === 'grp-p-dir')).toEqual([
-      { group_id: 'grp-p-dir', company_id: 'c-ua' },
+    expect(h.perms.filter(p => p.group_id === 'grp-p-com')).toHaveLength(3);
+    expect(h.perms.filter(p => p.group_id === 'grp-p-dir')).toHaveLength(2);
+    expect(
+      h.groupDepts
+        .filter(d => d.group_id === 'grp-p-com')
+        .map(d => d.department_id)
+        .sort()
+    ).toEqual(['sd-rh', 'sd-tvde']);
+    expect(h.t.admin_groups.find(g => g.id === 'grp-p-com')).toMatchObject({
+      is_active: true,
+      admin_scope: 'custom',
+    });
+    expect(h.t.admin_group_companies.filter(r => r.group_id === 'grp-p-com')).toEqual([
+      { group_id: 'grp-p-com', company_id: 'c-ua' },
     ]);
   });
 
-  it('copiar uma função com a permissão de admin desligada desliga-a aqui', async () => {
-    openDialog();
-    await screen.findByText('2 funcionalidades ativas.');
-    await userEvent.selectOptions(copy()!, 'p-off');
-    await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Permissão de admin' })).not.toBeChecked()
+  it('o que foi copiado continua disponível depois de fechar e voltar à página', async () => {
+    sessionStorage.setItem(
+      KEY,
+      JSON.stringify({
+        sourceId: 'p-dir',
+        sourceName: 'Diretor TVDE',
+        permissions: [],
+        departments: [],
+        adminEnabled: true,
+        mode: 'company',
+        companyIds: [],
+        companyGroupIds: [],
+      })
     );
+    renderFor(B);
+    await screen.findByText('Nenhuma permissão: esta função não dá acesso ao admin.');
+    expect(pasteButton()).toHaveTextContent('Colar de Diretor TVDE');
   });
 
-  it('função sem perfil: avisa que ainda não tem permissões e não mexe na janela', async () => {
-    openDialog();
-    await screen.findByText('2 funcionalidades ativas.');
-    await userEvent.selectOptions(copy()!, 'p-sem');
-    await waitFor(() =>
-      expect(h.toast).toHaveBeenCalledWith(
-        expect.objectContaining({ title: 'A função Sem Perfil ainda não tem permissões' })
-      )
-    );
-    expect(screen.getByText('2 funcionalidades ativas.')).toBeInTheDocument();
-  });
-
-  it('sem outras funções com permissões, a lista não aparece', async () => {
-    h.summary = new Map([
-      ['p-dir', { groupId: 'grp-p-dir', adminEnabled: true, permissionCount: 2, memberCount: 3 }],
-    ]);
-    openDialog();
-    await screen.findByText('2 funcionalidades ativas.');
-    expect(copy()).toBeNull();
+  it('cópia estragada no armazenamento é ignorada', async () => {
+    sessionStorage.setItem(KEY, '{não é json');
+    renderFor(B);
+    await screen.findByText('Nenhuma permissão: esta função não dá acesso ao admin.');
+    expect(pasteButton()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Copiar' })).toBeInTheDocument();
   });
 });
 

@@ -1,5 +1,21 @@
 import React, { useState } from 'react';
-import { Loader2, UserMinus, UserPlus } from 'lucide-react';
+import {
+  AlertTriangle,
+  Key,
+  Loader2,
+  MoreHorizontal,
+  UserMinus,
+  UserPlus,
+  Wrench,
+} from 'lucide-react';
+import ChangeAdminPasswordDialog from '@/components/admin/ChangeAdminPasswordDialog';
+import RepairMixedAccountDialog from '@/components/admin/RepairMixedAccountDialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,6 +30,7 @@ import {
 import { companyInitials } from '@/lib/companyName';
 import { QueryState } from '../sharing/QueryState';
 import { useSuperAdminAction, useSuperAdmins } from '../../hooks/usePlatformTeam';
+import { isMixedAccount, useProfileEmails } from '../../hooks/useProfileEmails';
 import { superAdminService, type SuperAdmin } from '../../services/superAdminService';
 import { ReauthDialog } from '../sharing/ReauthDialog';
 import { MfaConfirmDialog } from './MfaConfirmDialog';
@@ -22,52 +39,91 @@ import { AddPlatformAdminDialog } from './AddPlatformAdminDialog';
 const sinceText = (iso: string) =>
   new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' });
 
+/** Super admin com o email da ficha (para detetar a conta misturada). */
+type Person = SuperAdmin & { profileEmail?: string };
+
 const AdminRow: React.FC<{
-  admin: SuperAdmin;
+  admin: Person;
   busy: boolean;
   onRemove: (admin: SuperAdmin) => void;
-}> = ({ admin, busy, onRemove }) => (
-  <li className="flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center">
-    <span
-      aria-hidden
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rz-primary-soft text-[12px] font-bold text-rz-primary"
-    >
-      {companyInitials(admin.name)}
-    </span>
-    <div className="min-w-0 flex-1">
-      <p className="truncate font-medium" title={admin.name}>
-        {admin.name}
-        {admin.is_self && <span className="ml-2 text-xs text-muted-foreground">(você)</span>}
-      </p>
-      <p className="truncate text-xs text-muted-foreground" title={admin.email}>
-        {admin.email}
-      </p>
-      <p className="text-xs text-muted-foreground">
-        Desde {sinceText(admin.since)}
-        {admin.added_by_name ? `, adicionado por ${admin.added_by_name}` : ''}
-      </p>
-    </div>
-    <Badge
-      variant="outline"
-      className="self-start font-normal text-muted-foreground sm:self-center"
-    >
-      Segundo passo: {admin.mfa_enabled ? 'ativo' : 'desativado'}
-    </Badge>
-    <Button
-      type="button"
-      size="sm"
-      variant="outline"
-      disabled={busy || admin.is_self}
-      title={
-        admin.is_self ? 'Peça a outro super administrador para retirar o seu acesso.' : undefined
-      }
-      aria-label={`Retirar ${admin.name}`}
-      onClick={() => onRemove(admin)}
-    >
-      <UserMinus className="mr-1.5 h-4 w-4" aria-hidden /> Retirar
-    </Button>
-  </li>
-);
+  onPassword: (admin: Person) => void;
+  onRepair: (admin: Person) => void;
+}> = ({ admin, busy, onRemove, onPassword, onRepair }) => {
+  const mixed = isMixedAccount(admin.email, admin.profileEmail);
+  return (
+    <li className="flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:flex-row sm:items-center">
+      <span
+        aria-hidden
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-rz-primary-soft text-[12px] font-bold text-rz-primary"
+      >
+        {companyInitials(admin.name)}
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium" title={admin.name}>
+          {admin.name}
+          {admin.is_self && <span className="ml-2 text-xs text-muted-foreground">(você)</span>}
+        </p>
+        <p className="truncate text-xs text-muted-foreground" title={admin.email}>
+          {admin.email}
+        </p>
+        {mixed && (
+          <p className="flex items-center gap-1 text-xs text-amber-600">
+            <AlertTriangle className="h-3 w-3" aria-hidden /> Conta misturada: a ficha usa{' '}
+            {admin.profileEmail}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Desde {sinceText(admin.since)}
+          {admin.added_by_name ? `, adicionado por ${admin.added_by_name}` : ''}
+        </p>
+      </div>
+      <Badge
+        variant="outline"
+        className="self-start font-normal text-muted-foreground sm:self-center"
+      >
+        Segundo passo: {admin.mfa_enabled ? 'ativo' : 'desativado'}
+      </Badge>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={busy || admin.is_self}
+        title={
+          admin.is_self ? 'Peça a outro super administrador para retirar o seu acesso.' : undefined
+        }
+        aria-label={`Retirar ${admin.name}`}
+        onClick={() => onRemove(admin)}
+      >
+        <UserMinus className="mr-1.5 h-4 w-4" aria-hidden /> Retirar
+      </Button>
+      {!admin.is_self && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="self-start sm:self-center"
+              aria-label={`Mais ações de ${admin.name}`}
+            >
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => onPassword(admin)}>
+              <Key className="mr-2 h-4 w-4" aria-hidden /> Alterar palavra-passe
+            </DropdownMenuItem>
+            {mixed && (
+              <DropdownMenuItem onSelect={() => onRepair(admin)}>
+                <Wrench className="mr-2 h-4 w-4" aria-hidden /> Reparar conta misturada
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </li>
+  );
+};
 
 /** Quem são os super administradores da plataforma, com adicionar e retirar (só super admin). */
 export const PlatformTeamPanel: React.FC = () => {
@@ -75,7 +131,13 @@ export const PlatformTeamPanel: React.FC = () => {
   const action = useSuperAdminAction();
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<SuperAdmin | null>(null);
-  const list = admins.data ?? [];
+  const [password, setPassword] = useState<Person | null>(null);
+  const [repair, setRepair] = useState<Person | null>(null);
+  const profiles = useProfileEmails((admins.data ?? []).map(a => a.user_id));
+  const list: Person[] = (admins.data ?? []).map(a => ({
+    ...a,
+    profileEmail: profiles.data?.get(a.user_id),
+  }));
 
   const add = async (userId: string) => {
     const done = await action.run(
@@ -135,6 +197,8 @@ export const PlatformTeamPanel: React.FC = () => {
               admin={admin}
               busy={action.pending}
               onRemove={setRemoving}
+              onPassword={setPassword}
+              onRepair={setRepair}
             />
           ))}
         </ul>
@@ -145,6 +209,29 @@ export const PlatformTeamPanel: React.FC = () => {
         busy={action.pending}
         onClose={() => setAdding(false)}
         onConfirm={add}
+      />
+      <ChangeAdminPasswordDialog
+        admin={password}
+        open={!!password}
+        onOpenChange={open => !open && setPassword(null)}
+      />
+      <RepairMixedAccountDialog
+        admin={
+          repair
+            ? {
+                user_id: repair.user_id,
+                name: repair.name,
+                email: repair.profileEmail ?? repair.email,
+                auth_email: repair.email,
+              }
+            : null
+        }
+        open={!!repair}
+        onOpenChange={open => !open && setRepair(null)}
+        onSuccess={() => {
+          void admins.refetch();
+          void profiles.refetch();
+        }}
       />
       <AlertDialog
         open={!!removing}

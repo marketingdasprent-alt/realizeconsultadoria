@@ -154,12 +154,12 @@ export const PERMISSIONS_CONFIG: ModuleTopicsConfig[] = [
   },
   {
     moduleKey: 'requests',
-    moduleLabel: 'Pedidos',
+    moduleLabel: 'Férias e ausências',
     topics: [
       {
         key: 'view',
         label: 'Ver pedidos',
-        description: 'Visualizar pedidos de ausência',
+        description: 'Ver os pedidos de férias e ausências',
         hasView: true,
         hasExecute: false,
       },
@@ -173,7 +173,7 @@ export const PERMISSIONS_CONFIG: ModuleTopicsConfig[] = [
       {
         key: 'reject',
         label: 'Rejeitar pedidos',
-        description: 'Rejeitar pedidos de ausência',
+        description: 'Rejeitar pedidos de férias e ausências',
         hasView: false,
         hasExecute: true,
       },

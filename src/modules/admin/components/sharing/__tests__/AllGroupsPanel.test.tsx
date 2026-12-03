@@ -170,14 +170,14 @@ describe('AllGroupsPanel — leitura', () => {
 });
 
 describe('AllGroupsPanel — novo grupo', () => {
-  it('só deixa criar com nome e pelo menos 2 empresas, e as de outro grupo aparecem recusadas com o motivo', async () => {
+  it('só deixa criar com nome e pelo menos 2 empresas, e as de outro grupo escolhem-se, com a nota dos grupos onde já estão', async () => {
     renderPanel();
     const dialog = await openDialog('Novo grupo');
     const create = within(dialog).getByRole('button', { name: 'Criar grupo' });
     expect(create).toBeDisabled();
-    expect(within(dialog).getByRole('checkbox', { name: 'Empresa A' })).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: 'Empresa A' })).toBeEnabled();
     expect(
-      within(dialog).getAllByText('Já pertence ao grupo Grupo Realize').length
+      within(dialog).getAllByText('Também está no grupo Grupo Realize').length
     ).toBeGreaterThan(0);
     fireEvent.change(within(dialog).getByLabelText('Nome do grupo'), {
       target: { value: 'Grupo Novo' },
@@ -286,18 +286,21 @@ describe('AllGroupsPanel — gerir um grupo', () => {
     expect(within(dialog).getByRole('button', { name: 'Guardar' })).toBeDisabled();
   });
 
-  it('gerir empresas: as do grupo vêm marcadas, as de outro grupo recusadas com o motivo, e guarda o conjunto completo', async () => {
+  it('gerir empresas: as do grupo vêm marcadas, as de outro grupo escolhem-se (empresa em vários grupos), e guarda o conjunto completo', async () => {
     renderPanel();
     const dialog = await openDialog('Gerir empresas de Grupo Realize');
     expect(within(dialog).getByRole('checkbox', { name: 'Empresa A' })).toBeChecked();
     expect(within(dialog).getByRole('checkbox', { name: 'Empresa B' })).toBeChecked();
-    expect(within(dialog).getByRole('checkbox', { name: 'Empresa E' })).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: 'Empresa E' })).toBeEnabled();
     expect(
-      within(dialog).getAllByText('Já pertence ao grupo Grupo Urbango').length
+      within(dialog).getAllByText('Também está no grupo Grupo Urbango').length
     ).toBeGreaterThan(0);
     fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Empresa C' }));
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Empresa E' }));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(svc.setGroupMembers).toHaveBeenCalledWith('g1', ['a', 'b', 'c']));
+    await waitFor(() =>
+      expect(svc.setGroupMembers).toHaveBeenCalledWith('g1', ['a', 'b', 'c', 'e'])
+    );
     expect(toast).toHaveBeenCalledWith({ title: 'Empresas do grupo atualizadas' });
   });
 

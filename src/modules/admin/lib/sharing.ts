@@ -347,27 +347,38 @@ export const groupDefaultsText = (capabilities: readonly string[] | undefined): 
 export interface CompanyAvailability {
   id: string;
   name: string;
-  /** Porque não se pode escolher (já está noutro grupo); vazio se está livre. */
-  reason?: string;
+  /** Outros grupos onde a empresa já está (uma empresa pode estar em vários); vazio se nenhum. */
+  note?: string;
 }
 
 /**
- * As empresas para escolher num grupo, por ordem de nome. As que já estão noutro grupo ficam
- * recusadas, com o nome desse grupo; `currentGroup` é o grupo que se está a gerir (null se é novo).
+ * As empresas para escolher num grupo, por ordem de nome. Uma empresa pode estar em vários grupos
+ * (docs/empresa-em-varios-grupos.md): as que já estão noutros levam a nota com os nomes, mas
+ * escolhem-se na mesma. `currentGroup` é o grupo que se está a gerir (null se é novo).
  */
 export const companyAvailability = (
   all: readonly MyCompany[],
   rows: readonly GroupOverviewRow[],
   currentGroup: string | null
 ): CompanyAvailability[] => {
-  const groupOf = new Map(rows.map(row => [row.company_id, row]));
+  // Por empresa, os outros grupos onde está (pelo id do grupo: dois grupos podem ter o mesmo nome).
+  const otherGroups = new Map<string, Map<string, string>>();
+  for (const row of rows) {
+    if (row.group_id === currentGroup) continue;
+    const groups = otherGroups.get(row.company_id) ?? new Map<string, string>();
+    groups.set(row.group_id, row.group_name);
+    otherGroups.set(row.company_id, groups);
+  }
   return sortCompanies(all).map(company => {
-    const row = groupOf.get(company.company_id);
-    const taken = row && row.group_id !== currentGroup ? row : undefined;
+    const names = [...(otherGroups.get(company.company_id)?.values() ?? [])];
     return {
       id: company.company_id,
       name: companyLabel(company.name),
-      ...(taken ? { reason: `Já pertence ao grupo ${taken.group_name}` } : {}),
+      ...(names.length
+        ? {
+            note: `Também está ${names.length === 1 ? 'no grupo' : 'nos grupos'} ${names.join(', ')}`,
+          }
+        : {}),
     };
   });
 };

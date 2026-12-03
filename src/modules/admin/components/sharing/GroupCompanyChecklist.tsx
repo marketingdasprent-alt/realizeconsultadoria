@@ -29,24 +29,23 @@ export const GroupCompanyChecklist: React.FC<GroupCompanyChecklistProps> = ({
       <ul className="max-h-56 space-y-1 overflow-y-auto rounded-lg border p-2">
         {items.map(item => {
           const id = `${idPrefix}-${item.id}`;
-          const reasonId = `${id}-reason`;
+          const noteId = `${id}-note`;
           return (
             <li key={item.id} className="flex items-start gap-3 rounded px-2 py-1.5">
               <Checkbox
                 id={id}
                 className="mt-0.5"
                 checked={value.includes(item.id)}
-                disabled={!!item.reason}
-                aria-describedby={item.reason ? reasonId : undefined}
+                aria-describedby={item.note ? noteId : undefined}
                 onCheckedChange={checked => toggle(item.id, checked === true)}
               />
               <div className="min-w-0">
                 <Label htmlFor={id} className="cursor-pointer text-sm font-medium leading-snug">
                   {item.name}
                 </Label>
-                {item.reason && (
-                  <p id={reasonId} className="text-xs text-muted-foreground">
-                    {item.reason}
+                {item.note && (
+                  <p id={noteId} className="text-xs text-muted-foreground">
+                    {item.note}
                   </p>
                 )}
               </div>

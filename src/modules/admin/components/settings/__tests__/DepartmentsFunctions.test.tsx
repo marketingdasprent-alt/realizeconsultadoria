@@ -206,7 +206,20 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
     wrap(<DepartmentsManager />);
     await userEvent.click(await deptButton(/^TVDE/));
     const row = screen.getByText('Diretor TVDE').closest('li')!;
-    await userEvent.selectOptions(within(row).getByTestId('move'), 'd-ofi');
+    // Sem seletor sempre visível: só pelo botão e com confirmação
+    expect(within(row).queryByTestId('move')).toBeNull();
+    await userEvent.click(
+      within(row).getByRole('button', { name: 'Mudar Diretor TVDE de departamento' })
+    );
+    const dialog = await screen.findByRole('dialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Mudar' });
+    expect(confirm).toBeDisabled();
+    // O departamento atual não aparece para escolher
+    expect(within(dialog).queryByRole('option', { name: 'TVDE' })).toBeNull();
+    await userEvent.selectOptions(within(dialog).getByTestId('move'), 'd-ofi');
+    expect(h.db.job_positions.find(p => p.id === 'p-dir')?.department_id).not.toBe('d-ofi');
+    await userEvent.click(confirm);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() =>
       expect(h.db.job_positions.find(p => p.id === 'p-dir')?.department_id).toBe('d-ofi')
     );

@@ -17,9 +17,9 @@ import { ADMIN_PEOPLE_KEY, useAdminPeople } from '../../hooks/useAdminPeople';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
 import { useEmployeeDeletion } from '../../hooks/useEmployeeDeletion';
 import { workspaceEmployeeRoutes } from '../../lib/employeeRoutes';
-import { SCOPE_ALL, companyScope, groupScope } from '../../lib/companyScope';
-import { mergePeople } from '../../lib/mergePeople';
+import { mergePeople, type PersonEntry } from '../../lib/mergePeople';
 import { AdminPersonCard } from './AdminPersonCard';
+import { PeopleFilters } from './PeopleFilters';
 import { AdminPersonContextMenu } from './AdminPersonContextMenu';
 import { useAdminTheme } from '@/components/layout/useAdminTheme';
 import { PeopleViewSwitch, type PeopleView } from './PeopleViewSwitch';
@@ -68,7 +68,7 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const deletion = useEmployeeDeletion();
   const routes = workspaceEmployeeRoutes;
   const [query, setQuery] = useState('');
-  const [department, setDepartment] = useState<string | null>(null);
+  const [pickedDepartment, setDepartment] = useState<string | null>(null);
   const view: PeopleView = table ? 'tabela' : 'cartoes';
   const queryClient = useQueryClient();
   const changeView = (next: PeopleView) => {
@@ -125,6 +125,11 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
 
   const labels = useMemo(() => canonicalLabels(entries.map(p => p.department)), [entries]);
   const departments = useMemo(() => [...labels.values()].sort(compareText), [labels]);
+  // Um departamento que deixou de existir (outra empresa escolhida) não fica a filtrar escondido
+  const department =
+    pickedDepartment && departments.some(dep => sameText(dep, pickedDepartment))
+      ? pickedDepartment
+      : null;
   const visible = useMemo(
     () =>
       entries.filter(
@@ -140,13 +145,50 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
   const loading = people.isPending && !people.isError && (chatLoading || entries.length === 0);
   const active = entries.length - inactive;
 
+  const activeVisible = visible.filter(p => p.isActive);
+  const inactiveVisible = visible.filter(p => !p.isActive);
+
+  const renderCard = (person: PersonEntry) => {
+    const status =
+      person.inChat && person.userId && messenger?.isOnline(person.userId) ? 'online' : undefined;
+    const message = () => person.userId && openChat(person.userId);
+    // Sem ficha lida (só se vê o próprio): o perfil de colega, como sempre, sem menu de gestão
+    const recordPath = person.hasRecord
+      ? routes.record(person.employeeId)
+      : `${basePath}/pessoas/${person.userId}`;
+    return (
+      <AdminPersonContextMenu
+        key={person.employeeId}
+        person={person}
+        recordPath={recordPath}
+        disabled={!person.hasRecord}
+        onOpenRecord={() => navigate(recordPath)}
+        onMessage={message}
+        onDelete={
+          !person.isSelf && canExecuteTopicFor('employees', 'delete', person.employeeId)
+            ? () => deletion.setTarget({ employeeId: person.employeeId, name: person.name })
+            : undefined
+        }
+      >
+        <AdminPersonCard
+          person={person}
+          to={recordPath}
+          avatarSrc={avatarOf(person.userId)}
+          status={status}
+          showCompany={showCompany}
+          onMessage={message}
+        />
+      </AdminPersonContextMenu>
+    );
+  };
+
   return (
-    <WorkspacePage width={table ? 'full' : 'wide'}>
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-[26px] font-extrabold">Colaboradores</h1>
+    <WorkspacePage width="full" className={table ? undefined : 'max-w-[1800px]'}>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight">Colaboradores</h1>
           {!table && (
-            <p className="text-sm text-rz-muted">
+            <p className="mt-1 text-sm text-rz-muted">
               {active} {active === 1 ? 'ativo' : 'ativos'}
               {inactive > 0 ? ` · ${inactive} ${inactive === 1 ? 'inativo' : 'inativos'}` : ''}
               {scope.hasChoice ? ` · ${scope.label}` : ''}
@@ -154,61 +196,37 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
             </p>
           )}
         </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
-          <PeopleViewSwitch value={view} onChange={changeView} />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
           {!table && (
-            <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-rz-muted ring-1 ring-rz-line focus-within:ring-rz-primary/40 sm:w-80 sm:flex-none">
-              <Search className="h-4 w-4" />
+            <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full bg-white px-4 text-rz-muted ring-1 ring-rz-line focus-within:ring-2 focus-within:ring-rz-primary/40 sm:w-72 sm:flex-none">
+              <Search className="h-4 w-4 shrink-0" aria-hidden />
               <input
                 aria-label="Pesquisar colaboradores"
                 value={query}
                 onChange={event => setQuery(event.target.value)}
                 placeholder="Nome, cargo ou departamento"
-                className="w-full bg-transparent text-sm text-rz-ink outline-none"
+                className="w-full bg-transparent text-sm text-rz-ink outline-none placeholder:text-rz-muted"
               />
             </label>
           )}
           {canExecuteTopic('employees', 'create') && (
             <Button
-              className="h-11 rounded-full"
+              className="h-10 w-10 shrink-0 rounded-full px-0 sm:w-auto sm:px-4"
               onClick={() => navigate(routes.create(newEmployeeCompanyId))}
             >
-              <Plus className="h-4 w-4" /> Novo colaborador
+              <Plus className="h-4 w-4" aria-hidden />
+              <span className="sr-only sm:not-sr-only">Novo colaborador</span>
             </Button>
           )}
         </div>
-      </div>
+      </header>
 
-      {scope.hasChoice && (
-        <div
-          role="group"
-          aria-label="Empresa"
-          className="scrollbar-hide mt-4 flex gap-2 overflow-x-auto"
-        >
-          {[
-            { value: SCOPE_ALL, label: 'Todas as empresas' },
-            ...scope.groups.map(group => ({ value: groupScope(group.id), label: group.name })),
-            ...scope.companies.map(company => ({
-              value: companyScope(company.id),
-              label: company.name,
-            })),
-          ].map(option => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={scope.scope === option.value}
-              onClick={() => scope.setScope(option.value)}
-              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${
-                scope.scope === option.value
-                  ? 'bg-rz-primary text-white'
-                  : 'bg-white text-rz-muted ring-1 ring-rz-line'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <PeopleFilters
+        departments={table ? [] : departments}
+        department={table ? null : department}
+        onDepartmentChange={setDepartment}
+        viewSwitch={<PeopleViewSwitch value={view} onChange={changeView} />}
+      />
 
       {!table && people.isError && !people.data && (
         <p role="alert" className="mt-4 text-sm text-rz-muted">
@@ -224,26 +242,6 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
         </p>
       )}
 
-      {!table && departments.length > 1 && (
-        <div className="scrollbar-hide mt-4 flex gap-2 overflow-x-auto">
-          {[null, ...departments].map(dep => (
-            <button
-              key={dep ?? 'all'}
-              type="button"
-              aria-pressed={department === dep}
-              onClick={() => setDepartment(dep)}
-              className={`shrink-0 rounded-full px-4 py-2 text-[13px] font-semibold ${
-                department === dep
-                  ? 'bg-rz-ink text-white'
-                  : 'bg-white text-rz-muted ring-1 ring-rz-line'
-              }`}
-            >
-              {dep ?? 'Todos'}
-            </button>
-          ))}
-        </div>
-      )}
-
       {table ? (
         <Suspense fallback={<Loading />}>
           <AdminPeopleTable />
@@ -251,46 +249,33 @@ const AdminDirectoryBody: React.FC<{ permissions: Permissions }> = ({ permission
       ) : loading ? (
         <Loading />
       ) : (
-        <ul className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {visible.map(person => {
-            const status =
-              person.inChat && person.userId && messenger?.isOnline(person.userId)
-                ? 'online'
-                : undefined;
-            const message = () => person.userId && openChat(person.userId);
-            // Sem ficha lida (só se vê o próprio): o perfil de colega, como sempre, sem menu de gestão
-            const recordPath = person.hasRecord
-              ? routes.record(person.employeeId)
-              : `${basePath}/pessoas/${person.userId}`;
-            return (
-              <AdminPersonContextMenu
-                key={person.employeeId}
-                person={person}
-                recordPath={recordPath}
-                disabled={!person.hasRecord}
-                onOpenRecord={() => navigate(recordPath)}
-                onMessage={message}
-                onDelete={
-                  !person.isSelf && canExecuteTopicFor('employees', 'delete', person.employeeId)
-                    ? () => deletion.setTarget({ employeeId: person.employeeId, name: person.name })
-                    : undefined
-                }
-              >
-                <AdminPersonCard
-                  person={person}
-                  to={recordPath}
-                  avatarSrc={avatarOf(person.userId)}
-                  status={status}
-                  showCompany={showCompany}
-                  onMessage={message}
-                />
-              </AdminPersonContextMenu>
-            );
-          })}
-        </ul>
-      )}
-      {!table && !loading && visible.length === 0 && (
-        <p className="mt-10 text-center text-rz-muted">Nenhum colega encontrado.</p>
+        <>
+          {activeVisible.length > 0 && (
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {activeVisible.map(renderCard)}
+            </ul>
+          )}
+          {inactiveVisible.length > 0 && (
+            <section aria-labelledby="pessoas-inativas" className="mt-10">
+              <h2 id="pessoas-inativas" className="text-[15px] font-bold text-rz-muted">
+                Inativos · {inactiveVisible.length}
+              </h2>
+              <ul className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                {inactiveVisible.map(renderCard)}
+              </ul>
+            </section>
+          )}
+          {visible.length === 0 && (
+            <div className="mt-6 rounded-2xl bg-white px-6 py-12 text-center ring-1 ring-rz-line">
+              <p className="font-semibold">Nenhum colega encontrado</p>
+              <p className="mt-1 text-sm text-rz-muted">
+                {query || department
+                  ? 'Experimente outro nome ou outro departamento.'
+                  : 'Ainda não há fichas para mostrar.'}
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       <DeleteConfirmDialog

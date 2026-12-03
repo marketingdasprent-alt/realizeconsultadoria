@@ -38,6 +38,18 @@ describe('workspaceEmployeeTarget (endereços antigos de colaboradores)', () => 
     );
   });
 
+  it('não distingue maiúsculas (o router também não)', () => {
+    expect(workspaceEmployeeTarget('/admin/Colaboradores/e1', '?tab=ficha', '')).toBe(
+      '/colaborador/pessoas/ficha/e1?tab=ficha'
+    );
+    expect(workspaceEmployeeTarget('/admin/COLABORADORES', '', '')).toBe(
+      '/colaborador/pessoas?vista=tabela'
+    );
+    expect(workspaceEmployeeTarget('/admin/colaboradores/NOVO', '?empresa=c1', '')).toBe(
+      '/colaborador/pessoas/novo?empresa=c1'
+    );
+  });
+
   it('outros endereços não são tocados', () => {
     expect(workspaceEmployeeTarget('/admin/empresas', '', '')).toBeNull();
     expect(workspaceEmployeeTarget('/admin/colaboradoresx', '', '')).toBeNull();

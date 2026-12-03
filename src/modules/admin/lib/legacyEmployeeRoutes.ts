@@ -16,7 +16,9 @@ export const workspaceEmployeeTarget = (
   hash: string
 ): string | null => {
   const base = ROUTES.ADMIN.EMPLOYEES;
-  if (pathname !== base && !pathname.startsWith(`${base}/`)) return null;
+  // O router casa as rotas sem distinguir maiúsculas (/admin/Colaboradores/NOVO): aqui também
+  const lower = pathname.toLowerCase();
+  if (lower !== base && !lower.startsWith(`${base}/`)) return null;
   const rest = pathname.slice(base.length).replace(/^\/+|\/+$/g, '');
 
   if (rest === '') {
@@ -25,6 +27,6 @@ export const workspaceEmployeeTarget = (
     return `${workspaceEmployeeRoutes.list}?${params.toString()}${hash}`;
   }
   if (rest.includes('/')) return null;
-  if (rest === 'novo') return `${workspaceEmployeeRoutes.create()}${search}${hash}`;
+  if (rest.toLowerCase() === 'novo') return `${workspaceEmployeeRoutes.create()}${search}${hash}`;
   return `${workspaceEmployeeRoutes.record(rest)}${search}${hash}`;
 };

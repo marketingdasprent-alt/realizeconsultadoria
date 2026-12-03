@@ -281,16 +281,18 @@ describe('companyAvailability', () => {
   });
   const all = [mine('a', 'Alfa'), mine('b', 'Beta'), mine('c', 'Gama')];
 
-  it('empresas sem grupo ficam livres; as de outro grupo ficam recusadas com o nome do grupo', () => {
-    const result = companyAvailability(all, [row('g1', 'a')], null);
-    expect(result.find(item => item.id === 'b')?.reason).toBeUndefined();
-    expect(result.find(item => item.id === 'a')?.reason).toBe('Já pertence ao grupo Grupo g1');
+  it('empresas noutro grupo escolhem-se na mesma, com a nota dos grupos onde já estão', () => {
+    const result = companyAvailability(all, [row('g1', 'a'), row('g2', 'a')], null);
+    expect(result.find(item => item.id === 'b')?.note).toBeUndefined();
+    expect(result.find(item => item.id === 'a')?.note).toBe(
+      'Também está nos grupos Grupo g1, Grupo g2'
+    );
   });
 
-  it('as empresas do próprio grupo que se está a gerir não ficam recusadas', () => {
+  it('o grupo que se está a gerir não entra na nota', () => {
     const result = companyAvailability(all, [row('g1', 'a'), row('g2', 'c')], 'g1');
-    expect(result.find(item => item.id === 'a')?.reason).toBeUndefined();
-    expect(result.find(item => item.id === 'c')?.reason).toBe('Já pertence ao grupo Grupo g2');
+    expect(result.find(item => item.id === 'a')?.note).toBeUndefined();
+    expect(result.find(item => item.id === 'c')?.note).toBe('Também está no grupo Grupo g2');
   });
 
   it('vem por ordem de nome', () => {

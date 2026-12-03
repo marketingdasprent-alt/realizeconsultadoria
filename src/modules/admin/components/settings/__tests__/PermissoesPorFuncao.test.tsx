@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -24,28 +24,41 @@ const h = vi.hoisted(() => ({
   toast: vi.fn(),
   // EmployeeAdminStatus
   positions: [] as { id: string; name: string; departmentId: string | null }[],
-  summary: new Map<string, { groupId: string; permissionCount: number; memberCount: number }>(),
+  summary: new Map<
+    string,
+    { groupId: string; adminEnabled: boolean; permissionCount: number; memberCount: number }
+  >(),
   legacy: { isAdmin: false, groupIds: [] as string[] },
   supers: new Set<string>(),
+  // Empresas da função (tabelas genéricas)
+  t: {} as Record<string, Record<string, unknown>[]>,
 }));
 
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: h.toast }) }));
 vi.mock('@/integrations/supabase/client', () => {
   const table = (name: string) => {
     let filter: { col: string; val: unknown } | null = null;
-    let op: 'select' | 'delete' = 'select';
+    let op: 'select' | 'delete' | 'update' = 'select';
+    let patch: Record<string, unknown> = {};
     const rows = () => {
       if (name === 'admin_group_permissions') return h.perms;
       if (name === 'admin_group_support_departments') return h.groupDepts;
       if (name === 'support_departments') return h.supportDepts;
-      return [];
+      return h.t[name] ?? [];
     };
     const run = () => {
+      if (op === 'update') {
+        h.calls.push(`update ${name}`);
+        const hit = (h.t[name] ?? []).filter(r => !filter || r[filter.col] === filter.val);
+        hit.forEach(r => Object.assign(r, patch));
+        return { data: hit.map(r => ({ id: r.id })), error: null };
+      }
       if (op === 'delete') {
         h.calls.push(`delete ${name}`);
         const keep = (r: Record<string, unknown>) => !(filter && r[filter.col] === filter.val);
         if (name === 'admin_group_permissions') h.perms = h.perms.filter(keep);
         if (name === 'admin_group_support_departments') h.groupDepts = h.groupDepts.filter(keep);
+        if (h.t[name]) h.t[name] = h.t[name].filter(keep);
         return { data: null, error: null };
       }
       const data = rows().filter(
@@ -64,6 +77,15 @@ vi.mock('@/integrations/supabase/client', () => {
         op = 'delete';
         return builder;
       },
+      update: (values: Record<string, unknown>) => {
+        op = 'update';
+        patch = values;
+        return builder;
+      },
+      maybeSingle: async () => {
+        const { data } = run() as { data: unknown[] };
+        return { data: data[0] ?? null, error: null };
+      },
       insert: async (list: unknown[]) => {
         h.calls.push(`insert ${name} ${list.length}`);
         if (name === 'admin_group_permissions' && h.insertFail)
@@ -71,6 +93,7 @@ vi.mock('@/integrations/supabase/client', () => {
         if (name === 'admin_group_permissions') h.perms.push(...(list as Perm[]));
         if (name === 'admin_group_support_departments')
           h.groupDepts.push(...(list as { group_id: string; department_id: string }[]));
+        if (h.t[name]) h.t[name].push(...(list as Record<string, unknown>[]));
         return { error: null };
       },
       then: (resolve: (v: unknown) => void) => resolve(run()),
@@ -152,6 +175,18 @@ beforeEach(() => {
     { id: 'sd-rh', name: 'RH', is_active: true, sort_order: 2 },
     { id: 'sd-old', name: 'Antigo', is_active: false, sort_order: 3 },
   ];
+  h.t = {
+    companies: [
+      { id: 'c-rz', name: 'Realize Consultadoria, Lda', is_active: true },
+      { id: 'c-ua', name: 'UseAuto', is_active: true },
+      { id: 'c-old', name: 'Empresa Fechada', is_active: false },
+      { id: 'c-old2', name: 'Outra Fechada', is_active: false },
+    ],
+    company_groups: [{ id: 'cg-1', name: 'Grupo Dasprent' }],
+    admin_group_companies: [],
+    admin_group_company_groups: [],
+    admin_groups: [{ id: 'grp-p-dir', is_active: true, admin_scope: 'company' }],
+  };
 });
 
 const openDialog = (onSaved = vi.fn(), onClose = vi.fn()) => {
@@ -196,6 +231,9 @@ describe('Permissões da função (FunctionPermissionsDialog)', () => {
       'insert admin_group_permissions 2',
       'delete admin_group_support_departments',
       'insert admin_group_support_departments 2',
+      'update admin_groups',
+      'delete admin_group_companies',
+      'delete admin_group_company_groups',
     ]);
     expect(h.perms.find(p => p.topic_key === 'approve')).toMatchObject({
       can_edit: true,
@@ -214,7 +252,7 @@ describe('Permissões da função (FunctionPermissionsDialog)', () => {
     expect(h.calls).not.toContain('insert admin_group_permissions 0');
     expect(h.toast).toHaveBeenCalledWith(
       expect.objectContaining({
-        description: 'A função Diretor TVDE deixa de dar acesso ao admin.',
+        description: 'A função Diretor TVDE não dá acesso ao admin.',
       })
     );
   });
@@ -242,6 +280,150 @@ describe('Permissões da função (FunctionPermissionsDialog)', () => {
   });
 });
 
+describe('Permissão de admin e alcance (FunctionPermissionsDialog + FunctionCompaniesSection)', () => {
+  const scope = (name: RegExp) => screen.getByRole('radio', { name });
+  const adminSwitch = () => screen.getByRole('switch', { name: 'Permissão de admin' });
+  const group = () => h.t.admin_groups[0];
+  const save = async (onSaved: ReturnType<typeof vi.fn>) => {
+    await userEvent.click(screen.getByRole('button', { name: /Guardar/ }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  };
+
+  it('desligada: diz que ninguém entra, esconde o alcance e grava is_active=false', async () => {
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(adminSwitch()).toBeChecked();
+    expect(scope(/A empresa toda/)).toBeChecked();
+    await userEvent.click(adminSwitch());
+    expect(
+      screen.getByText(/Desligada: ninguém entra no admin por esta função/)
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Alcance do admin' })).toBeNull();
+    await save(onSaved);
+    expect(group().is_active).toBe(false);
+    expect(h.toast).toHaveBeenCalledWith(
+      expect.objectContaining({ description: 'A função Diretor TVDE não dá acesso ao admin.' })
+    );
+  });
+
+  it('ligar a partir de desligada mostra as 5 opções, com A empresa toda por omissão', async () => {
+    h.t.admin_groups[0] = { id: 'grp-p-dir', is_active: false, admin_scope: 'company' };
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(adminSwitch()).not.toBeChecked();
+    await userEvent.click(adminSwitch());
+    const radios = within(
+      screen.getByRole('radiogroup', { name: 'Alcance do admin' })
+    ).getAllByRole('radio');
+    expect(radios).toHaveLength(5);
+    expect(scope(/A empresa toda/)).toBeChecked();
+    await save(onSaved);
+    expect(group()).toMatchObject({ is_active: true, admin_scope: 'company' });
+  });
+
+  it('Empresas escolhidas: exige uma, grava as duas tabelas e o admin_scope=custom', async () => {
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    await userEvent.click(scope(/Empresas escolhidas/));
+    expect(screen.getByText('Escolha pelo menos uma empresa ou grupo.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Guardar/ })).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: 'Empresa Fechada' })).toBeNull();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'UseAuto' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Grupo Dasprent' }));
+    await save(onSaved);
+    expect(group().admin_scope).toBe('custom');
+    expect(h.t.admin_group_companies.map(r => r.company_id)).toEqual(['c-ua']);
+    expect(h.t.admin_group_company_groups.map(r => r.company_group_id)).toEqual(['cg-1']);
+  });
+
+  it('A minha equipa grava todas as permissões com scope=team', async () => {
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    await userEvent.click(scope(/A minha equipa/));
+    await save(onSaved);
+    expect(group().admin_scope).toBe('team');
+    expect(h.perms).toHaveLength(2);
+    expect(h.perms.every(p => p.scope === 'team')).toBe(true);
+  });
+
+  it('de A minha equipa para A empresa toda: as permissões deixam de estar só na equipa', async () => {
+    h.t.admin_groups[0].admin_scope = 'team';
+    h.perms = h.perms.map(p => ({ ...p, scope: 'team' }));
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(scope(/A minha equipa/)).toBeChecked();
+    await userEvent.click(scope(/A empresa toda/));
+    await save(onSaved);
+    expect(group().admin_scope).toBe('company');
+    expect(h.perms.map(p => `${p.module_key}.${p.topic_key}=${p.scope ?? 'all'}`)).toEqual([
+      'employees.view=all',
+      'requests.approve=all',
+    ]);
+  });
+
+  it('com A minha equipa os seletores de alcance da grelha ficam escondidos', async () => {
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    const moduleBar = () =>
+      screen.queryByRole('group', {
+        name: /Alcance de todas as funcionalidades de Colaboradores/,
+      }) ?? screen.queryByLabelText(/Alcance de todas as funcionalidades de Colaboradores/);
+    const topicToggle = () => screen.queryByLabelText(/^Alcance de Ver colaboradores/);
+    expect(moduleBar()).not.toBeNull();
+    expect(topicToggle()).not.toBeNull();
+    await userEvent.click(scope(/A minha equipa/));
+    expect(moduleBar()).toBeNull();
+    expect(topicToggle()).toBeNull();
+    await userEvent.click(scope(/A empresa toda/));
+    expect(moduleBar()).not.toBeNull();
+  });
+
+  it('Tudo marca todos os módulos (ver e executar) e avisa que não é Super Admin', async () => {
+    const { onSaved } = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    await userEvent.click(scope(/^Tudo/));
+    expect(screen.getByText(/Não fica Super Admin/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Ver tudo em Calendário' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Executar tudo em Colaboradores' })).toBeChecked();
+    await save(onSaved);
+    expect(group().admin_scope).toBe('all');
+    expect(h.perms.length).toBeGreaterThan(20);
+  });
+
+  it('ao abrir, o alcance gravado volta (grupo, escolhidas com a inativa, tudo)', async () => {
+    h.t.admin_groups[0].admin_scope = 'group';
+    const first = openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(scope(/O grupo todo/)).toBeChecked();
+    first.onClose();
+    cleanup();
+    h.t.admin_groups[0].admin_scope = 'custom';
+    h.t.admin_group_companies = [{ group_id: 'grp-p-dir', company_id: 'c-old' }];
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(scope(/Empresas escolhidas/)).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Empresa Fechada' })).toBeChecked();
+    cleanup();
+    h.t.admin_groups[0].admin_scope = 'all';
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    expect(scope(/^Tudo/)).toBeChecked();
+    expect(screen.getByText(/Não fica Super Admin/)).toBeInTheDocument();
+  });
+
+  it('teclado: Tab chega ao interruptor, Espaço desliga; setas trocam o alcance', async () => {
+    const user = userEvent.setup();
+    openDialog();
+    await screen.findByText('2 funcionalidades ativas.');
+    scope(/A empresa toda/).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(scope(/O grupo todo/)).toBeChecked();
+    adminSwitch().focus();
+    await user.keyboard(' ');
+    expect(adminSwitch()).not.toBeChecked();
+  });
+});
+
 const ficha = (
   over: Partial<{
     user_id: string | null;
@@ -257,7 +439,9 @@ describe('Ficha → acesso de administrador (EmployeeAdminStatus)', () => {
       { id: 'p-dir', name: 'Diretor TVDE', departmentId: 'd-tvde' },
       { id: 'p-mec', name: 'Mecânico', departmentId: 'd-ofi' },
     ];
-    h.summary = new Map([['p-dir', { groupId: 'grp-p-dir', permissionCount: 17, memberCount: 3 }]]);
+    h.summary = new Map([
+      ['p-dir', { groupId: 'grp-p-dir', adminEnabled: true, permissionCount: 17, memberCount: 3 }],
+    ]);
     h.legacy = { isAdmin: false, groupIds: ['grp-p-dir'] };
     h.supers = new Set();
   });
@@ -311,7 +495,20 @@ describe('Ficha → acesso de administrador (EmployeeAdminStatus)', () => {
     ).toBeInTheDocument();
     second.unmount();
     ficha({ position: 'Mecânico' });
-    expect(await screen.findByText('A função Mecânico não tem permissões.')).toBeInTheDocument();
+    expect(
+      await screen.findByText('A função Mecânico não tem a permissão de admin ligada.')
+    ).toBeInTheDocument();
+  });
+
+  it('função com permissões mas com a permissão de admin desligada não é admin', async () => {
+    h.summary = new Map([
+      ['p-dir', { groupId: 'grp-p-dir', adminEnabled: false, permissionCount: 17, memberCount: 0 }],
+    ]);
+    ficha();
+    expect(
+      await screen.findByText('A função Diretor TVDE não tem a permissão de admin ligada.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/É administrador pela função/)).toBeNull();
   });
 
   it('sem conta na app', async () => {

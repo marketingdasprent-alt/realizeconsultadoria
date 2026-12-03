@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import {
   Table,
   TableBody,
@@ -23,6 +24,12 @@ import {
 } from '@/components/ui/table';
 import { PermissionScopeToggle } from '@/components/admin/PermissionScopeToggle';
 import { supabase } from '@/integrations/supabase/client';
+import {
+  FunctionCompaniesSection,
+  type CompanyOption,
+  type AdminScope,
+  type FunctionCompaniesValue,
+} from './FunctionCompaniesSection';
 import { useToast } from '@/hooks/use-toast';
 import {
   PERMISSIONS_CONFIG,
@@ -58,14 +65,17 @@ const emptyPermissions = (): TopicPermission[] =>
   );
 
 /** Linha a gravar; o alcance só vai quando é "só a equipa" (o padrão da BD é toda a empresa). */
-const toPermissionRow = (groupId: string, p: TopicPermission) => ({
+const toPermissionRow = (groupId: string, p: TopicPermission, wholeTeam = false) => ({
   group_id: groupId,
   module_key: p.module_key,
   topic_key: p.topic_key,
   can_view: p.can_view,
   can_edit: p.can_execute,
   can_execute: p.can_execute,
-  ...(p.scope === 'team' && isScopableModule(p.module_key) ? { scope: 'team' as const } : {}),
+  // «A minha equipa» no alcance do admin: todas as permissões ficam só para a equipa.
+  ...(wholeTeam || (p.scope === 'team' && isScopableModule(p.module_key))
+    ? { scope: 'team' as const }
+    : {}),
 });
 
 const errorText = (error: unknown) =>
@@ -128,6 +138,19 @@ export const FunctionPermissionsDialog = ({
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [isSaving, setIsSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [companies, setCompanies] = useState<CompanyOption[]>([]);
+  const [companyGroups, setCompanyGroups] = useState<CompanyOption[]>([]);
+  const [adminEnabled, setAdminEnabled] = useState(false);
+  const [companyScope, setCompanyScope] = useState<FunctionCompaniesValue>({
+    mode: 'company',
+    companyIds: new Set(),
+    companyGroupIds: new Set(),
+  });
+  // «A minha equipa»: tudo fica só para a equipa; os seletores por funcionalidade não contam.
+  const teamMode = adminEnabled && companyScope.mode === 'team';
+  const companiesMissing =
+    companyScope.mode === 'custom' &&
+    companyScope.companyIds.size + companyScope.companyGroupIds.size === 0;
 
   useEffect(() => {
     if (!position) return;
@@ -140,21 +163,51 @@ export const FunctionPermissionsDialog = ({
         });
         if (group.error || !group.data) throw group.error ?? new Error('Sem perfil.');
         const id = group.data as string;
-        const [perms, depts, groupDepts] = await Promise.all([
-          supabase.from('admin_group_permissions').select('*').eq('group_id', id),
-          supabase
-            .from('support_departments')
-            .select('id, name, is_active')
-            .order('sort_order', { ascending: true }),
-          supabase
-            .from('admin_group_support_departments')
-            .select('department_id')
-            .eq('group_id', id),
-        ]);
-        if (perms.error) throw perms.error;
-        if (depts.error) throw depts.error;
-        if (groupDepts.error) throw groupDepts.error;
+        const [perms, depts, groupDepts, comps, cgroups, chosenComps, chosenGroups] =
+          await Promise.all([
+            supabase.from('admin_group_permissions').select('*').eq('group_id', id),
+            supabase
+              .from('support_departments')
+              .select('id, name, is_active')
+              .order('sort_order', { ascending: true }),
+            supabase
+              .from('admin_group_support_departments')
+              .select('department_id')
+              .eq('group_id', id),
+            untyped.from('companies').select('id, name, is_active').order('name'),
+            untyped.from('company_groups').select('id, name').order('name'),
+            untyped.from('admin_group_companies').select('company_id').eq('group_id', id),
+            untyped
+              .from('admin_group_company_groups')
+              .select('company_group_id')
+              .eq('group_id', id),
+          ]);
+        for (const res of [perms, depts, groupDepts, comps, cgroups, chosenComps, chosenGroups]) {
+          if (res.error) throw res.error;
+        }
         if (cancelled) return;
+        const companyIds = new Set(
+          ((chosenComps.data ?? []) as { company_id: string }[]).map(r => r.company_id)
+        );
+        const companyGroupIds = new Set(
+          ((chosenGroups.data ?? []) as { company_group_id: string }[]).map(r => r.company_group_id)
+        );
+        setCompanies(
+          ((comps.data ?? []) as { id: string; name: string; is_active: boolean }[]).filter(
+            c => c.is_active || companyIds.has(c.id)
+          )
+        );
+        setCompanyGroups((cgroups.data ?? []) as CompanyOption[]);
+        const profile = await supabase.from('admin_groups').select('*').eq('id', id).maybeSingle();
+        if (profile.error) throw profile.error;
+        if (cancelled) return;
+        setAdminEnabled(!!profile.data?.is_active);
+        const savedScope = (profile.data as { admin_scope?: AdminScope } | null)?.admin_scope;
+        setCompanyScope({
+          mode: savedScope ?? (companyIds.size + companyGroupIds.size > 0 ? 'custom' : 'company'),
+          companyIds,
+          companyGroupIds,
+        });
 
         const initial = emptyPermissions();
         const withPerms = new Set<string>();
@@ -249,14 +302,14 @@ export const FunctionPermissionsDialog = ({
     });
 
   const save = async () => {
-    if (!groupId) return;
+    if (!groupId || companiesMissing) return;
     setIsSaving(true);
     try {
       const del = await supabase.from('admin_group_permissions').delete().eq('group_id', groupId);
       if (del.error) throw del.error;
       const rows = permissions
         .filter(p => p.can_view || p.can_execute)
-        .map(p => toPermissionRow(groupId, p));
+        .map(p => toPermissionRow(groupId, p, companyScope.mode === 'team'));
       if (rows.length > 0) {
         const ins = await supabase.from('admin_group_permissions').insert(rows);
         if (ins.error) throw ins.error;
@@ -275,12 +328,46 @@ export const FunctionPermissionsDialog = ({
         );
         if (insDepts.error) throw insDepts.error;
       }
+      // Função de administrador: só com a marca ligada é que quem tem a função entra no admin.
+      const flag = await supabase
+        .from('admin_groups')
+        .update({ is_active: adminEnabled, admin_scope: companyScope.mode } as never)
+        .eq('id', groupId)
+        .select('id');
+      if (flag.error) throw flag.error;
+      if (!flag.data?.length) throw new Error('Sem permissão para alterar esta função.');
+      // Empresas da função: sem escolha = só a empresa da ficha (nenhuma linha).
+      const delComps = await untyped.from('admin_group_companies').delete().eq('group_id', groupId);
+      if (delComps.error) throw delComps.error;
+      const delGroups = await untyped
+        .from('admin_group_company_groups')
+        .delete()
+        .eq('group_id', groupId);
+      if (delGroups.error) throw delGroups.error;
+      if (companyScope.mode === 'custom' && companyScope.companyIds.size > 0) {
+        const ins = await untyped.from('admin_group_companies').insert(
+          [...companyScope.companyIds].map(companyId => ({
+            group_id: groupId,
+            company_id: companyId,
+          }))
+        );
+        if (ins.error) throw ins.error;
+      }
+      if (companyScope.mode === 'custom' && companyScope.companyGroupIds.size > 0) {
+        const ins = await untyped.from('admin_group_company_groups').insert(
+          [...companyScope.companyGroupIds].map(companyGroupId => ({
+            group_id: groupId,
+            company_group_id: companyGroupId,
+          }))
+        );
+        if (ins.error) throw ins.error;
+      }
       toast({
         title: 'Permissões guardadas',
         description:
-          rows.length > 0
-            ? `Quem tem a função ${position?.name} passa a entrar no admin com estas permissões.`
-            : `A função ${position?.name} deixa de dar acesso ao admin.`,
+          adminEnabled && rows.length > 0
+            ? `Quem tem a função ${position?.name} entra no admin com estas permissões.`
+            : `A função ${position?.name} não dá acesso ao admin.`,
       });
       onSaved();
       onClose();
@@ -325,6 +412,63 @@ export const FunctionPermissionsDialog = ({
           </div>
         ) : (
           <div className="space-y-6 py-2">
+            <div className="flex items-start gap-3 rounded-lg border p-4">
+              <div className="min-w-0 flex-1">
+                <Label htmlFor="function-admin-enabled" className="text-base font-medium">
+                  Permissão de admin
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  {adminEnabled
+                    ? 'Quem tem esta função entra no admin com as permissões abaixo.'
+                    : 'Desligada: ninguém entra no admin por esta função, mesmo com as permissões abaixo marcadas.'}
+                </p>
+              </div>
+              <Switch
+                id="function-admin-enabled"
+                checked={adminEnabled}
+                onCheckedChange={setAdminEnabled}
+              />
+            </div>
+
+            {adminEnabled && (
+              <FunctionCompaniesSection
+                companies={companies}
+                companyGroups={companyGroups}
+                value={companyScope}
+                onChange={next => {
+                  // «Tudo»: todos os módulos e funcionalidades marcados (ver e executar).
+                  // Sair de «A minha equipa»: as permissões voltam a valer para todo o alcance.
+                  if (companyScope.mode === 'team' && next.mode !== 'team') {
+                    setPermissions(prev => prev.map(p => ({ ...p, scope: 'all' })));
+                  }
+                  if (next.mode === 'all' && companyScope.mode !== 'all') {
+                    setPermissions(prev =>
+                      prev.map(p => {
+                        const topic = PERMISSIONS_CONFIG.find(
+                          m => m.moduleKey === p.module_key
+                        )?.topics.find(t => t.key === p.topic_key);
+                        return {
+                          ...p,
+                          can_view: !!topic?.hasView,
+                          can_execute: !!topic?.hasExecute,
+                          scope: 'all',
+                        };
+                      })
+                    );
+                  }
+                  setCompanyScope(next);
+                }}
+              />
+            )}
+
+            {adminEnabled && companyScope.mode === 'all' && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-sm text-amber-900">
+                Com «Tudo», quem tem esta função vê todas as empresas e todos os módulos ficam
+                marcados abaixo. Não fica Super Admin: não gere acessos, empresas, funções nem
+                permissões; isso continua só na lista de Acessos.
+              </p>
+            )}
+
             <div>
               <Label className="text-base font-medium">Módulos e funcionalidades</Label>
               <p className="mb-4 text-sm text-muted-foreground">
@@ -391,7 +535,7 @@ export const FunctionPermissionsDialog = ({
                       </div>
                       <CollapsibleContent>
                         <div className="border-t bg-muted/30">
-                          {isScopableModule(module.moduleKey) && (
+                          {isScopableModule(module.moduleKey) && !teamMode && (
                             <ModuleScopeBar
                               moduleLabel={module.moduleLabel}
                               scope={moduleScope(module.moduleKey)}
@@ -420,6 +564,7 @@ export const FunctionPermissionsDialog = ({
                                         {topic.description}
                                       </p>
                                       {isScopableModule(module.moduleKey) &&
+                                        !teamMode &&
                                         perm &&
                                         (perm.can_view || perm.can_execute) && (
                                           <PermissionScopeToggle
@@ -529,7 +674,7 @@ export const FunctionPermissionsDialog = ({
           <Button
             variant="gold"
             onClick={() => void save()}
-            disabled={isSaving || state !== 'ready'}
+            disabled={isSaving || state !== 'ready' || companiesMissing}
           >
             {isSaving ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />

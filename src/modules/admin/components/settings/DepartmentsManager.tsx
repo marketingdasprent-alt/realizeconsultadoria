@@ -264,7 +264,7 @@ export const DepartmentsManager = () => {
   /** «Admin · N pessoas» quando a função tem permissões, e o botão Permissões. */
   const permissionsControls = (item: CatalogItem) => {
     const summary = adminSummary.data?.get(item.id);
-    const isAdmin = (summary?.permissionCount ?? 0) > 0;
+    const isAdmin = !!summary?.adminEnabled && (summary?.permissionCount ?? 0) > 0;
     return (
       <>
         {isAdmin && (

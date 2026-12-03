@@ -73,7 +73,7 @@ const emptyPermissions = (): TopicPermission[] =>
     }))
   );
 
-/** Linha a gravar; o alcance só vai quando é "só a equipa" (o padrão da BD é toda a empresa). */
+/** Linha a gravar, sempre com o alcance ('team' ou 'all'). */
 const toPermissionRow = (groupId: string, p: TopicPermission, wholeTeam = false) => ({
   group_id: groupId,
   module_key: p.module_key,
@@ -81,10 +81,13 @@ const toPermissionRow = (groupId: string, p: TopicPermission, wholeTeam = false)
   can_view: p.can_view,
   can_edit: p.can_execute,
   can_execute: p.can_execute,
-  // «A minha equipa» no alcance do admin: todas as permissões ficam só para a equipa.
-  ...(wholeTeam || (p.scope === 'team' && isScopableModule(p.module_key))
-    ? { scope: 'team' as const }
-    : {}),
+  // «A minha equipa» no alcance do admin: todas as permissões ficam só para a equipa. O alcance
+  // vai sempre na linha: numa gravação de várias linhas, a que não o leva ficava a null (a base
+  // recusa) em vez de usar o padrão.
+  scope:
+    wholeTeam || (p.scope === 'team' && isScopableModule(p.module_key))
+      ? ('team' as const)
+      : ('all' as const),
 });
 
 /** O que «Copiar» guarda (no navegador, para colar noutra função mesmo depois de fechar a janela). */

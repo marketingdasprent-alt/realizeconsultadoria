@@ -39,6 +39,24 @@ vi.mock('@/components/ui/select', () => ({
     <option value={value}>{children}</option>
   ),
 }));
+// O menu «⋯» da Radix não abre no jsdom: o gatilho e os itens como botões simples.
+vi.mock('@/components/ui/dropdown-menu', () => ({
+  DropdownMenu: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  DropdownMenuContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  DropdownMenuSeparator: () => null,
+  DropdownMenuItem: ({
+    children,
+    onSelect,
+  }: {
+    children: React.ReactNode;
+    onSelect: () => void;
+  }) => (
+    <button type="button" role="menuitem" onClick={onSelect}>
+      {children}
+    </button>
+  ),
+}));
 vi.mock('../../../services/catalogService', () => {
   const sort = (rows: Row[]) => [...rows].sort((a, b) => a.name.localeCompare(b.name, 'pt'));
   const norm = (s: string) => s.trim().toLowerCase();
@@ -143,21 +161,52 @@ beforeEach(() => {
   h.usage.job_positions = new Map([['Gestor TVDE', 6]]);
 });
 
-const deptButton = (name: RegExp) => screen.findByRole('button', { name, expanded: false });
+const deptButton = (name: RegExp) => screen.findByRole('button', { name });
+/** Abre o menu «⋯» de uma função e carrega numa ação. */
+const rowAction = async (fn: string, action: string) => {
+  const row = screen.getByText(fn).closest('li')!;
+  await userEvent.click(within(row).getByRole('menuitem', { name: action }));
+};
 
 describe('Configurações → Equipa (DepartmentsManager)', () => {
-  it('lista os departamentos fechados, com a contagem de funções, e abre/fecha', async () => {
+  it('lista os departamentos à esquerda e mostra as funções do escolhido à direita', async () => {
     wrap(<DepartmentsManager />);
-    const tvde = await deptButton(/TVDE\s*2 funções/);
-    expect(screen.getByRole('button', { name: /Oficina\s*1 função/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Financeiro\s*0 funções/ })).toBeInTheDocument();
-    expect(screen.queryByText('Gestor TVDE')).toBeNull();
-    await userEvent.click(tvde);
-    expect(tvde).toHaveAttribute('aria-expanded', 'true');
+    // O primeiro por ordem alfabética fica escolhido
+    expect(await screen.findByRole('region', { name: 'Financeiro' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^TVDEs*2 funções/ }));
+    expect(screen.getByRole('button', { name: /^TVDE\s*2 funções/ })).toHaveAttribute(
+      'aria-current',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: /^Oficina\s*1 função/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Financeiro\s*0 funções/ })).toBeInTheDocument();
     expect(screen.getByText('Gestor TVDE')).toBeInTheDocument();
-    expect(screen.getByText('6 pessoas')).toBeInTheDocument();
-    await userEvent.click(tvde);
+    expect(screen.getByRole('button', { name: /Ver as 6 pessoas/ })).toBeInTheDocument();
+    expect(screen.queryByText('Mecânico')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Oficina\s*1 função/ }));
+    expect(screen.getByRole('region', { name: 'Oficina' })).toBeInTheDocument();
+    expect(screen.getByText('Mecânico')).toBeInTheDocument();
     expect(screen.queryByText('Gestor TVDE')).toBeNull();
+  });
+
+  it('a pesquisa encontra funções e departamentos sem acentos nem maiúsculas', async () => {
+    wrap(<DepartmentsManager />);
+    await userEvent.click(await deptButton(/^TVDE/));
+    const search = screen.getByRole('textbox', { name: 'Procurar função ou departamento' });
+    await userEvent.type(search, 'mecanico');
+    expect(screen.queryByRole('button', { name: /^TVDE/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Oficina\s*1 função/ })).toBeInTheDocument();
+    expect(screen.getByText('Mecânico')).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'tvde');
+    expect(screen.getByText('Gestor TVDE')).toBeInTheDocument();
+    expect(screen.getByText('Diretor TVDE')).toBeInTheDocument();
+
+    await userEvent.clear(search);
+    await userEvent.type(search, 'xyz');
+    expect(screen.getByText('Nenhum departamento ou função com esse nome.')).toBeInTheDocument();
   });
 
   it('«Nova função em X» cria dentro desse departamento', async () => {
@@ -169,8 +218,19 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
     await waitFor(() =>
       expect(h.db.job_positions.find(p => p.name === 'Bate-chapas')?.department_id).toBe('d-ofi')
     );
-    expect(await screen.findByRole('button', { name: /Oficina\s*2 funções/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Oficina\s*2 funções/ })).toBeInTheDocument();
     expect(input).toHaveValue('');
+  });
+
+  it('novo departamento fica escolhido', async () => {
+    wrap(<DepartmentsManager />);
+    await userEvent.click(await deptButton(/^TVDE/));
+    await userEvent.type(
+      screen.getByRole('textbox', { name: 'Nome do novo departamento' }),
+      'Limpeza{Enter}'
+    );
+    expect(await screen.findByRole('region', { name: 'Limpeza' })).toBeInTheDocument();
+    expect(h.db.departments.some(d => d.name === 'Limpeza')).toBe(true);
   });
 
   it('nome repetido numa função dá o aviso e não limpa o campo', async () => {
@@ -186,35 +246,32 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
     expect(input).toHaveValue('gestor tvde');
   });
 
-  it('muda o nome de uma função e de um departamento', async () => {
+  it('muda o nome de uma função (menu «⋯») e de um departamento', async () => {
     wrap(<DepartmentsManager />);
     await userEvent.click(await deptButton(/^TVDE/));
-    await userEvent.click(screen.getByRole('button', { name: 'Mudar o nome de Gestor TVDE' }));
+    await rowAction('Gestor TVDE', 'Mudar o nome');
     const box = screen.getByRole('textbox', { name: /Novo nome para a função Gestor TVDE/ });
     await userEvent.clear(box);
     await userEvent.type(box, 'Gestor de Motoristas{Enter}');
     expect(await screen.findByText('Gestor de Motoristas')).toBeInTheDocument();
 
+    await userEvent.click(screen.getByRole('button', { name: /^Oficina\s*1 função/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Mudar o nome de Oficina' }));
     const dep = screen.getByRole('textbox', { name: /Novo nome para o departamento Oficina/ });
     await userEvent.clear(dep);
     await userEvent.type(dep, 'Mecânica{Enter}');
-    expect(await screen.findByRole('button', { name: /Mecânica\s*1 função/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Mecânica\s*1 função/ })).toBeInTheDocument();
   });
 
-  it('muda uma função de departamento', async () => {
+  it('muda uma função de departamento só pelo menu e com confirmação', async () => {
     wrap(<DepartmentsManager />);
     await userEvent.click(await deptButton(/^TVDE/));
     const row = screen.getByText('Diretor TVDE').closest('li')!;
-    // Sem seletor sempre visível: só pelo botão e com confirmação
     expect(within(row).queryByTestId('move')).toBeNull();
-    await userEvent.click(
-      within(row).getByRole('button', { name: 'Mudar Diretor TVDE de departamento' })
-    );
+    await rowAction('Diretor TVDE', 'Mudar de departamento');
     const dialog = await screen.findByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Mudar' });
     expect(confirm).toBeDisabled();
-    // O departamento atual não aparece para escolher
     expect(within(dialog).queryByRole('option', { name: 'TVDE' })).toBeNull();
     await userEvent.selectOptions(within(dialog).getByTestId('move'), 'd-ofi');
     expect(h.db.job_positions.find(p => p.id === 'p-dir')?.department_id).not.toBe('d-ofi');
@@ -223,25 +280,28 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
     await waitFor(() =>
       expect(h.db.job_positions.find(p => p.id === 'p-dir')?.department_id).toBe('d-ofi')
     );
-    expect(await screen.findByRole('button', { name: /TVDE\s*1 função/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Oficina\s*2 funções/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^TVDE\s*1 função/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Oficina\s*2 funções/ })).toBeInTheDocument();
   });
 
   it('apaga uma função e um departamento vazio', async () => {
     wrap(<DepartmentsManager />);
     await userEvent.click(await deptButton(/^Oficina/));
-    await userEvent.click(screen.getByRole('button', { name: 'Apagar Mecânico' }));
+    await rowAction('Mecânico', 'Apagar');
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
     await waitFor(() => expect(h.db.job_positions.some(p => p.id === 'p-mec')).toBe(false));
 
+    await userEvent.click(screen.getByRole('button', { name: /^Financeiro\s*0 funções/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Apagar Financeiro' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: /Financeiro 0/ })).toBeNull());
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /^Financeiro\s*0 funções/ })).toBeNull()
+    );
   });
 
   it('apagar um departamento com funções mostra a mensagem e não apaga', async () => {
     wrap(<DepartmentsManager />);
-    await deptButton(/^TVDE/);
+    await userEvent.click(await deptButton(/^TVDE/));
     await userEvent.click(screen.getByRole('button', { name: 'Apagar TVDE' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
     await waitFor(() =>
@@ -251,16 +311,18 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
         })
       )
     );
-    expect(screen.getByRole('button', { name: /TVDE\s*2 funções/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^TVDE\s*2 funções/ })).toBeInTheDocument();
   });
 
   it('«Sem departamento» só aparece com funções nele e deixa escolher o departamento', async () => {
     wrap(<DepartmentsManager />);
-    expect(await screen.findByText('Sem departamento (1)')).toBeInTheDocument();
-    const row = screen.getByText('Diretor Financeiro').closest('li')!;
-    await userEvent.selectOptions(within(row).getByTestId('move'), 'd-vazio');
+    await userEvent.click(await deptButton(/^Sem departamento\s*1 função/));
+    await rowAction('Diretor Financeiro', 'Escolher departamento');
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.selectOptions(within(dialog).getByTestId('move'), 'd-vazio');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Mudar' }));
     await waitFor(() => expect(screen.queryByText(/Sem departamento/)).toBeNull());
-    expect(screen.getByRole('button', { name: /Financeiro\s*1 função/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Financeiro\s*1 função/ })).toBeInTheDocument();
   });
 
   it('sem departamentos mostra o estado vazio', async () => {
@@ -276,7 +338,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
     const retry = await screen.findByRole('button', { name: 'Tentar outra vez' });
     h.fail.positionsList = false;
     await userEvent.click(retry);
-    expect(await screen.findByRole('button', { name: /TVDE\s*2 funções/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^TVDE\s*2 funções/ })).toBeInTheDocument();
   });
 
   it('erro ao carregar os departamentos não se confunde com «ainda não há departamentos»', async () => {
@@ -288,20 +350,18 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
     expect(screen.getByRole('button', { name: 'Tentar outra vez' })).toBeInTheDocument();
   });
 
-  it('teclado: Tab chega ao departamento, Enter abre, e o lápis e o lixo têm nome', async () => {
+  it('teclado: Enter escolhe o departamento; pessoas, lápis, lixo e «⋯» têm nome', async () => {
     const user = userEvent.setup();
     wrap(<DepartmentsManager />);
-    const tvde = await deptButton(/^TVDE/);
-    tvde.focus();
+    const oficina = await deptButton(/^Oficina/);
+    oficina.focus();
     await user.keyboard('{Enter}');
-    expect(tvde).toHaveAttribute('aria-expanded', 'true');
-    await user.tab();
-    // «9 pessoas» é agora um botão que abre a lista (mensagem 2590).
-    expect(document.activeElement).toHaveAccessibleName('Ver as 9 pessoas de TVDE');
-    await user.tab();
-    expect(document.activeElement).toHaveAccessibleName('Mudar o nome de TVDE');
-    await user.tab();
-    expect(document.activeElement).toHaveAccessibleName('Apagar TVDE');
+    expect(oficina).toHaveAttribute('aria-current', 'true');
+    await userEvent.click(screen.getByRole('button', { name: /^TVDE\s*2 funções/ }));
+    expect(screen.getByRole('button', { name: 'Ver as 9 pessoas de TVDE' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mudar o nome de TVDE' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Apagar TVDE' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mais ações de Gestor TVDE' })).toBeInTheDocument();
   });
 });
 

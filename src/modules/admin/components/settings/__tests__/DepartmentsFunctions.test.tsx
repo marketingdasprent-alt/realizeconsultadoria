@@ -162,7 +162,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
 
   it('«Nova função em X» cria dentro desse departamento', async () => {
     wrap(<DepartmentsManager />);
-    await userEvent.click(await deptButton(/Oficina/));
+    await userEvent.click(await deptButton(/^Oficina/));
     const input = screen.getByRole('textbox', { name: 'Nome da nova função em Oficina' });
     expect(input).toHaveAttribute('placeholder', 'Nova função em Oficina');
     await userEvent.type(input, 'Bate-chapas{Enter}');
@@ -175,7 +175,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
 
   it('nome repetido numa função dá o aviso e não limpa o campo', async () => {
     wrap(<DepartmentsManager />);
-    await userEvent.click(await deptButton(/Oficina/));
+    await userEvent.click(await deptButton(/^Oficina/));
     const input = screen.getByRole('textbox', { name: 'Nome da nova função em Oficina' });
     await userEvent.type(input, 'gestor tvde{Enter}');
     await waitFor(() =>
@@ -188,7 +188,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
 
   it('muda o nome de uma função e de um departamento', async () => {
     wrap(<DepartmentsManager />);
-    await userEvent.click(await deptButton(/TVDE/));
+    await userEvent.click(await deptButton(/^TVDE/));
     await userEvent.click(screen.getByRole('button', { name: 'Mudar o nome de Gestor TVDE' }));
     const box = screen.getByRole('textbox', { name: /Novo nome para a função Gestor TVDE/ });
     await userEvent.clear(box);
@@ -204,7 +204,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
 
   it('muda uma função de departamento', async () => {
     wrap(<DepartmentsManager />);
-    await userEvent.click(await deptButton(/TVDE/));
+    await userEvent.click(await deptButton(/^TVDE/));
     const row = screen.getByText('Diretor TVDE').closest('li')!;
     await userEvent.selectOptions(within(row).getByTestId('move'), 'd-ofi');
     await waitFor(() =>
@@ -216,7 +216,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
 
   it('apaga uma função e um departamento vazio', async () => {
     wrap(<DepartmentsManager />);
-    await userEvent.click(await deptButton(/Oficina/));
+    await userEvent.click(await deptButton(/^Oficina/));
     await userEvent.click(screen.getByRole('button', { name: 'Apagar Mecânico' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
     await waitFor(() => expect(h.db.job_positions.some(p => p.id === 'p-mec')).toBe(false));
@@ -228,7 +228,7 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
 
   it('apagar um departamento com funções mostra a mensagem e não apaga', async () => {
     wrap(<DepartmentsManager />);
-    await deptButton(/TVDE/);
+    await deptButton(/^TVDE/);
     await userEvent.click(screen.getByRole('button', { name: 'Apagar TVDE' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar' }));
     await waitFor(() =>
@@ -278,10 +278,13 @@ describe('Configurações → Equipa (DepartmentsManager)', () => {
   it('teclado: Tab chega ao departamento, Enter abre, e o lápis e o lixo têm nome', async () => {
     const user = userEvent.setup();
     wrap(<DepartmentsManager />);
-    const tvde = await deptButton(/TVDE/);
+    const tvde = await deptButton(/^TVDE/);
     tvde.focus();
     await user.keyboard('{Enter}');
     expect(tvde).toHaveAttribute('aria-expanded', 'true');
+    await user.tab();
+    // «9 pessoas» é agora um botão que abre a lista (mensagem 2590).
+    expect(document.activeElement).toHaveAccessibleName('Ver as 9 pessoas de TVDE');
     await user.tab();
     expect(document.activeElement).toHaveAccessibleName('Mudar o nome de TVDE');
     await user.tab();

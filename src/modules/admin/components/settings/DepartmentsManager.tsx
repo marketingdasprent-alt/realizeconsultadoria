@@ -29,6 +29,7 @@ import {
   usePositionAdminSummary,
   usePositions,
 } from '../../hooks/useCatalog';
+import { CatalogPeoplePopover } from './CatalogPeoplePopover';
 import { FunctionPermissionsDialog } from './FunctionPermissionsDialog';
 import type { CatalogItem, CatalogKind } from '../../services/catalogService';
 
@@ -122,11 +123,7 @@ const ItemRow = ({
       {leading ?? (
         <span className="min-w-0 flex-1 truncate text-[14px] font-medium">{item.name}</span>
       )}
-      {usage > 0 && (
-        <span className="shrink-0 rounded-full bg-rz-canvas px-2 py-0.5 text-[11.5px] font-semibold text-rz-muted">
-          {people(usage)}
-        </span>
-      )}
+      {usage > 0 && <CatalogPeoplePopover kind={kind} name={item.name} count={usage} />}
       {extra}
       <button
         type="button"

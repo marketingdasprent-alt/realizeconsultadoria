@@ -36,7 +36,9 @@ export const NewConversationDialog: React.FC<NewConversationDialogProps> = ({
 
   const people = useMemo(() => {
     const term = query;
-    return api.directory.filter(p => matchesText(term, p.name, p.position, p.department, p.otherCompanyName));
+    return api.directory.filter(p =>
+      matchesText(term, p.name, p.position, p.department, p.otherCompanyName)
+    );
   }, [api.directory, query]);
 
   const reset = () => {

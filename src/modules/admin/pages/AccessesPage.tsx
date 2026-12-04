@@ -27,7 +27,9 @@ type PageTab = (typeof PAGE_TABS)[number]['value'];
 const AccessesPage: React.FC = () => {
   const { toast } = useToast();
   const navigate = useNavigate();
-  const { canExecuteTopic, isSuperAdmin, isLoading } = useAdminPermissions();
+  const { canView, canExecuteTopic, isSuperAdmin, isLoading } = useAdminPermissions();
+  // Quem tem o módulo Acessos no perfil (função ou grupo) entra; o super admin entra sempre.
+  const allowed = isSuperAdmin || canView('accesses');
   const canManage = canExecuteTopic('accesses', 'manage');
   const [searchParams, setSearchParams] = useSearchParams();
   const [companyFilterRaw, setCompanyFilter] = useState('all');
@@ -44,24 +46,23 @@ const AccessesPage: React.FC = () => {
       ? companyFilterRaw
       : 'all');
 
-  // Página só para super administradores.
   useEffect(() => {
-    if (!isLoading && !isSuperAdmin) {
+    if (!isLoading && !allowed) {
       navigate('/admin');
       toast({
         title: 'Acesso negado',
-        description: 'Esta página é exclusiva para Super Administradores.',
+        description: 'Não tem o módulo Acessos nas suas permissões.',
         variant: 'destructive',
       });
     }
-  }, [isLoading, isSuperAdmin, navigate, toast]);
+  }, [isLoading, allowed, navigate, toast]);
 
   const asked = searchParams.get('tab');
   const tab: PageTab = PAGE_TABS.some(t => t.value === asked) ? (asked as PageTab) : 'emails';
   const changeTab = (value: string) =>
     setSearchParams(value === 'emails' ? {} : { tab: value }, { replace: true });
 
-  if (isLoading || !isSuperAdmin) return null;
+  if (isLoading || !allowed) return null;
 
   return (
     <div className="space-y-6">

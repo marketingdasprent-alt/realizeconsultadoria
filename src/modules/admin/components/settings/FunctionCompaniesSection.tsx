@@ -34,7 +34,7 @@ const ADMIN_SCOPES: { value: AdminScope; label: string; hint: string }[] = [
   {
     value: 'all',
     label: 'Tudo',
-    hint: 'Todas as empresas e todos os módulos. Não torna a pessoa Super Admin (isso é em Acessos).',
+    hint: 'Todas as empresas, só nos módulos marcados. Não torna a pessoa Super Admin.',
   },
 ];
 

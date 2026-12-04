@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils';
 import { useAppreciations } from '@/modules/social/hooks/useAppreciations';
 import { useDirectory } from '@/modules/social/hooks/useDirectory';
 import { AppreciationsCard } from '../components/profile/AppreciationsCard';
+import { ProfileFiscalCard } from '../components/profile/ProfileFiscalCard';
 import { ProfileHeader } from '../components/profile/ProfileHeader';
 import { ProfileInfoCard } from '../components/profile/ProfileInfoCard';
 import { WorkspacePage } from '../components/WorkspacePage';
@@ -49,6 +50,7 @@ const ProfilePage: React.FC = () => {
       <div className="mt-4 grid gap-4 lg:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           <ProfileInfoCard user={professional} isOwn />
+          <ProfileFiscalCard employeeId={user.employeeId} />
           <section className="rounded-[28px] bg-white p-5 shadow-rz-soft ring-1 ring-rz-line md:p-6">
             <h2 className="text-[17px] font-bold">Sobre mim</h2>
             <div className="mt-4 flex items-center gap-4 rounded-2xl border border-dashed border-rz-line p-4">

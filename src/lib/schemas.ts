@@ -41,6 +41,12 @@ const companyShape = {
   domain: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
   is_active: z.boolean().default(true),
+  /** Entidade patronal PRIMAVERA por omissão dos colaboradores ('' = nenhuma → null). */
+  primavera_company: z
+    .string()
+    .optional()
+    .nullable()
+    .transform(value => value || null),
 };
 
 export const createCompanySchema = z.object(companyShape);
@@ -76,6 +82,54 @@ export const createCompanyWithAdminSchema = z
 
 // ─── Colaborador ─────────────────────────────────────────────────────────────
 
+/** Texto opcional ('' = vazio) que, preenchido, tem de passar a regra (iguais às CHECK da BD). */
+const optionalPattern = (pattern: RegExp, message: string) =>
+  z
+    .string()
+    .optional()
+    .nullable()
+    .refine(value => !value?.trim() || pattern.test(value.trim()), { message });
+
+const optionalMax = (max: number, message: string) =>
+  z
+    .string()
+    .optional()
+    .nullable()
+    .refine(value => (value?.trim().length ?? 0) <= max, { message });
+
+/** "8", "7.5" ou "7,5" → número; texto inválido → NaN. */
+export const parseDailyHours = (value: string | null | undefined): number => {
+  const text = (value ?? '').trim().replace(',', '.');
+  return /^\d{1,2}(\.\d{1,2})?$/.test(text) ? Number(text) : Number.NaN;
+};
+
+/** Dados fiscais e PRIMAVERA da ficha (integração com o PRIMAVERA RH). */
+export const primaveraEmployeeFields = {
+  nif: optionalPattern(/^[0-9]{9}$/, 'O NIF tem de ter 9 dígitos'),
+  niss: optionalPattern(/^[0-9]{11}$/, 'O Nº de Segurança Social tem de ter 11 dígitos'),
+  address: optionalMax(200, 'A morada pode ter no máximo 200 caracteres'),
+  postal_code: optionalPattern(/^[0-9]{4}-[0-9]{3}$/, 'Código postal inválido (formato 0000-000)'),
+  city: optionalMax(80, 'A localidade pode ter no máximo 80 caracteres'),
+  /** Código da entidade patronal em primavera_companies ('' = nenhuma). */
+  primavera_company: z.string().optional().nullable(),
+  /** Código do colaborador no PRIMAVERA (ex.: 034); único por entidade patronal. */
+  primavera_code: z.string().optional().nullable(),
+  contract_daily_hours: z
+    .string()
+    .optional()
+    .refine(value => value === undefined || value.trim() !== '', {
+      message: 'Indique as horas por dia do contrato',
+    })
+    .refine(
+      value => {
+        if (value === undefined || value.trim() === '') return true;
+        const hours = parseDailyHours(value);
+        return hours > 0 && hours <= 12;
+      },
+      { message: 'As horas por dia têm de ser mais de 0 e no máximo 12' }
+    ),
+};
+
 const baseEmployeeFields = {
   name: z.string().min(2, 'Nome deve ter pelo menos 2 caracteres'),
   email: z.string().min(1, 'Email é obrigatório').email('Email inválido'),
@@ -96,6 +150,7 @@ const baseEmployeeFields = {
   /** Responsável direto ('' = sem responsável). */
   manager_id: z.string().optional().nullable(),
   is_active: z.boolean().default(true),
+  ...primaveraEmployeeFields,
 };
 
 export const createEmployeeSchema = z

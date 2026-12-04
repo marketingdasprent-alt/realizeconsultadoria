@@ -22,6 +22,8 @@ import { EmployeeAdminAccountCard } from './EmployeeAdminAccountCard';
 interface Company {
   id: string;
   name: string;
+  /** Entidade patronal PRIMAVERA por omissão. */
+  primavera_company: string | null;
 }
 
 /** Separador acrescentado à frente do Perfil por quem usa a ficha (por exemplo «Sobre»). */
@@ -120,7 +122,11 @@ export const EmployeeRecordView = ({
   const fetchData = useCallback(async () => {
     try {
       const [companiesRes, employeeRes] = await Promise.all([
-        supabase.from('companies').select('id, name').eq('is_active', true).order('name'),
+        supabase
+          .from('companies')
+          .select('id, name, primavera_company')
+          .eq('is_active', true)
+          .order('name'),
         recordId
           ? supabase.from('employees').select('*, companies(name)').eq('id', recordId).maybeSingle()
           : Promise.resolve({ data: null, error: null }),

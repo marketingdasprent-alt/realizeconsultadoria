@@ -17,6 +17,7 @@ import {
   type CreateCompanyWithAdminInput,
 } from '@/lib/schemas';
 import { useAllGroups } from '../hooks/useSharing';
+import { CompanyPrimaveraField } from './company/CompanyPrimaveraField';
 import type { Company } from '@/modules/admin/services/companyService';
 
 interface CompanyFormProps {
@@ -233,6 +234,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
       postal_code: '',
       notes: '',
       is_active: true,
+      primavera_company: '',
       admin_name: '',
       admin_email: '',
       admin_password: '',
@@ -256,6 +258,7 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
         postal_code: initialData.postal_code || '',
         notes: initialData.notes || '',
         is_active: initialData.is_active,
+        primavera_company: initialData.primavera_company || '',
       };
       // A logo (e outros dados que não são campos do formulário) muda `initialData` sem mudar
       // estes valores: sem este teste o reset apagava o aviso "Tem alterações por guardar".
@@ -327,6 +330,12 @@ export const CompanyForm: React.FC<CompanyFormProps> = ({
             error={errors.postal_code}
           />
         </div>
+      </Card>
+      <Card title="PRIMAVERA">
+        <CompanyPrimaveraField
+          value={watch('primavera_company') ?? ''}
+          onChange={value => setValue('primavera_company', value, { shouldDirty: true })}
+        />
       </Card>
       {!initialData && (
         <NewCompanyAdminFields

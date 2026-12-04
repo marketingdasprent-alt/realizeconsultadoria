@@ -25,6 +25,9 @@ const COMPANY: Company = {
   created_at: '2024-01-01T00:00:00Z',
   domain: '',
   updated_at: '2024-01-01T00:00:00Z',
+  plan: null,
+  registered_at: null,
+  status: 'ativa',
 };
 
 const renderRow = (canAdministerPlatform = false) => {

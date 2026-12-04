@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ROUTES } from '@/lib/constants';
 import { useCompanyScope } from '../context/CompanyScopeContext';
 import { badgeService } from '../services/badgeService';
+import { usePrimaveraPendingCount } from './usePrimaveraPending';
 
 /**
  * Números do menu do admin, por página: documentos por aprovar (Colaboradores), pedidos
@@ -25,9 +26,11 @@ export const useAdminBadges = (): Record<string, number> => {
     refetchOnWindowFocus: true,
     staleTime: 30_000,
   });
+  const primaveraPending = usePrimaveraPendingCount();
   return {
     [ROUTES.ADMIN.EMPLOYEES]: data?.pendingDocuments ?? 0,
     [ROUTES.ADMIN.CALENDAR]: data?.pendingRequests ?? 0,
     [ROUTES.ADMIN.SUPPORT]: data?.openTickets ?? 0,
+    [ROUTES.ADMIN.PRIMAVERA_PENDING]: primaveraPending,
   };
 };

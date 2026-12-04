@@ -4,10 +4,105 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: '14.1';
+    PostgrestVersion: '14.4';
   };
   public: {
     Tables: {
+      _backup_dup_absences_20260723: {
+        Row: {
+          absence_type: string | null;
+          approved_at: string | null;
+          approved_by: string | null;
+          company_id: string | null;
+          created_at: string | null;
+          created_by_role: string | null;
+          employee_id: string | null;
+          end_date: string | null;
+          id: string | null;
+          notes: string | null;
+          rejection_reason: string | null;
+          start_date: string | null;
+          status: string | null;
+          training_mode: string | null;
+          updated_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          absence_type?: string | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          company_id?: string | null;
+          created_at?: string | null;
+          created_by_role?: string | null;
+          employee_id?: string | null;
+          end_date?: string | null;
+          id?: string | null;
+          notes?: string | null;
+          rejection_reason?: string | null;
+          start_date?: string | null;
+          status?: string | null;
+          training_mode?: string | null;
+          updated_at?: string | null;
+        };
+        Update: {
+          absence_type?: string | null;
+          approved_at?: string | null;
+          approved_by?: string | null;
+          company_id?: string | null;
+          created_at?: string | null;
+          created_by_role?: string | null;
+          employee_id?: string | null;
+          end_date?: string | null;
+          id?: string | null;
+          notes?: string | null;
+          rejection_reason?: string | null;
+          start_date?: string | null;
+          status?: string | null;
+          training_mode?: string | null;
+          updated_at?: string | null;
+        };
+        Relationships: [];
+      };
+      _backup_dup_periods_20260723: {
+        Row: {
+          absence_id: string | null;
+          business_days: number | null;
+          created_at: string | null;
+          end_date: string | null;
+          end_time: string | null;
+          id: string | null;
+          period_type: string | null;
+          start_date: string | null;
+          start_time: string | null;
+          status: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          absence_id?: string | null;
+          business_days?: number | null;
+          created_at?: string | null;
+          end_date?: string | null;
+          end_time?: string | null;
+          id?: string | null;
+          period_type?: string | null;
+          start_date?: string | null;
+          start_time?: string | null;
+          status?: string | null;
+        };
+        Update: {
+          absence_id?: string | null;
+          business_days?: number | null;
+          created_at?: string | null;
+          end_date?: string | null;
+          end_time?: string | null;
+          id?: string | null;
+          period_type?: string | null;
+          start_date?: string | null;
+          start_time?: string | null;
+          status?: string | null;
+        };
+        Relationships: [];
+      };
       absence_documents: {
         Row: {
           absence_id: string;
@@ -19,6 +114,7 @@ export type Database = {
           mime_type: string;
           uploaded_by: string;
         };
+        ComputedFields: never;
         Insert: {
           absence_id: string;
           created_at?: string;
@@ -62,6 +158,7 @@ export type Database = {
           start_time: string | null;
           status: string;
         };
+        ComputedFields: never;
         Insert: {
           absence_id: string;
           business_days?: number;
@@ -114,6 +211,7 @@ export type Database = {
           training_mode: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           absence_type: string;
           approved_at?: string | null;
@@ -172,6 +270,7 @@ export type Database = {
           id: string;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           icon?: string | null;
@@ -201,6 +300,7 @@ export type Database = {
           url: string | null;
           username: string;
         };
+        ComputedFields: never;
         Insert: {
           category_id?: string | null;
           company_id?: string | null;
@@ -253,6 +353,74 @@ export type Database = {
           },
         ];
       };
+      admin_group_companies: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          group_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          group_id: string;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          group_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'admin_group_companies_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'admin_group_companies_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'admin_groups';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      admin_group_company_groups: {
+        Row: {
+          company_group_id: string;
+          created_at: string;
+          group_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_group_id: string;
+          created_at?: string;
+          group_id: string;
+        };
+        Update: {
+          company_group_id?: string;
+          created_at?: string;
+          group_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'admin_group_company_groups_company_group_id_fkey';
+            columns: ['company_group_id'];
+            isOneToOne: false;
+            referencedRelation: 'company_groups';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'admin_group_company_groups_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'admin_groups';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       admin_group_members: {
         Row: {
           created_at: string;
@@ -260,6 +428,7 @@ export type Database = {
           id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           group_id: string;
@@ -294,6 +463,7 @@ export type Database = {
           scope: string;
           topic_key: string | null;
         };
+        ComputedFields: never;
         Insert: {
           can_edit?: boolean;
           can_execute?: boolean;
@@ -333,6 +503,7 @@ export type Database = {
           group_id: string;
           id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           department_id: string;
@@ -364,33 +535,48 @@ export type Database = {
       };
       admin_groups: {
         Row: {
+          admin_scope: string;
           created_at: string;
           description: string | null;
           id: string;
           is_active: boolean;
           is_super_admin: boolean;
+          job_position_id: string | null;
           name: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
+          admin_scope?: string;
           created_at?: string;
           description?: string | null;
           id?: string;
           is_active?: boolean;
           is_super_admin?: boolean;
+          job_position_id?: string | null;
           name: string;
           updated_at?: string;
         };
         Update: {
+          admin_scope?: string;
           created_at?: string;
           description?: string | null;
           id?: string;
           is_active?: boolean;
           is_super_admin?: boolean;
+          job_position_id?: string | null;
           name?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'admin_groups_job_position_id_fkey';
+            columns: ['job_position_id'];
+            isOneToOne: false;
+            referencedRelation: 'job_positions';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       admin_notification_preferences: {
         Row: {
@@ -401,6 +587,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -434,6 +621,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           archived_at?: string | null;
           company_id?: string | null;
@@ -480,11 +668,12 @@ export type Database = {
           created_at: string;
           id: string;
           latency_ms: number | null;
-          metadata: Json;
+          metadata: NonNullable<Json>;
           model: string | null;
           prompt_tokens: number | null;
           role: string;
         };
+        ComputedFields: never;
         Insert: {
           completion_tokens?: number | null;
           content: string;
@@ -492,7 +681,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           latency_ms?: number | null;
-          metadata?: Json;
+          metadata?: NonNullable<Json>;
           model?: string | null;
           prompt_tokens?: number | null;
           role: string;
@@ -504,7 +693,7 @@ export type Database = {
           created_at?: string;
           id?: string;
           latency_ms?: number | null;
-          metadata?: Json;
+          metadata?: NonNullable<Json>;
           model?: string | null;
           prompt_tokens?: number | null;
           role?: string;
@@ -526,6 +715,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           daily_digest?: boolean;
           last_digest_on?: string | null;
@@ -549,6 +739,7 @@ export type Database = {
           text: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -573,6 +764,7 @@ export type Database = {
           id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -592,6 +784,7 @@ export type Database = {
           emoji: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           appreciation_id: string;
           created_at?: string;
@@ -625,6 +818,7 @@ export type Database = {
           recipient_id: string;
           sender_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           company_id: string;
           created_at?: string;
@@ -671,6 +865,7 @@ export type Database = {
           id: string;
           phone_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           assignment_id: string;
           created_at?: string;
@@ -738,6 +933,7 @@ export type Database = {
           status: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           assigned_date?: string;
           company_id: string;
@@ -792,6 +988,7 @@ export type Database = {
           old_response: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           action: string;
           changed_at?: string;
@@ -824,6 +1021,7 @@ export type Database = {
           response: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           event_id: string;
           response?: string;
@@ -865,6 +1063,7 @@ export type Database = {
           updated_at: string;
           visibility: string;
         };
+        ComputedFields: never;
         Insert: {
           all_day?: boolean;
           color?: string;
@@ -927,6 +1126,7 @@ export type Database = {
           event_id: string;
           occurrence_start: string;
         };
+        ComputedFields: never;
         Insert: {
           event_id: string;
           occurrence_start: string;
@@ -945,6 +1145,37 @@ export type Database = {
           },
         ];
       };
+      capability_catalog: {
+        Row: {
+          capability: string;
+          description: string;
+          grantable: boolean;
+          kind: string;
+          min_role: string;
+          module: string;
+          sensitive: boolean;
+        };
+        ComputedFields: never;
+        Insert: {
+          capability: string;
+          description: string;
+          grantable?: boolean;
+          kind: string;
+          min_role: string;
+          module: string;
+          sensitive?: boolean;
+        };
+        Update: {
+          capability?: string;
+          description?: string;
+          grantable?: boolean;
+          kind?: string;
+          min_role?: string;
+          module?: string;
+          sensitive?: boolean;
+        };
+        Relationships: [];
+      };
       chat_conversations: {
         Row: {
           avatar_path: string | null;
@@ -960,6 +1191,7 @@ export type Database = {
           last_message_id: string | null;
           title: string | null;
         };
+        ComputedFields: never;
         Insert: {
           avatar_path?: string | null;
           company_id: string;
@@ -1014,6 +1246,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           conversation_id: string;
           is_archived?: boolean;
@@ -1048,6 +1281,7 @@ export type Database = {
           role: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           conversation_id: string;
           joined_at?: string;
@@ -1072,6 +1306,39 @@ export type Database = {
           },
         ];
       };
+      chat_message_transcripts: {
+        Row: {
+          created_at: string;
+          message_id: string;
+          model: string | null;
+          requested_by: string | null;
+          text: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          message_id: string;
+          model?: string | null;
+          requested_by?: string | null;
+          text: string;
+        };
+        Update: {
+          created_at?: string;
+          message_id?: string;
+          model?: string | null;
+          requested_by?: string | null;
+          text?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'chat_message_transcripts_message_id_fkey';
+            columns: ['message_id'];
+            isOneToOne: true;
+            referencedRelation: 'chat_messages';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       chat_messages: {
         Row: {
           attachment_mime: string | null;
@@ -1090,6 +1357,7 @@ export type Database = {
           reply_to_id: string | null;
           sender_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           attachment_mime?: string | null;
           attachment_name?: string | null;
@@ -1149,6 +1417,7 @@ export type Database = {
           message_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           conversation_id: string;
           created_at?: string;
@@ -1195,10 +1464,14 @@ export type Database = {
           nif: string;
           notes: string | null;
           phone: string | null;
+          plan: string | null;
           postal_code: string | null;
           primavera_company: string | null;
+          registered_at: string | null;
+          status: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           city?: string | null;
@@ -1213,8 +1486,11 @@ export type Database = {
           nif: string;
           notes?: string | null;
           phone?: string | null;
+          plan?: string | null;
           postal_code?: string | null;
           primavera_company?: string | null;
+          registered_at?: string | null;
+          status?: string;
           updated_at?: string;
         };
         Update: {
@@ -1231,8 +1507,11 @@ export type Database = {
           nif?: string;
           notes?: string | null;
           phone?: string | null;
+          plan?: string | null;
           postal_code?: string | null;
           primavera_company?: string | null;
+          registered_at?: string | null;
+          status?: string;
           updated_at?: string;
         };
         Relationships: [
@@ -1245,12 +1524,662 @@ export type Database = {
           },
         ];
       };
+      company_group_members: {
+        Row: {
+          company_id: string;
+          group_id: string;
+          joined_at: string;
+          left_at: string | null;
+          origin: string;
+          status: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          group_id: string;
+          joined_at?: string;
+          left_at?: string | null;
+          origin?: string;
+          status?: string;
+        };
+        Update: {
+          company_id?: string;
+          group_id?: string;
+          joined_at?: string;
+          left_at?: string | null;
+          origin?: string;
+          status?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_group_members_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'company_group_members_group_id_fkey';
+            columns: ['group_id'];
+            isOneToOne: false;
+            referencedRelation: 'company_groups';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      company_groups: {
+        Row: {
+          created_at: string;
+          created_by_company_id: string | null;
+          default_capabilities: string[];
+          id: string;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by_company_id?: string | null;
+          default_capabilities?: string[];
+          id?: string;
+          name: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by_company_id?: string | null;
+          default_capabilities?: string[];
+          id?: string;
+          name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_groups_created_by_company_id_fkey';
+            columns: ['created_by_company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      company_join_requests: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          decision_note: string | null;
+          expires_at: string;
+          id: string;
+          proposed: NonNullable<Json>;
+          requested_by: string;
+          requester_company_id: string;
+          status: string;
+          target_company_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          expires_at?: string;
+          id?: string;
+          proposed?: NonNullable<Json>;
+          requested_by: string;
+          requester_company_id: string;
+          status?: string;
+          target_company_id: string;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          decision_note?: string | null;
+          expires_at?: string;
+          id?: string;
+          proposed?: NonNullable<Json>;
+          requested_by?: string;
+          requester_company_id?: string;
+          status?: string;
+          target_company_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_join_requests_requester_company_id_fkey';
+            columns: ['requester_company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'company_join_requests_target_company_id_fkey';
+            columns: ['target_company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      company_memberships: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          created_by: string | null;
+          employee_id: string | null;
+          id: string;
+          origin: string;
+          removed_at: string | null;
+          role: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          employee_id?: string | null;
+          id?: string;
+          origin: string;
+          removed_at?: string | null;
+          role: string;
+          status?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          employee_id?: string | null;
+          id?: string;
+          origin?: string;
+          removed_at?: string | null;
+          role?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_memberships_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'company_memberships_employee_id_fkey';
+            columns: ['employee_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      company_share_codes: {
+        Row: {
+          company_id: string;
+          rotated_at: string;
+          share_code: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          rotated_at?: string;
+          share_code: string;
+        };
+        Update: {
+          company_id?: string;
+          rotated_at?: string;
+          share_code?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_share_codes_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: true;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      company_shares: {
+        Row: {
+          approved_at: string | null;
+          approved_by: string | null;
+          capability: string;
+          created_at: string;
+          grantee_company_id: string;
+          id: string;
+          legacy_confirmed_at: string | null;
+          legacy_due_at: string | null;
+          origin: string;
+          owner_company_id: string;
+          request_id: string | null;
+          revoke_reason: string | null;
+          revoked_at: string | null;
+          revoked_by: string | null;
+          status: string;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          capability: string;
+          created_at?: string;
+          grantee_company_id: string;
+          id?: string;
+          legacy_confirmed_at?: string | null;
+          legacy_due_at?: string | null;
+          origin?: string;
+          owner_company_id: string;
+          request_id?: string | null;
+          revoke_reason?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Update: {
+          approved_at?: string | null;
+          approved_by?: string | null;
+          capability?: string;
+          created_at?: string;
+          grantee_company_id?: string;
+          id?: string;
+          legacy_confirmed_at?: string | null;
+          legacy_due_at?: string | null;
+          origin?: string;
+          owner_company_id?: string;
+          request_id?: string | null;
+          revoke_reason?: string | null;
+          revoked_at?: string | null;
+          revoked_by?: string | null;
+          status?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'company_shares_capability_fkey';
+            columns: ['capability'];
+            isOneToOne: false;
+            referencedRelation: 'capability_catalog';
+            referencedColumns: ['capability'];
+          },
+          {
+            foreignKeyName: 'company_shares_grantee_company_id_fkey';
+            columns: ['grantee_company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'company_shares_owner_company_id_fkey';
+            columns: ['owner_company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'company_shares_request_id_fkey';
+            columns: ['request_id'];
+            isOneToOne: false;
+            referencedRelation: 'company_join_requests';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      cross_company_audit: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
+      cross_company_audit_202611: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
+      cross_company_audit_202612: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
+      cross_company_audit_202701: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
+      cross_company_audit_202702: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
+      cross_company_audit_202703: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
+      cross_company_audit_default: {
+        Row: {
+          action: string;
+          actor_company_id: string | null;
+          actor_user_id: string | null;
+          at: string;
+          capability: string | null;
+          id: number;
+          ip: unknown;
+          owner_company_id: string | null;
+          request_id: string | null;
+          resource_id: string | null;
+          resource_type: string | null;
+          share_id: string | null;
+          support_grant_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          action: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Update: {
+          action?: string;
+          actor_company_id?: string | null;
+          actor_user_id?: string | null;
+          at?: string;
+          capability?: string | null;
+          id?: number;
+          ip?: unknown;
+          owner_company_id?: string | null;
+          request_id?: string | null;
+          resource_id?: string | null;
+          resource_type?: string | null;
+          share_id?: string | null;
+          support_grant_id?: string | null;
+        };
+        Relationships: [];
+      };
       departments: {
         Row: {
           created_at: string;
           id: string;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -1276,6 +2205,7 @@ export type Database = {
           source: string;
           uploaded_by: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -1317,6 +2247,7 @@ export type Database = {
           employee_id: string;
           id: string;
         };
+        ComputedFields: never;
         Insert: {
           access_id: string;
           created_at?: string;
@@ -1351,73 +2282,74 @@ export type Database = {
           category: string | null;
           created_at: string;
           description: string | null;
+          document_number: string | null;
           employee_id: string;
+          expiry_date: string | null;
           file_name: string;
           file_path: string;
           file_size: number;
           id: string;
+          is_current: boolean;
+          issue_date: string | null;
           mime_type: string;
+          period_month: string | null;
+          replaces_document_id: string | null;
+          review_notes: string | null;
+          reviewed_at: string | null;
+          reviewed_by: string | null;
+          status: string;
           uploaded_by: string;
           uploaded_by_name: string | null;
           uploaded_by_role: string | null;
-          status: string;
-          document_number: string | null;
-          issue_date: string | null;
-          expiry_date: string | null;
-          period_month: string | null;
-          is_current: boolean;
-          reviewed_by: string | null;
-          reviewed_at: string | null;
-          review_notes: string | null;
-          replaces_document_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           category?: string | null;
           created_at?: string;
           description?: string | null;
+          document_number?: string | null;
           employee_id: string;
+          expiry_date?: string | null;
           file_name: string;
           file_path: string;
           file_size: number;
           id?: string;
+          is_current?: boolean;
+          issue_date?: string | null;
           mime_type: string;
+          period_month?: string | null;
+          replaces_document_id?: string | null;
+          review_notes?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
           uploaded_by: string;
           uploaded_by_name?: string | null;
           uploaded_by_role?: string | null;
-          status?: string;
-          document_number?: string | null;
-          issue_date?: string | null;
-          expiry_date?: string | null;
-          period_month?: string | null;
-          is_current?: boolean;
-          reviewed_by?: string | null;
-          reviewed_at?: string | null;
-          review_notes?: string | null;
-          replaces_document_id?: string | null;
         };
         Update: {
           category?: string | null;
           created_at?: string;
           description?: string | null;
+          document_number?: string | null;
           employee_id?: string;
+          expiry_date?: string | null;
           file_name?: string;
           file_path?: string;
           file_size?: number;
           id?: string;
+          is_current?: boolean;
+          issue_date?: string | null;
           mime_type?: string;
+          period_month?: string | null;
+          replaces_document_id?: string | null;
+          review_notes?: string | null;
+          reviewed_at?: string | null;
+          reviewed_by?: string | null;
+          status?: string;
           uploaded_by?: string;
           uploaded_by_name?: string | null;
           uploaded_by_role?: string | null;
-          status?: string;
-          document_number?: string | null;
-          issue_date?: string | null;
-          expiry_date?: string | null;
-          period_month?: string | null;
-          is_current?: boolean;
-          reviewed_by?: string | null;
-          reviewed_at?: string | null;
-          review_notes?: string | null;
-          replaces_document_id?: string | null;
         };
         Relationships: [
           {
@@ -1429,10 +2361,47 @@ export type Database = {
           },
         ];
       };
+      employee_extra_positions: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          employee_id: string;
+          position_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          employee_id: string;
+          position_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          employee_id?: string;
+          position_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'employee_extra_positions_employee_id_fkey';
+            columns: ['employee_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'employee_extra_positions_position_id_fkey';
+            columns: ['position_id'];
+            isOneToOne: false;
+            referencedRelation: 'job_positions';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       employee_monthly_finances: {
         Row: {
           created_at: string;
-          discount_items: unknown;
+          discount_items: NonNullable<Json>;
           employee_id: string;
           id: string;
           km_extras: number;
@@ -1446,9 +2415,10 @@ export type Database = {
           valor_subsidio_alimentacao: number;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
-          discount_items?: unknown;
+          discount_items?: NonNullable<Json>;
           employee_id: string;
           id?: string;
           km_extras?: number;
@@ -1464,7 +2434,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
-          discount_items?: unknown;
+          discount_items?: NonNullable<Json>;
           employee_id?: string;
           id?: string;
           km_extras?: number;
@@ -1499,6 +2469,7 @@ export type Database = {
           used_days: number;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           employee_id: string;
@@ -1563,6 +2534,7 @@ export type Database = {
           updated_at: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           admin_user_id?: string | null;
@@ -1660,6 +2632,7 @@ export type Database = {
           id: string;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           icon?: string | null;
@@ -1682,6 +2655,7 @@ export type Database = {
           company_id: string;
           created_at: string | null;
           employee_id: string | null;
+          equipment_number: number;
           id: string;
           invoice_url: string | null;
           model: string | null;
@@ -1691,6 +2665,7 @@ export type Database = {
           status: string;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           brand: string;
           category_id?: string | null;
@@ -1698,6 +2673,7 @@ export type Database = {
           company_id: string;
           created_at?: string | null;
           employee_id?: string | null;
+          equipment_number?: number;
           id?: string;
           invoice_url?: string | null;
           model?: string | null;
@@ -1714,6 +2690,7 @@ export type Database = {
           company_id?: string;
           created_at?: string | null;
           employee_id?: string | null;
+          equipment_number?: number;
           id?: string;
           invoice_url?: string | null;
           model?: string | null;
@@ -1758,6 +2735,7 @@ export type Database = {
           parent_id: string | null;
           post_id: string;
         };
+        ComputedFields: never;
         Insert: {
           author_id?: string | null;
           body: string;
@@ -1780,6 +2758,13 @@ export type Database = {
         };
         Relationships: [
           {
+            foreignKeyName: 'feed_comments_parent_id_fkey';
+            columns: ['parent_id'];
+            isOneToOne: false;
+            referencedRelation: 'feed_comments';
+            referencedColumns: ['id'];
+          },
+          {
             foreignKeyName: 'feed_comments_post_id_fkey';
             columns: ['post_id'];
             isOneToOne: false;
@@ -1790,7 +2775,7 @@ export type Database = {
       };
       feed_posts: {
         Row: {
-          attachments: Json;
+          attachments: NonNullable<Json>;
           audience: string;
           author_id: string | null;
           body: string | null;
@@ -1800,10 +2785,14 @@ export type Database = {
           department: string | null;
           edited_at: string | null;
           id: string;
+          kind: string;
           mentions: string[];
+          subject_day: string | null;
+          subject_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
-          attachments?: Json;
+          attachments?: NonNullable<Json>;
           audience?: string;
           author_id?: string | null;
           body?: string | null;
@@ -1813,10 +2802,13 @@ export type Database = {
           department?: string | null;
           edited_at?: string | null;
           id?: string;
+          kind?: string;
           mentions?: string[];
+          subject_day?: string | null;
+          subject_id?: string | null;
         };
         Update: {
-          attachments?: Json;
+          attachments?: NonNullable<Json>;
           audience?: string;
           author_id?: string | null;
           body?: string | null;
@@ -1826,7 +2818,10 @@ export type Database = {
           department?: string | null;
           edited_at?: string | null;
           id?: string;
+          kind?: string;
           mentions?: string[];
+          subject_day?: string | null;
+          subject_id?: string | null;
         };
         Relationships: [
           {
@@ -1845,6 +2840,7 @@ export type Database = {
           post_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           emoji: string;
@@ -1867,6 +2863,68 @@ export type Database = {
           },
         ];
       };
+      feed_seen: {
+        Row: {
+          seen_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          seen_at?: string;
+          user_id: string;
+        };
+        Update: {
+          seen_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      file_delete_requests: {
+        Row: {
+          created_at: string;
+          decided_at: string | null;
+          decided_by: string | null;
+          entry_type: string;
+          error: string | null;
+          id: string;
+          name: string;
+          path: string;
+          requested_by: string;
+          requester_name: string | null;
+          status: string;
+          trash_path: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          entry_type: string;
+          error?: string | null;
+          id?: string;
+          name: string;
+          path: string;
+          requested_by: string;
+          requester_name?: string | null;
+          status?: string;
+          trash_path?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          decided_at?: string | null;
+          decided_by?: string | null;
+          entry_type?: string;
+          error?: string | null;
+          id?: string;
+          name?: string;
+          path?: string;
+          requested_by?: string;
+          requester_name?: string | null;
+          status?: string;
+          trash_path?: string | null;
+        };
+        Relationships: [];
+      };
       folder_assignments: {
         Row: {
           created_at: string;
@@ -1877,6 +2935,7 @@ export type Database = {
           path: string;
           permission: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -1905,6 +2964,33 @@ export type Database = {
           },
         ];
       };
+      health_reminders_sent: {
+        Row: {
+          checkup_date: string;
+          employee_id: string;
+          sent_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          checkup_date: string;
+          employee_id: string;
+          sent_at?: string;
+        };
+        Update: {
+          checkup_date?: string;
+          employee_id?: string;
+          sent_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'health_reminders_sent_employee_id_fkey';
+            columns: ['employee_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       holidays: {
         Row: {
           created_at: string;
@@ -1914,6 +3000,7 @@ export type Database = {
           name: string;
           year: number;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           date: string;
@@ -1935,20 +3022,32 @@ export type Database = {
       job_positions: {
         Row: {
           created_at: string;
+          department_id: string | null;
           id: string;
           name: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
+          department_id?: string | null;
           id?: string;
           name: string;
         };
         Update: {
           created_at?: string;
+          department_id?: string | null;
           id?: string;
           name?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'job_positions_department_id_fkey';
+            columns: ['department_id'];
+            isOneToOne: false;
+            referencedRelation: 'departments';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       legal_agenda_events: {
         Row: {
@@ -1958,6 +3057,7 @@ export type Database = {
           id: string;
           title: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -1985,6 +3085,7 @@ export type Database = {
           id: string;
           invoice_date: string | null;
         };
+        ComputedFields: never;
         Insert: {
           client_id?: string | null;
           content_type?: string | null;
@@ -2046,6 +3147,7 @@ export type Database = {
           tvde_license_validity: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           city?: string | null;
@@ -2126,6 +3228,7 @@ export type Database = {
           installment_number: number;
           status: string | null;
         };
+        ComputedFields: never;
         Insert: {
           amount?: number;
           client_id?: string | null;
@@ -2163,6 +3266,7 @@ export type Database = {
           signature: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           account_id: string;
           color?: string | null;
@@ -2189,113 +3293,25 @@ export type Database = {
           },
         ];
       };
-      mail_contacts: {
-        Row: {
-          email: string;
-          last_used_at: string;
-          name: string | null;
-          user_id: string;
-          uses: number;
-        };
-        Insert: {
-          email: string;
-          last_used_at?: string;
-          name?: string | null;
-          user_id: string;
-          uses?: number;
-        };
-        Update: {
-          email?: string;
-          last_used_at?: string;
-          name?: string | null;
-          user_id?: string;
-          uses?: number;
-        };
-        Relationships: [];
-      };
-      mail_contact_lists: {
-        Row: {
-          created_at: string;
-          id: string;
-          members: Json;
-          name: string;
-          user_id: string;
-        };
-        Insert: {
-          created_at?: string;
-          id?: string;
-          members?: Json;
-          name: string;
-          user_id: string;
-        };
-        Update: {
-          created_at?: string;
-          id?: string;
-          members?: Json;
-          name?: string;
-          user_id?: string;
-        };
-        Relationships: [];
-      };
-      mail_signatures: {
-        Row: {
-          account_id: string;
-          created_at: string;
-          html: string;
-          id: string;
-          is_default: boolean;
-          name: string;
-          position: number;
-          user_id: string;
-        };
-        Insert: {
-          account_id: string;
-          created_at?: string;
-          html: string;
-          id?: string;
-          is_default?: boolean;
-          name: string;
-          position?: number;
-          user_id: string;
-        };
-        Update: {
-          account_id?: string;
-          created_at?: string;
-          html?: string;
-          id?: string;
-          is_default?: boolean;
-          name?: string;
-          position?: number;
-          user_id?: string;
-        };
-        Relationships: [
-          {
-            foreignKeyName: 'mail_signatures_account_id_fkey';
-            columns: ['account_id'];
-            isOneToOne: false;
-            referencedRelation: 'mail_accounts';
-            referencedColumns: ['id'];
-          },
-        ];
-      };
       mail_account_order: {
         Row: {
-          label: string | null;
           account_id: string;
+          label: string | null;
           position: number;
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
-          label?: string | null;
           account_id: string;
+          label?: string | null;
           position: number;
           updated_at?: string;
           user_id: string;
         };
         Update: {
-          label?: string | null;
           account_id?: string;
+          label?: string | null;
           position?: number;
           updated_at?: string;
           user_id?: string;
@@ -2337,6 +3353,7 @@ export type Database = {
           updated_at: string;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           access_id?: string | null;
           auth_method: string;
@@ -2406,86 +3423,776 @@ export type Database = {
           },
         ];
       };
-      mail_oauth_states: {
+      mail_app_users: {
         Row: {
-          code_verifier: string;
+          company_id: string | null;
           created_at: string;
-          mail_provider: string;
-          oauth_provider: string;
-          redirect_to: string;
-          state: string;
+          disabled_at: string | null;
+          last_login_at: string | null;
+          mailbox: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
-          code_verifier: string;
+          company_id?: string | null;
           created_at?: string;
-          mail_provider: string;
-          oauth_provider: string;
-          redirect_to: string;
-          state: string;
+          disabled_at?: string | null;
+          last_login_at?: string | null;
+          mailbox: string;
           user_id: string;
         };
         Update: {
-          code_verifier?: string;
+          company_id?: string | null;
           created_at?: string;
-          mail_provider?: string;
-          oauth_provider?: string;
-          redirect_to?: string;
-          state?: string;
+          disabled_at?: string | null;
+          last_login_at?: string | null;
+          mailbox?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_app_users_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_cache_state: {
+        Row: {
+          account_id: string;
+          done: boolean;
+          page_token: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          done?: boolean;
+          page_token?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          account_id?: string;
+          done?: boolean;
+          page_token?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_cache_state_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: true;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_contact_lists: {
+        Row: {
+          created_at: string;
+          id: string;
+          members: NonNullable<Json>;
+          name: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          members?: NonNullable<Json>;
+          name: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          members?: NonNullable<Json>;
+          name?: string;
           user_id?: string;
         };
         Relationships: [];
       };
-      marketing_emails: {
+      mail_contacts: {
         Row: {
-          id: string;
-          subject: string;
-          message: string;
-          sender: string;
-          cc_emails: string[] | null;
-          recipients_count: number;
-          requested_count: number | null;
-          failed_emails: string[];
-          audience_label: string | null;
-          published_in_app: boolean;
-          attachments_metadata: Json | null;
-          company_id: string | null;
-          created_by: string;
-          created_at: string;
+          email: string;
+          last_used_at: string;
+          name: string | null;
+          user_id: string;
+          uses: number;
         };
+        ComputedFields: never;
         Insert: {
-          id?: string;
-          subject: string;
-          message: string;
-          sender: string;
-          cc_emails?: string[] | null;
-          recipients_count: number;
-          requested_count?: number | null;
-          failed_emails?: string[];
-          audience_label?: string | null;
-          published_in_app?: boolean;
-          attachments_metadata?: Json | null;
-          company_id?: string | null;
-          created_by: string;
-          created_at?: string;
+          email: string;
+          last_used_at?: string;
+          name?: string | null;
+          user_id: string;
+          uses?: number;
         };
         Update: {
-          id?: string;
-          subject?: string;
-          message?: string;
-          sender?: string;
-          cc_emails?: string[] | null;
-          recipients_count?: number;
-          requested_count?: number | null;
-          failed_emails?: string[];
-          audience_label?: string | null;
-          published_in_app?: boolean;
-          attachments_metadata?: Json | null;
-          company_id?: string | null;
-          created_by?: string;
-          created_at?: string;
+          email?: string;
+          last_used_at?: string;
+          name?: string | null;
+          user_id?: string;
+          uses?: number;
         };
         Relationships: [];
+      };
+      mail_draft_meta: {
+        Row: {
+          account_id: string;
+          created_at: string;
+          draft_id: string;
+          meta: NonNullable<Json>;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          created_at?: string;
+          draft_id: string;
+          meta?: NonNullable<Json>;
+          user_id?: string;
+        };
+        Update: {
+          account_id?: string;
+          created_at?: string;
+          draft_id?: string;
+          meta?: NonNullable<Json>;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_draft_meta_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_forwarded: {
+        Row: {
+          account_id: string;
+          forwarded_at: string;
+          forwarded_by: string | null;
+          message_key: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          forwarded_at?: string;
+          forwarded_by?: string | null;
+          message_key: string;
+        };
+        Update: {
+          account_id?: string;
+          forwarded_at?: string;
+          forwarded_by?: string | null;
+          message_key?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_forwarded_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_labels: {
+        Row: {
+          account_id: string;
+          color: string;
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          name: string;
+          on_apply: NonNullable<Json>;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          color?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name: string;
+          on_apply?: NonNullable<Json>;
+        };
+        Update: {
+          account_id?: string;
+          color?: string;
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name?: string;
+          on_apply?: NonNullable<Json>;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_labels_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_login_attempts: {
+        Row: {
+          created_at: string;
+          id: number;
+          ip: string | null;
+          mailbox: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: never;
+          ip?: string | null;
+          mailbox?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          ip?: string | null;
+          mailbox?: string | null;
+        };
+        Relationships: [];
+      };
+      mail_login_codes: {
+        Row: {
+          code: string;
+          created_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          code: string;
+          created_at?: string;
+          user_id: string;
+        };
+        Update: {
+          code?: string;
+          created_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      mail_message_labels: {
+        Row: {
+          account_id: string;
+          created_at: string;
+          created_by: string | null;
+          label_id: string;
+          message_key: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          label_id: string;
+          message_key: string;
+        };
+        Update: {
+          account_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          label_id?: string;
+          message_key?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_message_labels_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'mail_message_labels_label_id_fkey';
+            columns: ['label_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_labels';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_oauth_states: {
+        Row: {
+          code_verifier: string;
+          created_at: string;
+          login: boolean;
+          mail_provider: string;
+          oauth_provider: string;
+          redirect_to: string;
+          state: string;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          code_verifier: string;
+          created_at?: string;
+          login?: boolean;
+          mail_provider: string;
+          oauth_provider: string;
+          redirect_to: string;
+          state: string;
+          user_id?: string | null;
+        };
+        Update: {
+          code_verifier?: string;
+          created_at?: string;
+          login?: boolean;
+          mail_provider?: string;
+          oauth_provider?: string;
+          redirect_to?: string;
+          state?: string;
+          user_id?: string | null;
+        };
+        Relationships: [];
+      };
+      mail_outbox: {
+        Row: {
+          account_id: string;
+          attempts: number;
+          created_at: string;
+          id: string;
+          last_error: string | null;
+          payload: Json | null;
+          sent_at: string | null;
+          status: string;
+          subject: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          attempts?: number;
+          created_at?: string;
+          id?: string;
+          last_error?: string | null;
+          payload?: Json | null;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          account_id?: string;
+          attempts?: number;
+          created_at?: string;
+          id?: string;
+          last_error?: string | null;
+          payload?: Json | null;
+          sent_at?: string | null;
+          status?: string;
+          subject?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_outbox_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_posto_boxes: {
+        Row: {
+          access_id: string;
+          created_at: string;
+          posto_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          access_id: string;
+          created_at?: string;
+          posto_id: string;
+        };
+        Update: {
+          access_id?: string;
+          created_at?: string;
+          posto_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_posto_boxes_access_id_fkey';
+            columns: ['access_id'];
+            isOneToOne: false;
+            referencedRelation: 'accesses';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'mail_posto_boxes_posto_id_fkey';
+            columns: ['posto_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_postos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_posto_invites: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          expires_at: string;
+          id: string;
+          posto_id: string;
+          token_hash: string;
+          used_at: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          expires_at: string;
+          id?: string;
+          posto_id: string;
+          token_hash: string;
+          used_at?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          expires_at?: string;
+          id?: string;
+          posto_id?: string;
+          token_hash?: string;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_posto_invites_posto_id_fkey';
+            columns: ['posto_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_postos';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_postos: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          id: string;
+          name: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          id?: string;
+          name?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      mail_rule_hits: {
+        Row: {
+          created_at: string;
+          message_key: string;
+          rule_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          message_key: string;
+          rule_id: string;
+        };
+        Update: {
+          created_at?: string;
+          message_key?: string;
+          rule_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_rule_hits_rule_id_fkey';
+            columns: ['rule_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_rules';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_rules: {
+        Row: {
+          account_id: string;
+          created_at: string;
+          created_by: string | null;
+          folder_id: string | null;
+          folder_name: string | null;
+          from_contains: string | null;
+          id: string;
+          is_active: boolean;
+          keyword: string | null;
+          label_ids: string[];
+          last_error: string | null;
+          mark_read: boolean;
+          name: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          created_at?: string;
+          created_by?: string | null;
+          folder_id?: string | null;
+          folder_name?: string | null;
+          from_contains?: string | null;
+          id?: string;
+          is_active?: boolean;
+          keyword?: string | null;
+          label_ids?: string[];
+          last_error?: string | null;
+          mark_read?: boolean;
+          name?: string;
+        };
+        Update: {
+          account_id?: string;
+          created_at?: string;
+          created_by?: string | null;
+          folder_id?: string | null;
+          folder_name?: string | null;
+          from_contains?: string | null;
+          id?: string;
+          is_active?: boolean;
+          keyword?: string | null;
+          label_ids?: string[];
+          last_error?: string | null;
+          mark_read?: boolean;
+          name?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_rules_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_send_log: {
+        Row: {
+          account_id: string;
+          attachments: number;
+          code: string | null;
+          created_at: string;
+          id: number;
+          message: string | null;
+          ms: number;
+          ok: boolean;
+          recipients: number;
+          user_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          attachments?: number;
+          code?: string | null;
+          created_at?: string;
+          id?: number;
+          message?: string | null;
+          ms?: number;
+          ok: boolean;
+          recipients?: number;
+          user_id?: string | null;
+        };
+        Update: {
+          account_id?: string;
+          attachments?: number;
+          code?: string | null;
+          created_at?: string;
+          id?: number;
+          message?: string | null;
+          ms?: number;
+          ok?: boolean;
+          recipients?: number;
+          user_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_send_log_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      mail_signatures: {
+        Row: {
+          account_id: string;
+          created_at: string;
+          html: string;
+          id: string;
+          is_default: boolean;
+          name: string;
+          position: number;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          created_at?: string;
+          html: string;
+          id?: string;
+          is_default?: boolean;
+          name: string;
+          position?: number;
+          user_id: string;
+        };
+        Update: {
+          account_id?: string;
+          created_at?: string;
+          html?: string;
+          id?: string;
+          is_default?: boolean;
+          name?: string;
+          position?: number;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'mail_signatures_account_id_fkey';
+            columns: ['account_id'];
+            isOneToOne: false;
+            referencedRelation: 'mail_accounts';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      marketing_emails: {
+        Row: {
+          attachments_metadata: Json | null;
+          audience_label: string | null;
+          cc_emails: string[] | null;
+          company_id: string | null;
+          created_at: string;
+          created_by: string;
+          failed_emails: string[];
+          id: string;
+          message: string;
+          published_in_app: boolean;
+          recipients_count: number;
+          requested_count: number | null;
+          sender: string;
+          subject: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          attachments_metadata?: Json | null;
+          audience_label?: string | null;
+          cc_emails?: string[] | null;
+          company_id?: string | null;
+          created_at?: string;
+          created_by: string;
+          failed_emails?: string[];
+          id?: string;
+          message: string;
+          published_in_app?: boolean;
+          recipients_count: number;
+          requested_count?: number | null;
+          sender: string;
+          subject: string;
+        };
+        Update: {
+          attachments_metadata?: Json | null;
+          audience_label?: string | null;
+          cc_emails?: string[] | null;
+          company_id?: string | null;
+          created_at?: string;
+          created_by?: string;
+          failed_emails?: string[];
+          id?: string;
+          message?: string;
+          published_in_app?: boolean;
+          recipients_count?: number;
+          requested_count?: number | null;
+          sender?: string;
+          subject?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'marketing_emails_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      module_flags: {
+        Row: {
+          changed_at: string | null;
+          changed_by: string | null;
+          enabled: boolean;
+          module: string;
+          note: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          changed_at?: string | null;
+          changed_by?: string | null;
+          enabled?: boolean;
+          module: string;
+          note?: string | null;
+        };
+        Update: {
+          changed_at?: string | null;
+          changed_by?: string | null;
+          enabled?: boolean;
+          module?: string;
+          note?: string | null;
+        };
+        Relationships: [];
+      };
+      notice_reactions: {
+        Row: {
+          created_at: string;
+          emoji: string;
+          notification_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          emoji: string;
+          notification_id: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          emoji?: string;
+          notification_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'notice_reactions_notification_id_fkey';
+            columns: ['notification_id'];
+            isOneToOne: false;
+            referencedRelation: 'notifications';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       notification_emails_absences: {
         Row: {
@@ -2495,6 +4202,7 @@ export type Database = {
           id: string;
           is_active: boolean;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -2519,6 +4227,7 @@ export type Database = {
           id: string;
           is_active: boolean;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -2544,6 +4253,7 @@ export type Database = {
           id: string;
           is_active: boolean;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -2570,34 +4280,30 @@ export type Database = {
           },
         ];
       };
-      notice_reactions: {
+      notification_emails_timeclock: {
         Row: {
           created_at: string;
-          emoji: string;
-          notification_id: string;
-          user_id: string;
+          created_by: string | null;
+          email: string;
+          id: string;
+          is_active: boolean;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
-          emoji: string;
-          notification_id: string;
-          user_id?: string;
+          created_by?: string | null;
+          email: string;
+          id?: string;
+          is_active?: boolean;
         };
         Update: {
           created_at?: string;
-          emoji?: string;
-          notification_id?: string;
-          user_id?: string;
+          created_by?: string | null;
+          email?: string;
+          id?: string;
+          is_active?: boolean;
         };
-        Relationships: [
-          {
-            foreignKeyName: 'notice_reactions_notification_id_fkey';
-            columns: ['notification_id'];
-            isOneToOne: false;
-            referencedRelation: 'notifications';
-            referencedColumns: ['id'];
-          },
-        ];
+        Relationships: [];
       };
       notification_reads: {
         Row: {
@@ -2606,6 +4312,7 @@ export type Database = {
           notification_id: string;
           read_at: string;
         };
+        ComputedFields: never;
         Insert: {
           employee_id: string;
           id?: string;
@@ -2635,46 +4342,6 @@ export type Database = {
           },
         ];
       };
-      notification_emails_timeclock: {
-        Row: {
-          created_at: string;
-
-          created_by: string | null;
-
-          email: string;
-
-          id: string;
-
-          is_active: boolean;
-        };
-
-        Insert: {
-          created_at?: string;
-
-          created_by?: string | null;
-
-          email: string;
-
-          id?: string;
-
-          is_active?: boolean;
-        };
-
-        Update: {
-          created_at?: string;
-
-          created_by?: string | null;
-
-          email?: string;
-
-          id?: string;
-
-          is_active?: boolean;
-        };
-
-        Relationships: [];
-      };
-
       notifications: {
         Row: {
           company_id: string | null;
@@ -2685,8 +4352,10 @@ export type Database = {
           id: string;
           is_active: boolean;
           message: string;
+          sender_name: string | null;
           title: string;
         };
+        ComputedFields: never;
         Insert: {
           company_id?: string | null;
           created_at?: string;
@@ -2696,6 +4365,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           message: string;
+          sender_name?: string | null;
           title: string;
         };
         Update: {
@@ -2707,6 +4377,7 @@ export type Database = {
           id?: string;
           is_active?: boolean;
           message?: string;
+          sender_name?: string | null;
           title?: string;
         };
         Relationships: [
@@ -2742,6 +4413,7 @@ export type Database = {
           puk_encrypted: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           company_id: string;
           created_at?: string;
@@ -2789,6 +4461,31 @@ export type Database = {
           },
         ];
       };
+      platform_admins: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          created_by: string | null;
+          mfa_required: boolean;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          mfa_required?: boolean;
+          user_id: string;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          created_by?: string | null;
+          mfa_required?: boolean;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       primavera_companies: {
         Row: {
           active: boolean;
@@ -2796,6 +4493,7 @@ export type Database = {
           name: string;
           synced_at: string;
         };
+        ComputedFields: never;
         Insert: {
           active?: boolean;
           code: string;
@@ -2810,6 +4508,85 @@ export type Database = {
         };
         Relationships: [];
       };
+      primavera_sync: {
+        Row: {
+          ambiente: string;
+          company_id: string | null;
+          created_at: string;
+          employee_id: string | null;
+          estado: string;
+          id: number;
+          lancado: Json | null;
+          mensagem: string | null;
+          no_primavera: Json | null;
+          pretendido: Json | null;
+          primavera_code: string | null;
+          primavera_company: string | null;
+          tipo: string;
+          tratado: boolean;
+          tratado_em: string | null;
+          tratado_por: string | null;
+          updated_at: string;
+          work_date: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ambiente?: string;
+          company_id?: string | null;
+          created_at?: string;
+          employee_id?: string | null;
+          estado: string;
+          id?: never;
+          lancado?: Json | null;
+          mensagem?: string | null;
+          no_primavera?: Json | null;
+          pretendido?: Json | null;
+          primavera_code?: string | null;
+          primavera_company?: string | null;
+          tipo: string;
+          tratado?: boolean;
+          tratado_em?: string | null;
+          tratado_por?: string | null;
+          updated_at?: string;
+          work_date?: string | null;
+        };
+        Update: {
+          ambiente?: string;
+          company_id?: string | null;
+          created_at?: string;
+          employee_id?: string | null;
+          estado?: string;
+          id?: never;
+          lancado?: Json | null;
+          mensagem?: string | null;
+          no_primavera?: Json | null;
+          pretendido?: Json | null;
+          primavera_code?: string | null;
+          primavera_company?: string | null;
+          tipo?: string;
+          tratado?: boolean;
+          tratado_em?: string | null;
+          tratado_por?: string | null;
+          updated_at?: string;
+          work_date?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'primavera_sync_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'primavera_sync_employee_id_fkey';
+            columns: ['employee_id'];
+            isOneToOne: false;
+            referencedRelation: 'employees';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       profiles: {
         Row: {
           avatar_url: string | null;
@@ -2821,6 +4598,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           avatar_url?: string | null;
           created_at?: string;
@@ -2843,6 +4621,56 @@ export type Database = {
         };
         Relationships: [];
       };
+      punch_reminders_sent: {
+        Row: {
+          day: string;
+          sent_at: string;
+          slot: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          day: string;
+          sent_at?: string;
+          slot: string;
+          user_id: string;
+        };
+        Update: {
+          day?: string;
+          sent_at?: string;
+          slot?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      push_issues: {
+        Row: {
+          created_at: string;
+          detail: string | null;
+          id: number;
+          state: string;
+          user_agent: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          detail?: string | null;
+          id?: never;
+          state: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          detail?: string | null;
+          id?: never;
+          state?: string;
+          user_agent?: string | null;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       push_subscriptions: {
         Row: {
           auth: string;
@@ -2853,6 +4681,7 @@ export type Database = {
           user_agent: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           auth: string;
           created_at?: string;
@@ -2891,6 +4720,7 @@ export type Database = {
           start_date: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           amount?: number;
           billing_cycle?: string;
@@ -2944,6 +4774,7 @@ export type Database = {
           used_at: string | null;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           expires_at?: string;
@@ -2962,6 +4793,28 @@ export type Database = {
         };
         Relationships: [];
       };
+      share_request_attempts: {
+        Row: {
+          at: string;
+          company_id: string | null;
+          id: number;
+          ip: unknown;
+        };
+        ComputedFields: never;
+        Insert: {
+          at?: string;
+          company_id?: string | null;
+          id?: never;
+          ip?: unknown;
+        };
+        Update: {
+          at?: string;
+          company_id?: string | null;
+          id?: never;
+          ip?: unknown;
+        };
+        Relationships: [];
+      };
       site_domains: {
         Row: {
           created_at: string | null;
@@ -2973,6 +4826,7 @@ export type Database = {
           start_date: string | null;
           updated_at: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string | null;
           domain_name: string;
@@ -2995,6 +4849,81 @@ export type Database = {
         };
         Relationships: [];
       };
+      support_access_grants: {
+        Row: {
+          company_id: string;
+          created_at: string;
+          expires_at: string;
+          granted_by: string;
+          id: string;
+          platform_admin_user_id: string;
+          reason: string;
+          revoked_at: string | null;
+          scope: string[];
+          starts_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          company_id: string;
+          created_at?: string;
+          expires_at: string;
+          granted_by: string;
+          id?: string;
+          platform_admin_user_id: string;
+          reason: string;
+          revoked_at?: string | null;
+          scope: string[];
+          starts_at?: string;
+        };
+        Update: {
+          company_id?: string;
+          created_at?: string;
+          expires_at?: string;
+          granted_by?: string;
+          id?: string;
+          platform_admin_user_id?: string;
+          reason?: string;
+          revoked_at?: string | null;
+          scope?: string[];
+          starts_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'support_access_grants_company_id_fkey';
+            columns: ['company_id'];
+            isOneToOne: false;
+            referencedRelation: 'companies';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
+      support_department_teams: {
+        Row: {
+          created_at: string;
+          department: string;
+          support_department_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          department: string;
+          support_department_id: string;
+        };
+        Update: {
+          created_at?: string;
+          department?: string;
+          support_department_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'support_department_teams_support_department_id_fkey';
+            columns: ['support_department_id'];
+            isOneToOne: false;
+            referencedRelation: 'support_departments';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       support_departments: {
         Row: {
           created_at: string;
@@ -3005,6 +4934,7 @@ export type Database = {
           sort_order: number;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           description?: string | null;
@@ -3036,6 +4966,7 @@ export type Database = {
           ticket_id: string;
           uploaded_by: string;
         };
+        ComputedFields: never;
         Insert: {
           content_type: string;
           created_at?: string;
@@ -3067,7 +4998,13 @@ export type Database = {
         ];
       };
       support_ticket_internal_notes: {
-        Row: { notes: string; ticket_id: string; updated_at: string; updated_by: string | null };
+        Row: {
+          notes: string;
+          ticket_id: string;
+          updated_at: string;
+          updated_by: string | null;
+        };
+        ComputedFields: never;
         Insert: {
           notes?: string;
           ticket_id: string;
@@ -3080,7 +5017,15 @@ export type Database = {
           updated_at?: string;
           updated_by?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'support_ticket_internal_notes_ticket_id_fkey';
+            columns: ['ticket_id'];
+            isOneToOne: true;
+            referencedRelation: 'support_tickets';
+            referencedColumns: ['id'];
+          },
+        ];
       };
       support_ticket_replies: {
         Row: {
@@ -3091,6 +5036,7 @@ export type Database = {
           ticket_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -3128,6 +5074,7 @@ export type Database = {
           sort_order: number;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           default_priority?: string;
@@ -3160,9 +5107,6 @@ export type Database = {
       };
       support_tickets: {
         Row: {
-          requester_email: string | null;
-          requester_name: string | null;
-          requester_user_id: string | null;
           admin_notes: string | null;
           company_id: string;
           created_at: string;
@@ -3171,16 +5115,17 @@ export type Database = {
           id: string;
           message: string;
           priority: string;
+          requester_email: string | null;
+          requester_name: string | null;
+          requester_user_id: string | null;
           resolved_at: string | null;
           resolved_by: string | null;
           status: string;
           subject: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
-          requester_email?: string | null;
-          requester_name?: string | null;
-          requester_user_id?: string | null;
           admin_notes?: string | null;
           company_id: string;
           created_at?: string;
@@ -3189,6 +5134,9 @@ export type Database = {
           id?: string;
           message: string;
           priority?: string;
+          requester_email?: string | null;
+          requester_name?: string | null;
+          requester_user_id?: string | null;
           resolved_at?: string | null;
           resolved_by?: string | null;
           status?: string;
@@ -3196,17 +5144,17 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
-          requester_email?: string | null;
-          requester_name?: string | null;
-          requester_user_id?: string | null;
           admin_notes?: string | null;
           company_id?: string;
           created_at?: string;
           department_id?: string | null;
-          employee_id?: string;
+          employee_id?: string | null;
           id?: string;
           message?: string;
           priority?: string;
+          requester_email?: string | null;
+          requester_name?: string | null;
+          requester_user_id?: string | null;
           resolved_at?: string | null;
           resolved_by?: string | null;
           status?: string;
@@ -3244,6 +5192,7 @@ export type Database = {
           updated_by: string | null;
           value: string;
         };
+        ComputedFields: never;
         Insert: {
           key: string;
           updated_at?: string;
@@ -3269,6 +5218,7 @@ export type Database = {
           task_id: string;
           uploaded_by: string | null;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -3308,6 +5258,7 @@ export type Database = {
           task_id: string;
           text: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           done?: boolean;
@@ -3342,6 +5293,7 @@ export type Database = {
           id: string;
           task_id: string;
         };
+        ComputedFields: never;
         Insert: {
           author_id?: string | null;
           body: string;
@@ -3371,6 +5323,7 @@ export type Database = {
           task_id: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           task_id: string;
           user_id: string;
@@ -3410,6 +5363,7 @@ export type Database = {
           title: string;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           assignee_id?: string | null;
           company_id: string;
@@ -3487,6 +5441,7 @@ export type Database = {
           user_agent: string | null;
           user_id: string | null;
         };
+        ComputedFields: never;
         Insert: {
           accuracy_m?: number | null;
           created_at?: string;
@@ -3552,73 +5507,43 @@ export type Database = {
       time_clock_config_history: {
         Row: {
           action: string;
-
           changed_at: string;
-
           changed_by: string | null;
-
           changed_by_name: string | null;
-
           changed_fields: string[];
-
           id: string;
-
           new_data: Json | null;
-
           old_data: Json | null;
-
           record_id: string;
-
           table_name: string;
         };
-
+        ComputedFields: never;
         Insert: {
           action: string;
-
           changed_at?: string;
-
           changed_by?: string | null;
-
           changed_by_name?: string | null;
-
           changed_fields?: string[];
-
           id?: string;
-
           new_data?: Json | null;
-
           old_data?: Json | null;
-
           record_id: string;
-
           table_name: string;
         };
-
         Update: {
           action?: string;
-
           changed_at?: string;
-
           changed_by?: string | null;
-
           changed_by_name?: string | null;
-
           changed_fields?: string[];
-
           id?: string;
-
           new_data?: Json | null;
-
           old_data?: Json | null;
-
           record_id?: string;
-
           table_name?: string;
         };
-
         Relationships: [];
       };
-
       time_clock_entries: {
         Row: {
           accuracy_m: number | null;
@@ -3629,14 +5554,15 @@ export type Database = {
           device_id: string | null;
           distance_m: number | null;
           employee_id: string;
+          employee_note: string | null;
           entry_type: string;
           flags: string[];
           id: string;
-          kind: string;
           ip_address: string | null;
           ip_city: string | null;
           ip_country: string | null;
           ip_is_proxy: boolean | null;
+          kind: string;
           latitude: number | null;
           location_id: string | null;
           longitude: number | null;
@@ -3649,8 +5575,8 @@ export type Database = {
           updated_by: string | null;
           user_agent: string | null;
           work_mode: string;
-          employee_note: string | null;
         };
+        ComputedFields: never;
         Insert: {
           accuracy_m?: number | null;
           address?: string | null;
@@ -3660,14 +5586,15 @@ export type Database = {
           device_id?: string | null;
           distance_m?: number | null;
           employee_id: string;
+          employee_note?: string | null;
           entry_type: string;
           flags?: string[];
           id?: string;
-          kind?: string;
           ip_address?: string | null;
           ip_city?: string | null;
           ip_country?: string | null;
           ip_is_proxy?: boolean | null;
+          kind?: string;
           latitude?: number | null;
           location_id?: string | null;
           longitude?: number | null;
@@ -3680,7 +5607,6 @@ export type Database = {
           updated_by?: string | null;
           user_agent?: string | null;
           work_mode?: string;
-          employee_note?: string | null;
         };
         Update: {
           accuracy_m?: number | null;
@@ -3691,14 +5617,15 @@ export type Database = {
           device_id?: string | null;
           distance_m?: number | null;
           employee_id?: string;
+          employee_note?: string | null;
           entry_type?: string;
           flags?: string[];
           id?: string;
-          kind?: string;
           ip_address?: string | null;
           ip_city?: string | null;
           ip_country?: string | null;
           ip_is_proxy?: boolean | null;
+          kind?: string;
           latitude?: number | null;
           location_id?: string | null;
           longitude?: number | null;
@@ -3711,7 +5638,6 @@ export type Database = {
           updated_by?: string | null;
           user_agent?: string | null;
           work_mode?: string;
-          employee_note?: string | null;
         };
         Relationships: [
           {
@@ -3758,6 +5684,7 @@ export type Database = {
           old_data: Json | null;
           reason: string | null;
         };
+        ComputedFields: never;
         Insert: {
           action: string;
           changed_at?: string;
@@ -3804,6 +5731,7 @@ export type Database = {
           trusted_ips: string[];
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           address?: string | null;
           allow_manual?: boolean;
@@ -3850,31 +5778,32 @@ export type Database = {
       };
       time_clock_settings: {
         Row: {
-          id: boolean;
+          absence_rules: NonNullable<Json>;
           daily_minutes: number;
-          workdays: number[];
-          absence_rules: Json;
+          id: boolean;
           starts_on: string;
-          updated_by: string | null;
           updated_at: string;
+          updated_by: string | null;
+          workdays: number[];
         };
+        ComputedFields: never;
         Insert: {
-          id?: boolean;
+          absence_rules?: NonNullable<Json>;
           daily_minutes?: number;
-          workdays?: number[];
-          absence_rules?: Json;
+          id?: boolean;
           starts_on?: string;
-          updated_by?: string | null;
           updated_at?: string;
+          updated_by?: string | null;
+          workdays?: number[];
         };
         Update: {
-          id?: boolean;
+          absence_rules?: NonNullable<Json>;
           daily_minutes?: number;
-          workdays?: number[];
-          absence_rules?: Json;
+          id?: boolean;
           starts_on?: string;
-          updated_by?: string | null;
           updated_at?: string;
+          updated_by?: string | null;
+          workdays?: number[];
         };
         Relationships: [];
       };
@@ -3893,6 +5822,7 @@ export type Database = {
           uid: string | null;
           updated_at: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           created_by?: string | null;
@@ -3943,6 +5873,7 @@ export type Database = {
           title: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           actor_id?: string | null;
           body?: string | null;
@@ -3973,6 +5904,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           avatar_path?: string | null;
           updated_at?: string;
@@ -3992,6 +5924,7 @@ export type Database = {
           role: Database['public']['Enums']['app_role'];
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           created_at?: string;
           id?: string;
@@ -4018,6 +5951,7 @@ export type Database = {
           updated_at: string;
           user_id: string;
         };
+        ComputedFields: never;
         Insert: {
           days?: number[];
           end_time: string;
@@ -4047,75 +5981,84 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      broadcast_sender: {
-        Args: Record<PropertyKey, never>;
-        Returns: Json;
-      };
-      broadcast_sender_name: {
-        Args: Record<PropertyKey, never>;
-        Returns: string;
-      };
-      broadcast_signatures: {
-        Args: Record<PropertyKey, never>;
+      absence_day_conflict: {
+        Args: { p_absence_id: string };
         Returns: {
-          id: string;
-          name: string;
-          html: string;
-          is_default: boolean;
-          account_email: string;
+          conflict_date: string;
+          other_id: string;
+          other_type: string;
         }[];
       };
-      chat_add_members: {
-        Args: { _conversation_id: string; _user_ids: string[] };
-        Returns: number;
-      };
-      chat_remove_member: {
-        Args: { _conversation_id: string; _user_id: string };
-        Returns: undefined;
-      };
-      admin_task_people: {
-        Args: { _company_id: string };
-        Returns: { user_id: string; name: string; department: string | null }[];
-      };
-      admin_create_task: {
-        Args: {
-          _company_id: string;
-          _title: string;
-          _description: string;
-          _assignee_id: string;
-          _participant_ids: string[];
-          _due_at: string | null;
-          _priority: string;
-        };
+      access_password: { Args: { _access_id: string }; Returns: string };
+      access_password_key: { Args: Record<PropertyKey, never>; Returns: string };
+      access_plain_password: {
+        Args: { _encrypted: string; _password: string };
         Returns: string;
       };
-      time_clock_correct_entry: {
-        Args: { _entry_id: string; _at: string; _reason: string };
-        Returns: undefined;
-      };
-      rz_support_desk_departments: {
-        Args: never;
-        Returns: string[];
-      };
-      support_desk_tickets: {
-        Args: never;
-        Returns: Json;
-      };
-      access_password: {
-        Args: { _access_id: string };
+      account_switch_target: {
+        Args: { _to: string; _user_id: string };
         Returns: string;
       };
       account_switch_targets: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: string[];
       };
+      admin_create_task: {
+        Args: {
+          _assignee_id: string;
+          _company_id: string;
+          _description: string;
+          _due_at: string;
+          _participant_ids: string[];
+          _priority: string;
+          _title: string;
+        };
+        Returns: string;
+      };
+      admin_employee_last_sign_in: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          employee_id: string;
+          last_sign_in_at: string;
+        }[];
+      };
       admin_link_candidates: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           email: string;
           is_employee_account: boolean;
-          linked_employee_id: string | null;
-          linked_employee_name: string | null;
+          linked_employee_id: string;
+          linked_employee_name: string;
+          name: string;
+          user_id: string;
+        }[];
+      };
+      admin_mail_client_save_signatures: {
+        Args: { _account_id: string; _list: Json };
+        Returns: undefined;
+      };
+      admin_mail_client_set_company: {
+        Args: { _company_id: string; _user_id: string };
+        Returns: undefined;
+      };
+      admin_mail_client_set_disabled: {
+        Args: { _disabled: boolean; _user_id: string };
+        Returns: undefined;
+      };
+      admin_mail_client_signatures: {
+        Args: { _account_id: string };
+        Returns: Json;
+      };
+      admin_mail_clients: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_mail_posto_accesses: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      admin_mail_postos: { Args: Record<PropertyKey, never>; Returns: Json };
+      admin_task_people: {
+        Args: { _company_id: string };
+        Returns: {
+          department: string;
           name: string;
           user_id: string;
         }[];
@@ -4128,13 +6071,32 @@ export type Database = {
         Args: { _conversation_id: string };
         Returns: boolean;
       };
-      ai_suggestions: { Args: never; Returns: Json };
+      ai_suggestions: { Args: Record<PropertyKey, never>; Returns: Json };
+      broadcast_sender: { Args: Record<PropertyKey, never>; Returns: Json };
+      broadcast_sender_name: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      broadcast_signatures: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          account_email: string;
+          html: string;
+          id: string;
+          is_default: boolean;
+          name: string;
+        }[];
+      };
       cancel_absence_period: { Args: { p_period_id: string }; Returns: Json };
-      chat_bootstrap: { Args: never; Returns: undefined };
+      chat_add_members: {
+        Args: { _conversation_id: string; _user_ids: string[] };
+        Returns: number;
+      };
+      chat_bootstrap: { Args: Record<PropertyKey, never>; Returns: undefined };
       chat_can_post: { Args: { _conversation_id: string }; Returns: boolean };
       chat_can_reach: { Args: { _user_id: string }; Returns: boolean };
       chat_contacts: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           avatar_path: string;
           company_id: string;
@@ -4142,7 +6104,7 @@ export type Database = {
           department: string;
           email: string;
           employee_id: string;
-          manager_employee_id: string | null;
+          manager_employee_id: string;
           name: string;
           phone: string;
           position: string;
@@ -4154,7 +6116,7 @@ export type Database = {
         Returns: string;
       };
       chat_directory: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           avatar_path: string;
           company_id: string;
@@ -4162,17 +6124,21 @@ export type Database = {
           department: string;
           email: string;
           employee_id: string;
-          manager_employee_id: string | null;
+          manager_employee_id: string;
           name: string;
           phone: string;
           position: string;
           user_id: string;
         }[];
       };
+      chat_group_company_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
       chat_is_colleague: { Args: { _user_id: string }; Returns: boolean };
       chat_is_member: { Args: { _conversation_id: string }; Returns: boolean };
       chat_list_conversations: {
-        Args: never;
+        Args: Record<PropertyKey, never>;
         Returns: {
           created_at: string;
           id: string;
@@ -4200,8 +6166,8 @@ export type Database = {
       };
       chat_mark_read: { Args: { _conversation_id: string }; Returns: undefined };
       chat_path_conversation: { Args: { _name: string }; Returns: string };
-      chat_set_group_avatar: {
-        Args: { _conversation_id: string; _path: string | null };
+      chat_remove_member: {
+        Args: { _conversation_id: string; _user_id: string };
         Returns: undefined;
       };
       chat_rename_group: {
@@ -4218,10 +6184,28 @@ export type Database = {
           sender_id: string;
         }[];
       };
+      chat_set_group_avatar: {
+        Args: { _conversation_id: string; _path: string };
+        Returns: undefined;
+      };
+      chat_short_name: { Args: { p_user: string }; Returns: string };
       chat_start_direct: { Args: { _other_user_id: string }; Returns: string };
-      cleanup_expired_session_transfers: { Args: never; Returns: undefined };
+      cleanup_expired_session_transfers: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
       event_can_see: { Args: { _event_id: string }; Returns: boolean };
       event_is_attendee: { Args: { _event_id: string }; Returns: boolean };
+      feed_can_read: { Args: { _post_id: string }; Returns: boolean };
+      feed_can_read_row: {
+        Args: {
+          _audience: string;
+          _author_id: string;
+          _company_id: string;
+          _department: string;
+        };
+        Returns: boolean;
+      };
       feed_can_see: { Args: { _post_id: string }; Returns: boolean };
       feed_can_see_row: {
         Args: {
@@ -4233,34 +6217,17 @@ export type Database = {
         Returns: boolean;
       };
       feed_is_author: { Args: { _post_id: string }; Returns: boolean };
-      feed_mark_seen: { Args: Record<PropertyKey, never>; Returns: undefined };
-      admin_employee_last_sign_in: {
-        Args: Record<PropertyKey, never>;
-        Returns: { employee_id: string; last_sign_in_at: string | null }[];
-      };
-      mail_remember_contacts: { Args: { _items: Json }; Returns: undefined };
-      feed_unread_count: { Args: Record<PropertyKey, never>; Returns: number };
-      rz_upcoming_birthdays: {
-        Args: { _days?: number };
-        Returns: {
-          birthday: string;
-          days_until: number;
-          name: string;
-          user_id: string;
-        }[];
-      };
       feed_list_posts: {
         Args: { _before?: string; _limit?: number };
         Returns: {
           attachments: Json;
           audience: string;
           author_id: string;
-          /** Lote 3 (Feed por grupo): opcionais, a base antiga não os devolve. */
-          author_name?: string | null;
+          author_name: string;
           body: string;
           comment_count: number;
-          company_id?: string | null;
-          company_name?: string | null;
+          company_id: string;
+          company_name: string;
           created_at: string;
           department: string;
           edited_at: string;
@@ -4268,18 +6235,20 @@ export type Database = {
           kind: string;
           mentions: string[];
           reactions: Json;
-          subject_id: string | null;
+          subject_id: string;
         }[];
       };
+      feed_mark_seen: { Args: Record<PropertyKey, never>; Returns: undefined };
       feed_post_people: {
         Args: { p_post_id: string };
         Returns: {
-          company_id: string | null;
-          company_name: string | null;
+          company_id: string;
+          company_name: string;
           name: string;
           user_id: string;
         }[];
       };
+      feed_unread_count: { Args: Record<PropertyKey, never>; Returns: number };
       get_admin_permissions: {
         Args: { _user_id: string };
         Returns: {
@@ -4305,10 +6274,6 @@ export type Database = {
         };
         Returns: boolean;
       };
-      has_timeclock_permission: {
-        Args: { _permission?: string; _topic_key?: string; _user_id: string };
-        Returns: boolean;
-      };
       has_role: {
         Args: {
           _role: Database['public']['Enums']['app_role'];
@@ -4316,25 +6281,82 @@ export type Database = {
         };
         Returns: boolean;
       };
+      has_timeclock_permission: {
+        Args: { _permission?: string; _topic_key?: string; _user_id: string };
+        Returns: boolean;
+      };
+      is_admin_account: { Args: { _user_id: string }; Returns: boolean };
+      is_rh_member: { Args: { _user_id: string }; Returns: boolean };
+      is_super_admin_member: { Args: { _user_id: string }; Returns: boolean };
+      mail_access_status: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          access_id: string;
+          account_id: string;
+          last_error: string;
+          last_sync_at: string;
+          members: string[];
+          provider: string;
+          status: string;
+        }[];
+      };
+      mail_access_wanted_members: {
+        Args: { p_access: string };
+        Returns: string[];
+      };
       mail_account_delete: { Args: { p_account: string }; Returns: undefined };
+      mail_is_email_access: { Args: { p_access: string }; Returns: boolean };
       mail_is_member: {
         Args: { p_account: string; p_user: string };
         Returns: boolean;
       };
+      mail_remember_contacts: { Args: { _items: Json }; Returns: undefined };
       mail_request_share: { Args: { p_access: string }; Returns: undefined };
       mail_secret_get: { Args: { p_account: string }; Returns: string };
       mail_secret_set: {
         Args: { p_account: string; p_secret: string };
         Returns: undefined;
       };
+      mail_support_companies: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          name: string;
+        }[];
+      };
       mail_sync_access_members: {
         Args: { p_access: string };
         Returns: undefined;
       };
-      my_equipment: { Args: never; Returns: Json };
+      my_equipment: { Args: Record<PropertyKey, never>; Returns: Json };
       phone_codes: {
         Args: { _phone_ids: string[] };
-        Returns: { id: string; pin: string; puk: string }[];
+        Returns: {
+          id: string;
+          pin: string;
+          puk: string;
+        }[];
+      };
+      position_admin_summary: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          admin_enabled: boolean;
+          admin_scope: string;
+          company_count: number;
+          company_group_count: number;
+          group_id: string;
+          member_count: number;
+          permission_count: number;
+          position_id: string;
+        }[];
+      };
+      position_permission_group: {
+        Args: { _position_id: string };
+        Returns: string;
+      };
+      reschedule_vacation: {
+        Args: { p_absence_id: string; p_notes?: string; p_periods: Json };
+        Returns: string;
       };
       reschedule_vacation_period: {
         Args: {
@@ -4349,55 +6371,472 @@ export type Database = {
       };
       review_employee_document: {
         Args: {
-          _document_id: string;
+          _category?: string;
           _decision: string;
-          _category?: string | null;
-          _document_number?: string | null;
-          _issue_date?: string | null;
-          _expiry_date?: string | null;
-          _period_month?: string | null;
-          _notes?: string | null;
+          _document_id: string;
+          _document_number?: string;
+          _expiry_date?: string;
+          _issue_date?: string;
+          _notes?: string;
+          _period_month?: string;
         };
         Returns: undefined;
       };
-      reschedule_vacation: {
+      rz_access_token_hook: { Args: { event: Json }; Returns: Json };
+      rz_add_company_admin: {
+        Args: { p_company: string; p_role?: string; p_user: string };
+        Returns: Json;
+      };
+      rz_add_super_admin: { Args: { p_user: string }; Returns: Json };
+      rz_admin_company_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_admin_of_absence: { Args: { p_absence: string }; Returns: boolean };
+      rz_admin_of_assignment: {
+        Args: { p_assignment: string };
+        Returns: boolean;
+      };
+      rz_admin_of_employee: { Args: { p_employee: string }; Returns: boolean };
+      rz_admin_of_employee_path: { Args: { p_name: string }; Returns: boolean };
+      rz_admin_of_event: { Args: { p_event: string }; Returns: boolean };
+      rz_admin_of_mail_account: {
+        Args: { p_account: string };
+        Returns: boolean;
+      };
+      rz_admin_of_ticket: { Args: { p_ticket: string }; Returns: boolean };
+      rz_admin_of_user: { Args: { p_user: string }; Returns: boolean };
+      rz_ai_proactive: { Args: Record<PropertyKey, never>; Returns: undefined };
+      rz_ai_user_events: {
+        Args: { p_from: string; p_to: string; p_user: string };
+        Returns: {
+          all_day: boolean;
+          end_at: string;
+          event_id: string;
+          start_at: string;
+          title: string;
+        }[];
+      };
+      rz_ai_user_tasks: {
+        Args: { p_user: string };
+        Returns: {
+          due_at: string;
+          task_id: string;
+          title: string;
+        }[];
+      };
+      rz_approve_share: {
+        Args: { p_grant: string[]; p_request: string };
+        Returns: Json;
+      };
+      rz_assert_admin: { Args: { p_company: string }; Returns: string };
+      rz_assert_password_auth: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_assert_recent_auth: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_audit_cross: {
         Args: {
-          p_absence_id: string;
-          p_notes?: string | null;
-          p_periods: Json;
+          p_action: string;
+          p_actor_company: string;
+          p_actor_user: string;
+          p_capability: string;
+          p_owner_company: string;
+          p_request_id?: string;
+          p_resource_id?: string;
+          p_resource_type?: string;
+          p_share_id?: string;
+          p_support_grant?: string;
         };
+        Returns: undefined;
+      };
+      rz_audit_ensure_partitions: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_birthdays_daily: { Args: Record<PropertyKey, never>; Returns: number };
+      rz_call_system_function: { Args: { p_name: string }; Returns: undefined };
+      rz_can_handle_ticket: { Args: { p_ticket: string }; Returns: boolean };
+      rz_can_write_logo: { Args: { p_name: string }; Returns: boolean };
+      rz_cancel_request: { Args: { p_request: string }; Returns: Json };
+      rz_company_ids: { Args: { cap: string }; Returns: string[] };
+      rz_company_ids_for: {
+        Args: { p_cap: string; p_user: string };
+        Returns: string[];
+      };
+      rz_company_viewers: {
+        Args: { p_company: string };
+        Returns: {
+          email: string;
+          is_company_admin: boolean;
+          kind: string;
+          name: string;
+          role: string;
+          user_id: string;
+        }[];
+      };
+      rz_confirm_legacy_share: {
+        Args: { p_company: string; p_share: string };
+        Returns: Json;
+      };
+      rz_create_company: {
+        Args: {
+          p_admin_user?: string;
+          p_email: string;
+          p_group?: string;
+          p_group_name?: string;
+          p_name: string;
+          p_nif: string;
+        };
+        Returns: Json;
+      };
+      rz_create_group: {
+        Args: {
+          p_capabilities?: string[];
+          p_companies: string[];
+          p_name: string;
+        };
+        Returns: Json;
+      };
+      rz_delete_company: { Args: { p_company: string }; Returns: Json };
+      rz_dissolve_group: { Args: { p_group: string }; Returns: Json };
+      rz_enable_super_admin_mfa: {
+        Args: Record<PropertyKey, never>;
+        Returns: Json;
+      };
+      rz_expire_requests: { Args: Record<PropertyKey, never>; Returns: number };
+      rz_fail: {
+        Args: { p_code: string; p_detail?: string };
+        Returns: undefined;
+      };
+      rz_feed_peer_companies: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_first_name: { Args: { _user_id: string }; Returns: string };
+      rz_gen_share_code: { Args: Record<PropertyKey, never>; Returns: string };
+      rz_get_share_code: { Args: { p_company: string }; Returns: Json };
+      rz_grant_support_access: {
+        Args: {
+          p_company: string;
+          p_hours: number;
+          p_platform_admin: string;
+          p_reason: string;
+          p_scope: string[];
+        };
+        Returns: Json;
+      };
+      rz_group_assert_super: {
+        Args: Record<PropertyKey, never>;
         Returns: string;
       };
-      rz_my_company: { Args: never; Returns: string };
-      // Multiempresa, Fase C1 (docs/multiempresa/FASE-C1.md): escritos à mão, sem CLI.
-      rz_transfer_employee: {
-        Args: { p_employee: string; p_to_company: string; p_note?: string | null };
-        Returns: Json;
+      rz_group_audit: {
+        Args: {
+          p_action: string;
+          p_actor: string;
+          p_companies: string[];
+          p_group: string;
+        };
+        Returns: undefined;
       };
-      rz_transfer_employees: {
-        Args: { p_employees: string[]; p_to_company: string };
-        Returns: Json;
+      rz_group_caps: { Args: { p_caps: string[] }; Returns: string[] };
+      rz_group_check_companies: {
+        Args: { p_companies: string[]; p_group: string };
+        Returns: undefined;
       };
-      rz_add_company_admin: {
-        Args: { p_company: string; p_user: string; p_role?: string };
+      rz_group_clean_companies: {
+        Args: { p_companies: string[] };
+        Returns: string[];
+      };
+      rz_group_name: { Args: { p_name: string }; Returns: string };
+      rz_group_peer_companies: { Args: { p_cap: string }; Returns: string[] };
+      rz_group_revoke_between: {
+        Args: {
+          p_actor: string;
+          p_from: string[];
+          p_group?: string;
+          p_reason: string;
+          p_to: string[];
+        };
+        Returns: number;
+      };
+      rz_health_reminders: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_hr_of_employee: { Args: { p_employee: string }; Returns: boolean };
+      rz_identity_ids: { Args: { _user_id: string }; Returns: string[] };
+      rz_is_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      rz_is_birthday: {
+        Args: { _birth: string; _day: string };
+        Returns: boolean;
+      };
+      rz_is_company_admin: { Args: { company: string }; Returns: boolean };
+      rz_is_company_admin_for: {
+        Args: { p_company: string; p_user: string };
+        Returns: boolean;
+      };
+      rz_is_platform_admin: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      rz_is_platform_admin_for: { Args: { p_user: string }; Returns: boolean };
+      rz_is_platform_staff: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      rz_is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean };
+      rz_is_super_admin_for: { Args: { p_user: string }; Returns: boolean };
+      rz_keep_functions_warm: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_leave_group: { Args: { p_company: string }; Returns: Json };
+      rz_legal_global: { Args: Record<PropertyKey, never>; Returns: boolean };
+      rz_legal_scope: { Args: { p_company: string }; Returns: boolean };
+      rz_legal_scope_client: { Args: { p_client: string }; Returns: boolean };
+      rz_list_group: {
+        Args: { p_company: string };
+        Returns: {
+          company_id: string;
+          default_capabilities: string[];
+          group_id: string;
+          is_me: boolean;
+          joined_at: string;
+          name: string;
+          origin: string;
+        }[];
+      };
+      rz_list_groups: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          company_id: string;
+          company_name: string;
+          default_capabilities: string[];
+          group_created_at: string;
+          group_id: string;
+          group_name: string;
+          joined_at: string;
+          origin: string;
+        }[];
+      };
+      rz_list_requests: {
+        Args: { p_company: string; p_direction: string };
+        Returns: {
+          ask: string[];
+          created_at: string;
+          decided_at: string;
+          decision_note: string;
+          expires_at: string;
+          offer: string[];
+          other_company_id: string;
+          other_company_name: string;
+          request_id: string;
+          status: string;
+        }[];
+      };
+      rz_list_shares: {
+        Args: { p_company: string; p_include_revoked?: boolean };
+        Returns: {
+          approved_at: string;
+          capability: string;
+          capability_description: string;
+          direction: string;
+          legacy_confirmed_at: string;
+          legacy_due_at: string;
+          origin: string;
+          other_company_id: string;
+          other_company_name: string;
+          revoked_at: string;
+          sensitive: boolean;
+          share_id: string;
+          status: string;
+        }[];
+      };
+      rz_list_super_admins: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          added_by_name: string;
+          email: string;
+          is_self: boolean;
+          mfa_enabled: boolean;
+          name: string;
+          since: string;
+          user_id: string;
+        }[];
+      };
+      rz_mail_access_ok_for: {
+        Args: { p_access: string; p_user: string };
+        Returns: boolean;
+      };
+      rz_mail_backfill: { Args: Record<PropertyKey, never>; Returns: undefined };
+      rz_mail_client_in_scope: { Args: { p_user: string }; Returns: boolean };
+      rz_mail_outbox: { Args: Record<PropertyKey, never>; Returns: undefined };
+      rz_mail_poll: { Args: Record<PropertyKey, never>; Returns: undefined };
+      rz_mail_posto_in_scope: { Args: { p_posto: string }; Returns: boolean };
+      rz_mail_posto_ok_for: {
+        Args: { p_posto: string; p_user: string };
+        Returns: boolean;
+      };
+      rz_mail_report: { Args: Record<PropertyKey, never>; Returns: undefined };
+      rz_member_of_employee_company: {
+        Args: { p_employee: string };
+        Returns: boolean;
+      };
+      rz_module_on: { Args: { modulo: string }; Returns: boolean };
+      rz_my_admin_company_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_my_companies: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          company_id: string;
+          is_group_member: boolean;
+          name: string;
+          origin: string;
+          role: string;
+          status: string;
+        }[];
+      };
+      rz_my_company: { Args: Record<PropertyKey, never>; Returns: string };
+      rz_my_company_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
+      rz_my_group_ids: { Args: Record<PropertyKey, never>; Returns: string[] };
+      rz_my_own_employee_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_my_position_admin_company_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_my_scope: {
+        Args: { p_cap: string };
+        Returns: {
+          company_id: string;
+          kind: string;
+          name: string;
+        }[];
+      };
+      rz_my_team_employee_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_norm: { Args: { p_text: string }; Returns: string };
+      rz_notify: {
+        Args: {
+          _actor_id: string;
+          _body: string;
+          _kind: string;
+          _link: string;
+          _title: string;
+          _user_id: string;
+        };
+        Returns: undefined;
+      };
+      rz_other_usable_super_admins: {
+        Args: { p_except: string };
+        Returns: number;
+      };
+      rz_path_uuid: { Args: { p_name: string }; Returns: string };
+      rz_person_name: { Args: { p_user: string }; Returns: string };
+      rz_position_admin_company_ids_for: {
+        Args: { p_user: string };
+        Returns: string[];
+      };
+      rz_position_group_sync: {
+        Args: { p_position: string };
+        Returns: undefined;
+      };
+      rz_position_id_by_name: { Args: { p_name: string }; Returns: string };
+      rz_position_is_admin: { Args: { p_name: string }; Returns: boolean };
+      rz_punch_reminders: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_realtime_topic_allowed: { Args: { _topic: string }; Returns: boolean };
+      rz_reject_request: {
+        Args: { p_note?: string; p_request: string };
         Returns: Json;
       };
       rz_remove_company_admin: {
         Args: { p_company: string; p_user: string };
         Returns: Json;
       };
-      rz_create_company: {
-        Args: {
-          p_name: string;
-          p_nif: string;
-          p_email: string;
-          p_group?: string | null;
-          p_group_name?: string | null;
-          p_admin_user?: string | null;
-        };
+      rz_remove_super_admin: { Args: { p_user: string }; Returns: Json };
+      rz_rename_group: {
+        Args: { p_group: string; p_name: string };
         Returns: Json;
       };
-      rz_my_team_employee_ids: { Args: never; Returns: string[] };
+      rz_request_ip: { Args: Record<PropertyKey, never>; Returns: unknown };
+      rz_request_share: {
+        Args: { p_code: string; p_company: string; p_proposed?: Json };
+        Returns: Json;
+      };
+      rz_revoke_share: {
+        Args: { p_company: string; p_reason?: string; p_share: string };
+        Returns: Json;
+      };
+      rz_revoke_support_access: {
+        Args: { p_company: string; p_grant: string };
+        Returns: Json;
+      };
+      rz_role_rank: { Args: { p_role: string }; Returns: number };
+      rz_rotate_share_code: { Args: { p_company: string }; Returns: Json };
+      rz_save_push_subscription: {
+        Args: {
+          _auth: string;
+          _endpoint: string;
+          _p256dh: string;
+          _user_agent: string;
+        };
+        Returns: undefined;
+      };
+      rz_send_reminders: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
+      };
+      rz_set_group_capabilities: {
+        Args: { p_capabilities: string[]; p_group: string };
+        Returns: Json;
+      };
+      rz_set_group_members: {
+        Args: { p_companies: string[]; p_group: string };
+        Returns: Json;
+      };
+      rz_set_module_flag: {
+        Args: { p_enabled: boolean; p_module: string; p_note?: string };
+        Returns: Json;
+      };
+      rz_set_shares: {
+        Args: { p_capabilities: string[]; p_company: string; p_other: string };
+        Returns: Json;
+      };
+      rz_super_admin_assert: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      rz_super_admin_candidates: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          companies: string;
+          email: string;
+          mfa_enabled: boolean;
+          name: string;
+          user_id: string;
+        }[];
+      };
+      rz_super_admin_direct: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
+      rz_support_desk_departments: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
       rz_team_absences: {
         Args: { p_from: string; p_to: string };
         Returns: {
@@ -4408,45 +6847,97 @@ export type Database = {
           user_id: string;
         }[];
       };
+      rz_team_allows: { Args: { p_employee: string }; Returns: boolean };
+      rz_team_employee_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      rz_team_limited: { Args: Record<PropertyKey, never>; Returns: boolean };
+      rz_ticket_link: { Args: { p_ticket: string }; Returns: string };
+      rz_ticket_owner: { Args: { p_ticket: string }; Returns: string };
+      rz_transfer_employee: {
+        Args: { p_employee: string; p_note?: string; p_to_company: string };
+        Returns: Json;
+      };
+      rz_transfer_employees: {
+        Args: { p_employees: string[]; p_to_company: string };
+        Returns: Json;
+      };
+      rz_uid: { Args: Record<PropertyKey, never>; Returns: string };
+      rz_upcoming_birthdays: {
+        Args: { _days?: number };
+        Returns: {
+          birthday: string;
+          days_until: number;
+          name: string;
+          user_id: string;
+        }[];
+      };
+      rz_user_admins_company: {
+        Args: { p_company: string; p_user: string };
+        Returns: boolean;
+      };
+      rz_validate_caps: {
+        Args: { p_caps: string[]; p_need_grantable?: boolean };
+        Returns: string[];
+      };
+      set_employee_admin: {
+        Args: { _employee_id: string; _group_ids: string[] };
+        Returns: undefined;
+      };
+      support_desk_tickets: { Args: Record<PropertyKey, never>; Returns: Json };
       task_can_see: { Args: { _task_id: string }; Returns: boolean };
       task_is_participant: { Args: { _task_id: string }; Returns: boolean };
       task_valid_assignee: { Args: { _user_id: string }; Returns: boolean };
+      ticket_is_mine: { Args: { p_ticket: string }; Returns: boolean };
+      ticket_path_ticket: { Args: { p_name: string }; Returns: string };
+      time_clock_actor_name: { Args: { _user_id: string }; Returns: string };
       time_clock_admin_create_entry: {
         Args: {
           _employee_id: string;
           _entry_type: string;
           _kind?: string;
-          _location_id?: string | null;
-          _notes?: string | null;
+          _location_id?: string;
+          _notes?: string;
           _punched_at: string;
           _reason: string;
         };
         Returns: string;
       };
       time_clock_admin_review: {
-        Args: { _decision: string; _entry_ids: string[]; _reason?: string | null };
+        Args: { _decision: string; _entry_ids: string[]; _reason?: string };
         Returns: number;
-      };
-      mail_access_status: {
-        Args: Record<PropertyKey, never>;
-        Returns: {
-          access_id: string;
-          account_id: string;
-          status: string;
-          last_error: string | null;
-          provider: string | null;
-          last_sync_at: string | null;
-          members: string[];
-        }[];
-      };
-      time_clock_recent_punchers: {
-        Args: { _days?: number };
-        Returns: { employee_id: string }[];
       };
       time_clock_admin_set_status: {
         Args: { _entry_id: string; _reason: string; _status: string };
         Returns: undefined;
       };
+      time_clock_admin_update_entry: {
+        Args: {
+          _entry_id: string;
+          _entry_type: string;
+          _kind?: string;
+          _notes?: string;
+          _punched_at: string;
+          _reason: string;
+        };
+        Returns: undefined;
+      };
+      time_clock_assert_not_self: {
+        Args: { _employee_id: string };
+        Returns: undefined;
+      };
+      time_clock_correct_entry: {
+        Args: { _at: string; _entry_id: string; _reason: string };
+        Returns: undefined;
+      };
+      time_clock_recent_punchers: {
+        Args: { _days?: number };
+        Returns: {
+          employee_id: string;
+        }[];
+      };
+      time_clock_register_punch: { Args: { _payload: Json }; Returns: Json };
       time_clock_swap_own_entry: {
         Args: { _entry_id: string };
         Returns: string;
@@ -4455,16 +6946,9 @@ export type Database = {
         Args: { _entry_id: string };
         Returns: string;
       };
-      time_clock_admin_update_entry: {
-        Args: {
-          _entry_id: string;
-          _entry_type: string;
-          _kind?: string | null;
-          _notes?: string | null;
-          _punched_at: string;
-          _reason: string;
-        };
-        Returns: undefined;
+      time_clock_workday_state: {
+        Args: { _employee_id: string };
+        Returns: string;
       };
     };
     Enums: {

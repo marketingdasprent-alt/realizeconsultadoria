@@ -2,6 +2,7 @@
 // com o mosaico colorido do colaborador. `moduleKey` é a permissão que o mostra.
 import {
   Building2,
+  ClipboardCheck,
   Clock,
   Headset,
   KeyRound,
@@ -77,6 +78,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: 'Ponto',
         moduleKey: 'timeclock',
         tint: 'from-indigo-400 to-blue-600',
+      },
+      {
+        href: ROUTES.ADMIN.PRIMAVERA_PENDING,
+        icon: ClipboardCheck,
+        label: 'Pendentes PRIMAVERA',
+        moduleKey: 'employees',
+        alsoFor: ['timeclock', 'calendar'],
+        tint: 'from-lime-400 to-green-600',
       },
       {
         href: ROUTES.ADMIN.BROADCASTS,

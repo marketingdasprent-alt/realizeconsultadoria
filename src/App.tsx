@@ -42,6 +42,7 @@ const CalendarPage = lazy(() => import('./modules/admin/pages/CalendarPage'));
 const SettingsPage = lazy(() => import('./modules/admin/pages/SettingsPage'));
 const BroadcastsPage = lazy(() => import('./modules/admin/pages/BroadcastsPage'));
 const MailClientsPage = lazy(() => import('./modules/admin/pages/MailClientsPage'));
+const PrimaveraPendingPage = lazy(() => import('./modules/admin/pages/PrimaveraPendingPage'));
 const FinancePage = lazy(() => import('./modules/admin/pages/FinancePage'));
 const SupportTicketsPage = lazy(() => import('./modules/admin/pages/SupportTicketsPage'));
 const AccessesPage = lazy(() => import('./modules/admin/pages/AccessesPage'));
@@ -178,6 +179,10 @@ const App = () => (
                         <Route path="/admin/configuracoes" element={<SettingsPage />} />
                         <Route path={ROUTES.ADMIN.BROADCASTS} element={<BroadcastsPage />} />
                         <Route path={ROUTES.ADMIN.MAIL_CLIENTS} element={<MailClientsPage />} />
+                        <Route
+                          path={ROUTES.ADMIN.PRIMAVERA_PENDING}
+                          element={<PrimaveraPendingPage />}
+                        />
                       </Route>
                     </Route>
 

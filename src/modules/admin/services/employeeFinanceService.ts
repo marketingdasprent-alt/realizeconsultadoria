@@ -1,5 +1,5 @@
 import { supabase } from '@/integrations/supabase/client';
-import type { Database } from '@/integrations/supabase/types';
+import type { Database, Json } from '@/integrations/supabase/types';
 
 export type EmployeeMonthlyFinance =
   Database['public']['Tables']['employee_monthly_finances']['Row'];
@@ -134,7 +134,7 @@ export const employeeFinanceService = {
         valor_descontado: fields.valor_descontado ?? 0,
         km_extras: fields.km_extras ?? 0,
         taxa_km: fields.taxa_km ?? DEFAULT_TAXA_KM,
-        discount_items: (fields.discount_items ?? []) as unknown,
+        discount_items: (fields.discount_items ?? []) as unknown as Json,
       };
 
       const { data, error } = await supabase

@@ -1,12 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen, ShieldCheck } from 'lucide-react';
+import { ROUTES } from '@/lib/constants';
 import { cn } from '@/lib/utils';
+import { usePrimaveraPendingCount } from '@/modules/admin/hooks/usePrimaveraPending';
 import { useOptionalMessenger } from '@/modules/messenger/context/useMessengerApi';
 import { useFeedUnread } from '@/modules/social/hooks/useFeedUnread';
 import { useNotices } from '@/modules/social/hooks/useNotices';
 import { useSupportDesk } from '@/modules/support/hooks/useSupportDesk';
 import { useMailUnreadTotal } from '@/modules/webmail/hooks/useMailUnreadTotal';
+import { useAdminAccess } from '../../hooks/useIsAdmin';
 import { MANAGEMENT_LABEL, useAdminMenu } from '../../hooks/useManagementGroup';
 import { SETTINGS_MODULE, visibleGroups } from '../../lib/navigation';
 import { AdminCompanyScope } from '@/components/layout/AdminCompanyScope';
@@ -37,6 +40,9 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   // Emails por ler na Entrada de todas as caixas.
   const mailUnread = useMailUnreadTotal();
   const { isAgent } = useSupportDesk();
+  // Administradores: problemas da integração PRIMAVERA por tratar.
+  const { isAdmin } = useAdminAccess();
+  const primaveraPending = usePrimaveraPendingCount(isAdmin);
   // Administradores: as páginas do admin no mesmo menu (cada uma no seu grupo, resto em Gestão)
   const groups = useAdminMenu(visibleGroups({ supportDesk: isAgent }));
   return (
@@ -109,7 +115,9 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                             ? noticesUnread + feedNew
                             : module.key === 'email'
                               ? mailUnread
-                              : undefined
+                              : module.path === ROUTES.ADMIN.PRIMAVERA_PENDING
+                                ? primaveraPending
+                                : undefined
                       }
                     />
                   </li>

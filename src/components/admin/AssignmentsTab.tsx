@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useCompanyScope } from '@/modules/admin/context/CompanyScopeContext';
 import { inScope } from '@/modules/admin/lib/companyScope';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +39,7 @@ import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { getLogoBase64, getLogoHeaderHtml } from '@/lib/logo-utils';
 import { Plus, Search, FileText, Printer, CheckCircle, Edit, Key, X } from 'lucide-react';
 import { phoneCodeService } from '@/modules/admin/services/phoneCodeService';
+import { filterAssignablePhones } from '@/modules/admin/lib/assignablePhones';
 
 const AssignmentsTab = () => {
   const { toast } = useToast();
@@ -120,33 +121,44 @@ const AssignmentsTab = () => {
   });
 
   // Fetch available phones (SIM cards)
-  const { data: availablePhones = [] } = useQuery({
+  const { data: phoneOptions } = useQuery({
     queryKey: ['available-phones-assignments', editingAssignment?.id],
     queryFn: async () => {
-      // Get all phones, we'll filter by availability
       const { data: allPhones, error } = await supabase
         .from('phones')
-        .select('*')
+        .select('id, phone_number, operator, company_id, employee_id')
         .order('phone_number');
       if (error) throw error;
 
+      let assignedPhoneIds: string[] = [];
       if (editingAssignment) {
-        const { data: assignedItems } = await supabase
+        const { data: assignedItems, error: itemsError } = await supabase
           .from('assignment_items')
           .select('phone_id')
           .eq('assignment_id', editingAssignment.id)
           .not('phone_id', 'is', null);
-        const assignedPhoneIds = assignedItems?.map((i: any) => i.phone_id) || [];
-        // Show phones not assigned to other employees OR assigned to this assignment
-        return (
-          allPhones?.filter((p: any) => !p.employee_id || assignedPhoneIds.includes(p.id)) || []
-        );
+        if (itemsError) throw itemsError;
+        assignedPhoneIds = (assignedItems ?? [])
+          .map(i => i.phone_id)
+          .filter((id): id is string => !!id);
       }
-      // Show phones without employee_id (available)
-      return allPhones?.filter((p: any) => !p.employee_id) || [];
+      return { phones: allPhones ?? [], assignedPhoneIds };
     },
     enabled: open,
   });
+
+  // SIMs livres, os do próprio colaborador e os desta atribuição, só da empresa dele.
+  const selectedEmployeeCompanyId =
+    editingAssignment?.company_id ?? employees.find(e => e.id === selectedEmployee)?.company_id;
+  const availablePhones = useMemo(
+    () =>
+      filterAssignablePhones(phoneOptions?.phones ?? [], {
+        employeeId: selectedEmployee,
+        companyId: selectedEmployeeCompanyId,
+        assignedPhoneIds: phoneOptions?.assignedPhoneIds,
+      }),
+    [phoneOptions, selectedEmployee, selectedEmployeeCompanyId]
+  );
 
   // Fetch assignments
   const { data: assignments = [] } = useQuery({
@@ -933,7 +945,14 @@ const AssignmentsTab = () => {
                   </p>
                 </div>
               ) : (
-                <Select value={selectedEmployee} onValueChange={setSelectedEmployee}>
+                <Select
+                  value={selectedEmployee}
+                  onValueChange={value => {
+                    // Os SIMs escolhidos dependem do colaborador e da empresa dele.
+                    setSelectedEmployee(value);
+                    setSelectedPhones({});
+                  }}
+                >
                   <SelectTrigger>
                     <SelectValue placeholder="Selecionar colaborador" />
                   </SelectTrigger>

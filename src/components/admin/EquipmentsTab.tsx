@@ -14,6 +14,7 @@ import {
   Laptop,
   Tablet,
   Smartphone,
+  Computer,
   Package,
   FileText,
   Hash,
@@ -64,6 +65,11 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DeleteConfirmDialog from '@/components/admin/DeleteConfirmDialog';
+import {
+  NewEquipmentCategoryDialog,
+  type CreatedEquipmentCategory,
+} from '@/components/admin/NewEquipmentCategoryDialog';
+import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { supabase } from '@/integrations/supabase/client';
 
 interface EquipmentCategory {
@@ -120,6 +126,9 @@ const getCategoryIcon = (categoryName: string | null | undefined) => {
   if (name.includes('portátil') || name.includes('laptop')) return Laptop;
   if (name.includes('tablet')) return Tablet;
   if (name.includes('telemóvel') || name.includes('smartphone')) return Smartphone;
+  const words = name.split(/[^\p{L}\p{N}]+/u);
+  if (['torre', 'desktop', 'computador', 'computadores', 'pc', 'pcs'].some(k => words.includes(k)))
+    return Computer;
   return Package;
 };
 
@@ -136,6 +145,9 @@ const EquipmentsTab = ({ canManage, companies, companyFilter }: EquipmentsTabPro
   const [deleteEquipment, setDeleteEquipment] = useState<Equipment | null>(null);
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null);
   const [removeInvoice, setRemoveInvoice] = useState(false);
+  const [isNewCategoryOpen, setIsNewCategoryOpen] = useState(false);
+  // A BD só deixa a equipa da plataforma criar categorias: o botão segue a mesma regra.
+  const { isSuperAdmin } = useAdminPermissions();
 
   const [formData, setFormData] = useState({
     category_id: '',
@@ -859,7 +871,21 @@ const EquipmentsTab = ({ canManage, companies, companyFilter }: EquipmentsTabPro
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="category_id">Categoria</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="category_id">Categoria</Label>
+                    {isSuperAdmin && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setIsNewCategoryOpen(true)}
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+                        Nova categoria
+                      </Button>
+                    )}
+                  </div>
                   <Select
                     value={formData.category_id || 'none'}
                     onValueChange={value =>
@@ -1028,6 +1054,19 @@ const EquipmentsTab = ({ canManage, companies, companyFilter }: EquipmentsTabPro
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <NewEquipmentCategoryDialog
+        open={isNewCategoryOpen}
+        onOpenChange={setIsNewCategoryOpen}
+        existingNames={categories.map(c => c.name)}
+        onCreated={(category: CreatedEquipmentCategory) => {
+          queryClient.setQueryData<EquipmentCategory[]>(['equipment-categories'], prev =>
+            [...(prev ?? []), category].sort((a, b) => a.name.localeCompare(b.name))
+          );
+          queryClient.invalidateQueries({ queryKey: ['equipment-categories'] });
+          setFormData(prev => ({ ...prev, category_id: category.id }));
+        }}
+      />
 
       {/* Delete Confirmation Dialog */}
       <DeleteConfirmDialog

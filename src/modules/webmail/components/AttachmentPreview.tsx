@@ -123,8 +123,9 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
       <DialogContent className="flex h-[min(86vh,820px)] flex-col gap-3 rounded-[28px] p-5 sm:max-w-4xl sm:rounded-[28px]">
-        <div className="flex items-center gap-3 pr-8">
-          <DialogTitle className="min-w-0 flex-1 truncate text-[16px] font-extrabold">
+        {/* No telemóvel o título fica numa linha (longe do X de fechar) e os botões por baixo. */}
+        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3 sm:pr-8">
+          <DialogTitle className="w-full truncate pr-8 text-[16px] font-extrabold sm:w-auto sm:min-w-0 sm:flex-1 sm:pr-0">
             {attachment.filename}
           </DialogTitle>
           <button
@@ -137,8 +138,19 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({
             {copying ? <Loader2 className="h-4 w-4 animate-spin" /> : <Copy className="h-4 w-4" />}
             {copying ? 'A copiar…' : 'Copiar'}
           </button>
-          <button type="button" onClick={() => onNewEmail(target)} className={secondary}>
-            <MailPlus className="h-4 w-4" /> Novo email com anexo
+          <button
+            type="button"
+            onClick={() => onNewEmail(target)}
+            className={secondary}
+            aria-label="Novo email com anexo"
+          >
+            <MailPlus className="h-4 w-4" />
+            <span className="sm:hidden" aria-hidden>
+              Novo email
+            </span>
+            <span className="hidden sm:inline" aria-hidden>
+              Novo email com anexo
+            </span>
           </button>
           <button
             type="button"

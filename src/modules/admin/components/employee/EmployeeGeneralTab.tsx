@@ -48,6 +48,7 @@ import { EmployeePersonalFields } from './sections/EmployeePersonalFields';
 import { EmployeePrimaveraSection } from './sections/EmployeePrimaveraSection';
 import { EmployeeSafetySection } from './sections/EmployeeSafetySection';
 import { EmployeeWorkFields } from './sections/EmployeeWorkFields';
+import { PrimaveraImportStatus } from './PrimaveraImportStatus';
 
 export interface EmployeeRecord {
   id: string;
@@ -431,6 +432,18 @@ const EmployeeGeneralTab = ({
               />
             </FormSection>
             <FormSection title="Dados fiscais e PRIMAVERA" icon={FileText}>
+              {employee && (
+                <div className="mb-4">
+                  <PrimaveraImportStatus
+                    employee={employee}
+                    entityName={
+                      primaveraCompanies.find(c => c.code === employee.primavera_company)?.name ??
+                      employee.primavera_company
+                    }
+                    onImported={onMoved ?? onSaved}
+                  />
+                </div>
+              )}
               <EmployeePrimaveraSection
                 register={register}
                 control={control}

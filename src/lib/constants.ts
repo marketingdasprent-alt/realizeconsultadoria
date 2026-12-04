@@ -67,6 +67,8 @@ export const ROUTES = {
     BROADCASTS: '/admin/comunicados',
     /** Clientes da Realize Mail (app de email para clientes de fora). */
     MAIL_CLIENTS: '/admin/realize-mail',
+    /** Diferenças entre o Realize e o PRIMAVERA que o RH tem de ver (serviço de integração). */
+    PRIMAVERA_PENDING: '/admin/primavera-pendentes',
   },
   EMPLOYEE: {
     /** Login único (o antigo /colaborador/login reencaminha para aqui). */

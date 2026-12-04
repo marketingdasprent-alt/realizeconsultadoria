@@ -118,6 +118,8 @@ interface ImapBodyPart {
   type?: string;
   parameters?: Record<string, string>;
   dispositionParameters?: Record<string, string>;
+  /** Content-Transfer-Encoding (base64, quoted-printable…). */
+  encoding?: string;
   childNodes?: ImapBodyPart[];
 }
 
@@ -480,17 +482,24 @@ export const createImapDriver = (
     });
   };
 
-  const downloadBytes = async (client: ImapClient, uid: number, part: string) => {
-    const download = await client.download(String(uid), part, { uid: true });
-    const chunks: Uint8Array[] = [];
-    for await (const chunk of download.content) chunks.push(chunk);
-    const bytes = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0));
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
-    return bytes;
+  /**
+   * Um anexo já em base64, tal como está no servidor (BODY[parte]). Antes descarregava-se
+   * descodificado e voltava-se a codificar em JS: num anexo de vários MB isso passava os 2 s de
+   * CPU da função (erro 546, "O servidor de email não respondeu").
+   */
+  const partBase64 = async (client: ImapClient, uid: number, node: ImapBodyPart) => {
+    const part = node.part ?? '1';
+    const msg = await client.fetchOne(String(uid), { uid: true, bodyParts: [part] }, { uid: true });
+    const raw = msg
+      ? (msg.bodyParts?.get(part) ?? msg.bodyParts?.get(part.toLowerCase()))
+      : undefined;
+    if (!raw) throw mailError('message_not_found', 'Anexo não encontrado.');
+    const encoding = (node.encoding ?? '').toLowerCase();
+    // Anexo grande: fica registado o tamanho (para ligar a um 546 por CPU, se ainda acontecer)
+    if (raw.length > 4_000_000) console.warn(`mail-api imap: anexo grande, ${raw.length} bytes`);
+    return encoding === 'base64'
+      ? bytesToLatin1(raw).replace(/\s+/g, '')
+      : bytesToBase64(decodeTransferEncoding(raw, encoding));
   };
 
   /**
@@ -564,11 +573,10 @@ export const createImapDriver = (
         node => (node.dispositionParameters?.filename ?? node.parameters?.name) === filename
       );
       if (named.length !== 1 || !named[0].part) return null;
-      const bytes = await downloadBytes(client, uid, named[0].part);
       return {
         filename,
         mime: (named[0].type ?? 'application/octet-stream').toLowerCase(),
-        base64: bytesToBase64(bytes),
+        base64: await partBase64(client, uid, named[0]),
       };
     });
   };
@@ -872,7 +880,7 @@ export const createImapDriver = (
                 filename ||
                 'anexo',
               mime: (node.type ?? 'application/octet-stream').toLowerCase(),
-              base64: bytesToBase64(await downloadBytes(client, uid, part)),
+              base64: await partBase64(client, uid, node),
             };
           });
         }

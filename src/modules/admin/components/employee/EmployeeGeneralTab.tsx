@@ -49,6 +49,7 @@ import { EmployeePrimaveraSection } from './sections/EmployeePrimaveraSection';
 import { EmployeeSafetySection } from './sections/EmployeeSafetySection';
 import { EmployeeWorkFields } from './sections/EmployeeWorkFields';
 import { PrimaveraImportStatus } from './PrimaveraImportStatus';
+import { EmployeeAdmissionCard } from './EmployeeAdmissionCard';
 
 export interface EmployeeRecord {
   id: string;
@@ -456,6 +457,11 @@ const EmployeeGeneralTab = ({
                 }
               />
             </FormSection>
+            {employee && (
+              <FormSection title="Admissão (PRIMAVERA)" icon={FileText}>
+                <EmployeeAdmissionCard employeeId={employee.id} />
+              </FormSection>
+            )}
           </div>
 
           <div className="space-y-4">

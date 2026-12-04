@@ -15,6 +15,7 @@ import EmployeeEmailsTab from './EmployeeEmailsTab';
 import EmployeeFoldersTab from './EmployeeFoldersTab';
 import EmployeePayslipsTab from './EmployeePayslipsTab';
 import EmployeeFinanceHistoryTab from './EmployeeFinanceHistoryTab';
+import { EmployeeContractCard } from './EmployeeContractCard';
 import { EmployeeProfileHeader } from './EmployeeProfileHeader';
 import { EmployeeDocumentAlerts } from './EmployeeDocumentAlerts';
 
@@ -345,7 +346,10 @@ export const EmployeeRecordView = ({
               <EmployeePayslipsTab employeeId={employee.id} />
             </TabsContent>
             <TabsContent value="financeiro" className="mt-0">
-              <EmployeeFinanceHistoryTab employeeId={employee.id} />
+              <div className="space-y-4">
+                <EmployeeContractCard employeeId={employee.id} />
+                <EmployeeFinanceHistoryTab employeeId={employee.id} />
+              </div>
             </TabsContent>
             <TabsContent value="anexos" className="mt-0">
               <EmployeeAttachmentsTab employeeId={employee.id} />

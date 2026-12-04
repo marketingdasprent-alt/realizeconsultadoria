@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
-import { Briefcase, HardHat, KeyRound, Laptop, Loader2, UserRound, Wallet } from 'lucide-react';
+import {
+  Briefcase,
+  FileText,
+  HardHat,
+  KeyRound,
+  Laptop,
+  Loader2,
+  UserRound,
+  Wallet,
+} from 'lucide-react';
 import { FormProvider, useForm, type FieldErrors } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { safeZodResolver } from '@/lib/safeZodResolver';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { createEmployeeSchema, updateEmployeeSchema } from '@/lib/schemas';
@@ -17,7 +26,17 @@ import { AdminUploadDocumentDialog } from '@/modules/documents/components/admin/
 import { useDocumentDownload } from '@/modules/documents/hooks/useDocumentDownload';
 import { useEmployeeDocuments } from '@/modules/documents/hooks/useEmployeeDocuments';
 import { slotStates, type RegistrationSlot } from '../../lib/registrationSlots';
-import { buildEmployeeDetails } from '../../lib/employeeDetails';
+import {
+  buildEmployeeDetails,
+  buildPrimaveraDetails,
+  PRIMAVERA_FIELDS,
+} from '../../lib/employeeDetails';
+import { useEmployeePrimavera } from '../../hooks/useEmployeePrimavera';
+import {
+  isPrimaveraCodeConflict,
+  primaveraService,
+  PRIMAVERA_CODE_TAKEN_MESSAGE,
+} from '../../services/primaveraService';
 import { useMoveAccess } from '../../hooks/useCompanyMembership';
 import { MoveEmployeesDialog } from '../employees/MoveEmployeesDialog';
 import { InlineDocumentSlot } from './files/InlineDocumentSlot';
@@ -26,6 +45,7 @@ import { EmployeeAccessFields } from './sections/EmployeeAccessFields';
 import { EmployeeEquipmentSection } from './sections/EmployeeEquipmentSection';
 import { EmployeeFinancialSection } from './sections/EmployeeFinancialSection';
 import { EmployeePersonalFields } from './sections/EmployeePersonalFields';
+import { EmployeePrimaveraSection } from './sections/EmployeePrimaveraSection';
 import { EmployeeSafetySection } from './sections/EmployeeSafetySection';
 import { EmployeeWorkFields } from './sections/EmployeeWorkFields';
 
@@ -53,6 +73,15 @@ export interface EmployeeRecord {
   notes: string | null;
   /** Responsável direto (outro colaborador da mesma empresa). */
   manager_id?: string | null;
+  nif?: string | null;
+  niss?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  /** Entidade patronal no PRIMAVERA (primavera_companies.code); não é a Empresa. */
+  primavera_company?: string | null;
+  primavera_code?: string | null;
+  contract_daily_hours?: number | null;
   companies?: { name: string };
 }
 
@@ -68,7 +97,8 @@ interface EmployeeGeneralTabProps {
   employee: EmployeeRecord | null;
   /** Colaborador novo: a empresa que já vem escolhida (a do filtro da lista). */
   defaultCompanyId?: string;
-  companies: { id: string; name: string }[];
+  /** Empresas (com a entidade patronal PRIMAVERA por omissão, para pré-preencher ao criar). */
+  companies: { id: string; name: string; primavera_company?: string | null }[];
   isEditMode: boolean;
   onSaved: () => void;
   /** Depois de mover o colaborador de empresa (para voltar a ler a ficha). */
@@ -108,15 +138,27 @@ const toFormValues = (
     : undefined,
   safety_checkup_renewal_months: employee?.safety_checkup_renewal_months?.toString() || '12',
   birth_date: employee?.birth_date ? new Date(employee.birth_date) : undefined,
+  nif: employee?.nif || '',
+  niss: employee?.niss || '',
+  address: employee?.address || '',
+  postal_code: employee?.postal_code || '',
+  city: employee?.city || '',
+  primavera_company: employee?.primavera_company || '',
+  primavera_code: employee?.primavera_code || '',
+  contract_daily_hours: String(employee?.contract_daily_hours ?? 8),
 });
 
 type FormValues = ReturnType<typeof toFormValues>;
 
 /** Mensagem de um erro (também os da BD, que não são Error; ex.: ciclo na chefia). */
 const errorMessage = (error: unknown, fallback: string) =>
-  error && typeof error === 'object' && typeof (error as { message?: unknown }).message === 'string'
-    ? (error as { message: string }).message
-    : fallback;
+  isPrimaveraCodeConflict(error)
+    ? PRIMAVERA_CODE_TAKEN_MESSAGE
+    : error &&
+        typeof error === 'object' &&
+        typeof (error as { message?: unknown }).message === 'string'
+      ? (error as { message: string }).message
+      : fallback;
 
 const isoDate = (date: Date | undefined) => (date ? format(date, 'yyyy-MM-dd') : null);
 
@@ -164,11 +206,17 @@ const EmployeeGeneralTab = ({
     ) : null;
 
   const methods = useForm<FormValues>({
-    resolver: zodResolver(isEditMode ? updateEmployeeSchema : createEmployeeSchema),
+    resolver: safeZodResolver<FormValues>(isEditMode ? updateEmployeeSchema : createEmployeeSchema),
     defaultValues: toFormValues(employee, defaultCompanyId),
   });
   const { register, handleSubmit, formState, reset, control, watch, setValue, getValues } = methods;
   const companyId = watch('company_id');
+  const { primaveraCompanies } = useEmployeePrimavera({
+    isEditMode,
+    companyId,
+    companies,
+    form: methods,
+  });
 
   // Criar com alcance de equipa: o colaborador novo fica abaixo de quem o cria (a ficha dessa
   // pessoa na empresa escolhida). Muda com a empresa, porque a chefia é dentro da mesma empresa.
@@ -196,6 +244,8 @@ const EmployeeGeneralTab = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ownIdsKey representa managerScope
   }, [isEditMode, companyId, ownIdsKey]);
   const errors = formState.errors as FieldErrors;
+  // Lido durante o render para o react-hook-form seguir os campos mudados (só esses se gravam).
+  const { dirtyFields } = formState;
 
   useEffect(() => {
     if (employee) reset(toFormValues(employee));
@@ -240,17 +290,28 @@ const EmployeeGeneralTab = ({
           const { error } = await employeeService.updateEmail(employee.id, email);
           if (error) throw error;
         }
-        const { error } = await employeeService.update(
-          employee.id,
-          managerChanged ? { ...details, manager_id: managerId } : details
-        );
+        const { error } = await employeeService.update(employee.id, {
+          ...details,
+          ...buildPrimaveraDetails(data, 'edit', dirtyFields),
+          ...(managerChanged ? { manager_id: managerId } : {}),
+        });
         if (error) throw error;
         onSaved();
         return;
       }
 
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- o responsável grava-se depois de criar
-      const { manager_id: _manager, ...createData } = data;
+      const primavera = buildPrimaveraDetails(data, 'create');
+      if (primavera.primavera_company && primavera.primavera_code) {
+        const { data: taken } = await primaveraService.isCodeTaken(
+          primavera.primavera_company,
+          primavera.primavera_code
+        );
+        if (taken) throw new Error(PRIMAVERA_CODE_TAKEN_MESSAGE);
+      }
+
+      // O responsável e os dados PRIMAVERA gravam-se depois de criar (a função não os conhece).
+      const createData: Partial<FormValues> = { ...data };
+      for (const key of ['manager_id', ...PRIMAVERA_FIELDS] as const) delete createData[key];
       const { data: created, error } = await employeeService.createWithPassword({
         ...createData,
         vacation_days: parseFloat(data.vacation_days) || 22,
@@ -262,17 +323,21 @@ const EmployeeGeneralTab = ({
       });
       if (error) throw error;
       if (created?.error) throw new Error(created.error);
-      // A criação (função do servidor) não guarda a admissão nem as notas: completam-se já.
-      if (created?.employeeId && (details.hire_date || details.notes || managerId)) {
+      // A criação (função do servidor) não guarda a admissão, as notas nem os dados fiscais e
+      // PRIMAVERA: completam-se já.
+      if (created?.employeeId) {
         const { error: detailsError } = await employeeService.update(created.employeeId, {
           hire_date: details.hire_date,
           notes: details.notes,
+          ...primavera,
           ...(managerId ? { manager_id: managerId } : {}),
         });
         if (detailsError) {
           toast({
             title: 'Colaborador criado, mas falta completar a ficha',
-            description: 'Abra a ficha e preencha a admissão e o responsável direto.',
+            description: isPrimaveraCodeConflict(detailsError)
+              ? PRIMAVERA_CODE_TAKEN_MESSAGE
+              : 'Abra a ficha e preencha a admissão, o responsável e os dados PRIMAVERA.',
             variant: 'destructive',
           });
         }
@@ -363,6 +428,18 @@ const EmployeeGeneralTab = ({
                 register={register}
                 errors={errors}
                 ibanDocument={docSlot('iban')}
+              />
+            </FormSection>
+            <FormSection title="Dados fiscais e PRIMAVERA" icon={FileText}>
+              <EmployeePrimaveraSection
+                register={register}
+                control={control}
+                errors={errors}
+                primaveraCompanies={primaveraCompanies}
+                companyName={
+                  companies.find(company => company.id === companyId)?.name ??
+                  employee?.companies?.name
+                }
               />
             </FormSection>
           </div>

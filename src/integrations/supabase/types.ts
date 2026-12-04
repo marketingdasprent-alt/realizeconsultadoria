@@ -1196,6 +1196,7 @@ export type Database = {
           notes: string | null;
           phone: string | null;
           postal_code: string | null;
+          primavera_company: string | null;
           updated_at: string;
         };
         Insert: {
@@ -1213,6 +1214,7 @@ export type Database = {
           notes?: string | null;
           phone?: string | null;
           postal_code?: string | null;
+          primavera_company?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -1230,9 +1232,18 @@ export type Database = {
           notes?: string | null;
           phone?: string | null;
           postal_code?: string | null;
+          primavera_company?: string | null;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'companies_primavera_company_fkey';
+            columns: ['primavera_company'];
+            isOneToOne: false;
+            referencedRelation: 'primavera_companies';
+            referencedColumns: ['code'];
+          },
+        ];
       };
       departments: {
         Row: {
@@ -1520,11 +1531,14 @@ export type Database = {
       };
       employees: {
         Row: {
+          address: string | null;
           admin_user_id: string | null;
           birth_date: string | null;
           cartao_da: string | null;
           cartao_refeicao: string | null;
+          city: string | null;
           company_id: string;
+          contract_daily_hours: number;
           created_at: string;
           department: string | null;
           document_number: string | null;
@@ -1536,20 +1550,28 @@ export type Database = {
           manager_id: string | null;
           name: string;
           nationality: string | null;
+          nif: string | null;
+          niss: string | null;
           notes: string | null;
           phone: string | null;
           position: string | null;
+          postal_code: string | null;
+          primavera_code: string | null;
+          primavera_company: string | null;
           safety_checkup_date: string | null;
           safety_checkup_renewal_months: number | null;
           updated_at: string;
           user_id: string | null;
         };
         Insert: {
+          address?: string | null;
           admin_user_id?: string | null;
           birth_date?: string | null;
           cartao_da?: string | null;
           cartao_refeicao?: string | null;
+          city?: string | null;
           company_id: string;
+          contract_daily_hours?: number;
           created_at?: string;
           department?: string | null;
           document_number?: string | null;
@@ -1561,20 +1583,28 @@ export type Database = {
           manager_id?: string | null;
           name: string;
           nationality?: string | null;
+          nif?: string | null;
+          niss?: string | null;
           notes?: string | null;
           phone?: string | null;
           position?: string | null;
+          postal_code?: string | null;
+          primavera_code?: string | null;
+          primavera_company?: string | null;
           safety_checkup_date?: string | null;
           safety_checkup_renewal_months?: number | null;
           updated_at?: string;
           user_id?: string | null;
         };
         Update: {
+          address?: string | null;
           admin_user_id?: string | null;
           birth_date?: string | null;
           cartao_da?: string | null;
           cartao_refeicao?: string | null;
+          city?: string | null;
           company_id?: string;
+          contract_daily_hours?: number;
           created_at?: string;
           department?: string | null;
           document_number?: string | null;
@@ -1586,9 +1616,14 @@ export type Database = {
           manager_id?: string | null;
           name?: string;
           nationality?: string | null;
+          nif?: string | null;
+          niss?: string | null;
           notes?: string | null;
           phone?: string | null;
           position?: string | null;
+          postal_code?: string | null;
+          primavera_code?: string | null;
+          primavera_company?: string | null;
           safety_checkup_date?: string | null;
           safety_checkup_renewal_months?: number | null;
           updated_at?: string;
@@ -1608,6 +1643,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: 'employees';
             referencedColumns: ['id'];
+          },
+          {
+            foreignKeyName: 'employees_primavera_company_fkey';
+            columns: ['primavera_company'];
+            isOneToOne: false;
+            referencedRelation: 'primavera_companies';
+            referencedColumns: ['code'];
           },
         ];
       };
@@ -2746,6 +2788,27 @@ export type Database = {
             referencedColumns: ['id'];
           },
         ];
+      };
+      primavera_companies: {
+        Row: {
+          active: boolean;
+          code: string;
+          name: string;
+          synced_at: string;
+        };
+        Insert: {
+          active?: boolean;
+          code: string;
+          name: string;
+          synced_at?: string;
+        };
+        Update: {
+          active?: boolean;
+          code?: string;
+          name?: string;
+          synced_at?: string;
+        };
+        Relationships: [];
       };
       profiles: {
         Row: {

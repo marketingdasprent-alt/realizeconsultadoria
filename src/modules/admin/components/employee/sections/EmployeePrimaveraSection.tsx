@@ -1,0 +1,125 @@
+import { Controller, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form';
+import { Input } from '@/components/ui/input';
+import { RzSelect } from '@/modules/workspace/components/RzSelect';
+import { formatPostalCode } from '../../../lib/employeeDetails';
+import type { PrimaveraCompany } from '../../../services/primaveraService';
+import { Field } from '../FormSection';
+
+interface EmployeePrimaveraSectionProps {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  register: UseFormRegister<any>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  control: Control<any>;
+  errors: FieldErrors;
+  /** Entidades patronais ativas (primavera_companies). */
+  primaveraCompanies: PrimaveraCompany[];
+  /** Nome da empresa da ficha (secção Trabalho), para não a confundir com a entidade patronal. */
+  companyName?: string;
+}
+
+const errorOf = (errors: FieldErrors, field: string) =>
+  errors[field]?.message as string | undefined;
+
+const SELECT_CLASS =
+  'flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background';
+
+/** NIF, NISS, morada, entidade patronal e código PRIMAVERA, horas por dia do contrato. */
+export const EmployeePrimaveraSection = ({
+  register,
+  control,
+  errors,
+  primaveraCompanies,
+  companyName,
+}: EmployeePrimaveraSectionProps) => {
+  const postalField = register('postal_code');
+  const options = [
+    { value: '', label: 'Sem entidade patronal' },
+    ...primaveraCompanies.map(company => ({ value: company.code, label: company.name })),
+  ];
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <Field htmlFor="emp-nif" label="NIF" error={errorOf(errors, 'nif')}>
+        <Input id="emp-nif" {...register('nif')} inputMode="numeric" maxLength={9} />
+      </Field>
+      <Field htmlFor="emp-niss" label="Nº Segurança Social" error={errorOf(errors, 'niss')}>
+        <Input id="emp-niss" {...register('niss')} inputMode="numeric" maxLength={11} />
+      </Field>
+      <Field
+        htmlFor="emp-address"
+        label="Morada"
+        error={errorOf(errors, 'address')}
+        className="md:col-span-2"
+      >
+        <Input id="emp-address" {...register('address')} maxLength={200} />
+      </Field>
+      <Field htmlFor="emp-postal" label="Código postal" error={errorOf(errors, 'postal_code')}>
+        <Input
+          id="emp-postal"
+          {...postalField}
+          onChange={e => {
+            e.target.value = formatPostalCode(e.target.value);
+            postalField.onChange(e);
+          }}
+          placeholder="0000-000"
+          inputMode="numeric"
+          maxLength={8}
+        />
+      </Field>
+      <Field htmlFor="emp-city" label="Localidade" error={errorOf(errors, 'city')}>
+        <Input id="emp-city" {...register('city')} maxLength={80} />
+      </Field>
+      <Field
+        label="Entidade patronal (PRIMAVERA)"
+        error={errorOf(errors, 'primavera_company')}
+        hint={
+          companyName
+            ? `Empresa na Realize: ${companyName}. A entidade patronal é a que processa o salário.`
+            : 'A entidade que processa o salário no PRIMAVERA.'
+        }
+      >
+        <Controller
+          control={control}
+          name="primavera_company"
+          render={({ field }) => (
+            <RzSelect
+              value={field.value ?? ''}
+              onChange={field.onChange}
+              options={
+                // Uma entidade que deixou de estar ativa continua visível na ficha que a tem.
+                field.value &&
+                primaveraCompanies.length > 0 &&
+                !options.some(option => option.value === field.value)
+                  ? [...options, { value: field.value, label: `${field.value} (inativa)` }]
+                  : options
+              }
+              ariaLabel="Entidade patronal (PRIMAVERA)"
+              placeholder="Sem entidade patronal"
+              className={SELECT_CLASS}
+            />
+          )}
+        />
+      </Field>
+      <Field
+        htmlFor="emp-primavera-code"
+        label="Código PRIMAVERA"
+        error={errorOf(errors, 'primavera_code')}
+      >
+        <Input id="emp-primavera-code" {...register('primavera_code')} placeholder="ex.: 034" />
+      </Field>
+      <Field
+        htmlFor="emp-daily-hours"
+        label="Horas por dia (contrato)"
+        error={errorOf(errors, 'contract_daily_hours')}
+        hint="8 = tempo inteiro; menos = part-time"
+      >
+        <Input
+          id="emp-daily-hours"
+          {...register('contract_daily_hours')}
+          inputMode="decimal"
+          maxLength={5}
+        />
+      </Field>
+    </div>
+  );
+};

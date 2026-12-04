@@ -2,6 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { CompanyForm } from '../CompanyForm';
 
+// A lista das entidades patronais PRIMAVERA tem testes próprios.
+vi.mock('../../hooks/usePrimaveraCompanies', () => ({
+  usePrimaveraCompanies: () => ({ companies: [], isLoading: false, error: null }),
+}));
+
 vi.mock('../../hooks/useSharing', () => ({
   useAllGroups: () => ({
     data: [

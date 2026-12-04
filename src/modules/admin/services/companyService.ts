@@ -22,6 +22,7 @@ const COMPANY_COLUMNS = [
   'domain',
   'notes',
   'is_active',
+  'primavera_company',
 ] as const;
 
 const pickCompanyColumns = (company: CompanyUpdate): CompanyUpdate =>
@@ -106,6 +107,7 @@ export const companyService = {
         city: input.city || null,
         postal_code: input.postal_code || null,
         notes: input.notes || null,
+        primavera_company: input.primavera_company || null,
       };
       if (Object.values(extra).some(value => value !== null)) {
         const { error: extraError } = await supabase.from('companies').update(extra).eq('id', id);

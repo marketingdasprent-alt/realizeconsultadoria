@@ -31,6 +31,10 @@ vi.mock('@/modules/admin/services/companyService', () => ({
   },
 }));
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }));
+// Aqui só conta o pedido da Partilha (a lista PRIMAVERA não entra na contagem).
+vi.mock('../../hooks/usePrimaveraCompanies', () => ({
+  usePrimaveraCompanies: () => ({ companies: [], isLoading: false, error: null }),
+}));
 vi.mock('@/hooks/useAdminPermissions', () => ({
   useAdminPermissions: () => ({
     isLoading: false,

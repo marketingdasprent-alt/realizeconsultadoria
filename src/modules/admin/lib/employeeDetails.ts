@@ -52,3 +52,71 @@ export const buildEmployeeDetails = (
   };
   return mode === 'create' ? { ...details, company_id: data.company_id } : details;
 };
+
+/** Campos fiscais e PRIMAVERA da ficha (texto, como vêm do formulário). */
+export interface PrimaveraFormValues {
+  nif?: string | null;
+  niss?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  primavera_company?: string | null;
+  primavera_code?: string | null;
+  contract_daily_hours?: string | null;
+}
+
+export const PRIMAVERA_FIELDS = [
+  'nif',
+  'niss',
+  'address',
+  'postal_code',
+  'city',
+  'primavera_company',
+  'primavera_code',
+  'contract_daily_hours',
+] as const satisfies readonly (keyof PrimaveraFormValues)[];
+
+export type PrimaveraField = (typeof PRIMAVERA_FIELDS)[number];
+
+export interface PrimaveraDetails {
+  nif?: string | null;
+  niss?: string | null;
+  address?: string | null;
+  postal_code?: string | null;
+  city?: string | null;
+  primavera_company?: string | null;
+  primavera_code?: string | null;
+  contract_daily_hours?: number;
+}
+
+const DEFAULT_DAILY_HOURS = 8;
+
+/**
+ * Os campos fiscais/PRIMAVERA a gravar. Em edição só vão os que o utilizador mudou
+ * (`changed`): um campo que não se tocou nunca é reescrito, e um vazio só grava null se foi
+ * limpo. Ao criar vão todos (vazios = null; horas por omissão = 8).
+ */
+export const buildPrimaveraDetails = (
+  data: PrimaveraFormValues,
+  mode: EmployeeFormMode,
+  changed: Partial<Record<PrimaveraField, unknown>> = {}
+): PrimaveraDetails => {
+  const details: PrimaveraDetails = {};
+  for (const field of PRIMAVERA_FIELDS) {
+    if (mode === 'edit' && !changed[field]) continue;
+    const text = (data[field] ?? '').trim();
+    if (field === 'contract_daily_hours') {
+      const hours = Number(text.replace(',', '.'));
+      details.contract_daily_hours = text && Number.isFinite(hours) ? hours : DEFAULT_DAILY_HOURS;
+    } else {
+      details[field] = text || null;
+    }
+  }
+  return details;
+};
+
+/** Código postal com a máscara 0000-000 enquanto se escreve. */
+export const formatPostalCode = (value: string): string => {
+  const digits = value.replace(/\D/g, '').slice(0, 7);
+  return digits.length > 4 ? `${digits.slice(0, 4)}-${digits.slice(4)}` : digits;
+};

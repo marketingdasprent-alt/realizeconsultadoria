@@ -17,6 +17,7 @@ const COMPANY: Company = {
   address: '',
   city: 'Lisboa',
   postal_code: '',
+  primavera_company: null,
   notes: '',
   is_active: true,
   logo_path: null,

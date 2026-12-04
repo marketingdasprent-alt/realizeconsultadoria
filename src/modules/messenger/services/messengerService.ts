@@ -92,6 +92,15 @@ export const messengerService = {
     return { data: data ?? [], error };
   },
 
+  /**
+   * Pessoas do chat: colegas da minha empresa, quem já está numa conversa comigo e, para o
+   * super admin, os colaboradores de todas as empresas.
+   */
+  getContacts: async () => {
+    const { data, error } = await supabase.rpc('chat_contacts');
+    return { data: data ?? [], error };
+  },
+
   /** Mensagens mais recentes primeiro; `before` carrega as anteriores. */
   listMessages: async (conversationId: string, before?: string) => {
     let query = supabase

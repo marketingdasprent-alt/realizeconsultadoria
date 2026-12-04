@@ -10,6 +10,9 @@ export const CHAT_KEYS = {
   /** O diretório é da empresa da pessoa: mudar de empresa não reaproveita a lista da anterior. */
   directoryFor: (companyId: string | null | undefined) =>
     ['chat', 'directory', companyId ?? 'sem-empresa'] as const,
+  /** Pessoas do chat (inclui outras empresas para o super admin); não é o diretório de colegas. */
+  contactsFor: (companyId: string | null | undefined) =>
+    ['chat', 'directory', 'contacts', companyId ?? 'sem-empresa'] as const,
   thread: (id: string | null) => ['chat', 'thread', id] as const,
   members: (id: string | null) => ['chat', 'members', id] as const,
   reactions: (id: string | null) => ['chat', 'reactions', id] as const,

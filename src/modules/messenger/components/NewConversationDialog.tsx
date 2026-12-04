@@ -36,7 +36,7 @@ export const NewConversationDialog: React.FC<NewConversationDialogProps> = ({
 
   const people = useMemo(() => {
     const term = query;
-    return api.directory.filter(p => matchesText(term, p.name, p.position, p.department));
+    return api.directory.filter(p => matchesText(term, p.name, p.position, p.department, p.otherCompanyName));
   }, [api.directory, query]);
 
   const reset = () => {
@@ -147,8 +147,9 @@ export const NewConversationDialog: React.FC<NewConversationDialogProps> = ({
                       {person.name}
                     </span>
                     <span className="block truncate text-xs text-rz-muted">
-                      {[person.position, person.department].filter(Boolean).join(' · ') ||
-                        'Colaborador'}
+                      {[person.otherCompanyName, person.position, person.department]
+                        .filter(Boolean)
+                        .join(' · ') || 'Colaborador'}
                     </span>
                   </span>
                   <span

@@ -55,8 +55,8 @@ export const useLiveMessenger = (user: LiveMessengerUser): MessengerApi => {
     enabled: boot.isSuccess,
   });
   const directoryQ = useQuery({
-    queryKey: CHAT_KEYS.directoryFor(user.companyId),
-    queryFn: () => unwrap(messengerService.getDirectory()),
+    queryKey: CHAT_KEYS.contactsFor(user.companyId),
+    queryFn: () => unwrap(messengerService.getContacts()),
     staleTime: query => directoryStaleTime(query),
   });
   const thread = useInfiniteQuery({
@@ -130,6 +130,12 @@ export const useLiveMessenger = (user: LiveMessengerUser): MessengerApi => {
       }
       // Um colega a ler (UPDATE de outro membro) só mexe nos vistos da conversa aberta.
       if (event === 'UPDATE' && userId && userId !== user.userId) return;
+      // Entrei numa conversa, ou entrou alguém que a lista de pessoas ainda não tem (de outra
+      // empresa): sem a lista atualizada o nome dessa pessoa não aparecia.
+      const isUnknown = !!userId && !directoryQ.data?.some(row => row.user_id === userId);
+      if (event === 'INSERT' && (userId === user.userId || isUnknown)) {
+        void qc.invalidateQueries({ queryKey: CHAT_KEYS.contactsFor(user.companyId) });
+      }
       refreshList();
     },
     onSettings: refreshList,
@@ -156,6 +162,16 @@ export const useLiveMessenger = (user: LiveMessengerUser): MessengerApi => {
   const names = useMemo(
     () => new Map((directoryQ.data ?? []).map(p => [p.user_id, p.name])),
     [directoryQ.data]
+  );
+  const directory = useMemo(
+    () =>
+      (directoryQ.data ?? [])
+        .filter(row => row.user_id !== user.userId)
+        .map(row => ({
+          ...toPerson(row),
+          otherCompanyName: row.company_id !== user.companyId ? row.company_name : null,
+        })),
+    [directoryQ.data, user.userId, user.companyId]
   );
   const conversations = useMemo(
     () => (conversationsQ.data ?? []).map(row => toConversation(row, user.userId, online)),
@@ -202,7 +218,7 @@ export const useLiveMessenger = (user: LiveMessengerUser): MessengerApi => {
     error: boot.error || conversationsQ.error ? 'Não foi possível carregar as conversas.' : null,
     me: { userId: user.userId, name: user.name },
     conversations,
-    directory: (directoryQ.data ?? []).map(toPerson).filter(p => p.userId !== user.userId),
+    directory,
     isOnline: (userId: string) => online.has(userId),
     // Menu: mensagens por ler, sem as silenciadas nem as arquivadas.
     unreadTotal: conversations.reduce((sum, c) => sum + (c.muted || c.archived ? 0 : c.unread), 0),

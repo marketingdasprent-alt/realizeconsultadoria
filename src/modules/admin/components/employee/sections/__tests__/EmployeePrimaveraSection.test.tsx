@@ -170,9 +170,24 @@ describe('EmployeePrimaveraSection', () => {
   it('em edição só envia o que mudou (os valores existentes não são reescritos)', async () => {
     const onSave = vi.fn();
     render(<Harness mode="edit" initial={EXISTING} onSave={onSave} />);
-    fireEvent.change(screen.getByLabelText('Código PRIMAVERA'), { target: { value: '035' } });
+    fireEvent.change(screen.getByLabelText('Localidade'), { target: { value: 'Leiria' } });
     await save();
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ primavera_code: '035' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({ city: 'Leiria' }));
+  });
+
+  it('o Código PRIMAVERA é só de leitura e gravar não o muda', async () => {
+    const onSave = vi.fn();
+    render(<Harness mode="edit" initial={EXISTING} onSave={onSave} />);
+    const code = screen.getByLabelText('Código PRIMAVERA') as HTMLInputElement;
+    expect(code).toHaveAttribute('readonly');
+    expect(code).toHaveAttribute('placeholder', 'Automático');
+    expect(
+      screen.getByText(
+        'Preenchido automaticamente quando o colaborador é importado para o PRIMAVERA.'
+      )
+    ).toBeInTheDocument();
+    await save();
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith({}));
   });
 
   it('em edição um campo limpo grava null; sem mudanças não envia nada', async () => {

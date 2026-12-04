@@ -104,8 +104,15 @@ export const EmployeePrimaveraSection = ({
         htmlFor="emp-primavera-code"
         label="Código PRIMAVERA"
         error={errorOf(errors, 'primavera_code')}
+        hint="Preenchido automaticamente quando o colaborador é importado para o PRIMAVERA."
       >
-        <Input id="emp-primavera-code" {...register('primavera_code')} placeholder="ex.: 034" />
+        <Input
+          id="emp-primavera-code"
+          {...register('primavera_code')}
+          readOnly
+          placeholder="Automático"
+          className="cursor-default bg-muted/40 text-muted-foreground"
+        />
       </Field>
       <Field
         htmlFor="emp-daily-hours"

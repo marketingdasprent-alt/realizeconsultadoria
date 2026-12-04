@@ -273,8 +273,9 @@ const EmployeeGeneralTab = ({
         isEditMode ? 'edit' : 'create'
       );
       const managerId = data.manager_id || null;
-      // Quem só gere a equipa não pode deixar a pessoa fora dela (sem responsável).
-      if (managerScope && !managerId) {
+      // Ao criar, quem só gere a equipa deixa a pessoa na equipa dele (o responsável vem preenchido).
+      // Em edição já não se exige: o campo saiu da ficha e a equipa conta o departamento.
+      if (!isEditMode && managerScope && !managerId) {
         toast({
           title: 'Falta o responsável direto',
           description: 'Escolha alguém da sua equipa, ou a si, como responsável direto.',

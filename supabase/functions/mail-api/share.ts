@@ -32,9 +32,23 @@ interface SharedAccountRow {
   smtp_port: number | null;
 }
 
-const isAdmin = async (db: SupabaseClient, userId: string) => {
-  const { data, error } = await db.rpc('has_role', { _user_id: userId, _role: 'admin' });
+/**
+ * Administra a empresa do acesso: pertença de admin, super admin ou perfil da função (o mesmo que
+ * deixa ver o acesso na lista). Acesso sem empresa: só o super admin.
+ */
+const canManageAccess = async (db: SupabaseClient, userId: string, accessId: string) => {
+  const { data: access, error } = await db
+    .from('accesses')
+    .select('company_id')
+    .eq('id', accessId)
+    .maybeSingle();
   if (error) throw error;
+  if (!access) return false;
+  const companyId = (access as { company_id: string | null }).company_id;
+  const { data, error: checkError } = companyId
+    ? await db.rpc('rz_user_admins_company', { p_user: userId, p_company: companyId })
+    : await db.rpc('rz_is_super_admin_for', { p_user: userId });
+  if (checkError) throw checkError;
   return data === true;
 };
 
@@ -143,7 +157,7 @@ const shareMicrosoftApp = async (
 /** Pedido de um admin (ecrã de Acessos do Realize 2.0). */
 export const shareAccess = async (db: SupabaseClient, userId: string, accessId: unknown) => {
   if (!isUuid(accessId)) throw mailError('bad_request');
-  if (!(await isAdmin(db, userId))) throw mailError('forbidden');
+  if (!(await canManageAccess(db, userId, accessId))) throw mailError('forbidden');
   return shareAccessById(db, accessId);
 };
 

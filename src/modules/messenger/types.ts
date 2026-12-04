@@ -17,6 +17,8 @@ export interface DirectoryPerson {
   phone?: string | null;
   /** Ficha do responsável direto (chefia real; organograma). */
   managerEmployeeId?: string | null;
+  /** Empresa da pessoa, só quando não é a minha (chat entre empresas do super admin). */
+  otherCompanyName?: string | null;
 }
 
 export interface ConversationSummary {

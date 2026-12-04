@@ -4132,6 +4132,23 @@ export type Database = {
       cancel_absence_period: { Args: { p_period_id: string }; Returns: Json };
       chat_bootstrap: { Args: never; Returns: undefined };
       chat_can_post: { Args: { _conversation_id: string }; Returns: boolean };
+      chat_can_reach: { Args: { _user_id: string }; Returns: boolean };
+      chat_contacts: {
+        Args: never;
+        Returns: {
+          avatar_path: string;
+          company_id: string;
+          company_name: string;
+          department: string;
+          email: string;
+          employee_id: string;
+          manager_employee_id: string | null;
+          name: string;
+          phone: string;
+          position: string;
+          user_id: string;
+        }[];
+      };
       chat_create_group: {
         Args: { _member_ids: string[]; _title: string };
         Returns: string;

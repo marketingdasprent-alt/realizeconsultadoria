@@ -40,6 +40,9 @@ const PERSISTED: readonly (readonly string[])[] = [
 export const isPersisted = (key: readonly unknown[]): boolean =>
   // O arranque do Messenger (entrar no canal Geral…) corre sempre em cada sessão.
   !(key[0] === 'chat' && key[1] === 'boot') &&
+  // Pessoas do chat: para o super admin são todas as empresas (com email e telefone); não
+  // ficam guardadas no aparelho.
+  !(key[0] === 'chat' && key[1] === 'directory' && key[2] === 'contacts') &&
   !(key[0] === 'company-files' && (key[1] === 'url' || key[1] === 'thumbs')) &&
   PERSISTED.some(prefix => prefix.every((part, index) => key[index] === part));
 

@@ -11,6 +11,12 @@ const fetchDirectory = async () => {
   return data;
 };
 
+const fetchContacts = async () => {
+  const { data, error } = await messengerService.getContacts();
+  if (error) throw error;
+  return data;
+};
+
 /**
  * URL da fotografia de uma pessoa, a partir do diretório da empresa (a mesma cache do
  * Messenger e dos Colaboradores: um só pedido para todos os avatares). null sem foto.
@@ -26,5 +32,13 @@ export const useAvatarUrl = (userId: string | null | undefined): string | null =
     staleTime: query => directoryStaleTime(query),
     select: rows => rows.find(row => row.user_id === userId)?.avatar_path ?? null,
   });
-  return avatarUrl(data);
+  // Pessoas de outra empresa (chat do super admin) só estão na lista do chat. Só lê a cache
+  // que o Messenger já carregou: nunca faz um pedido próprio.
+  const { data: contactPath } = useQuery({
+    queryKey: CHAT_KEYS.contactsFor(workspace?.user?.companyId),
+    queryFn: fetchContacts,
+    enabled: false,
+    select: rows => rows.find(row => row.user_id === userId)?.avatar_path ?? null,
+  });
+  return avatarUrl(data ?? contactPath);
 };

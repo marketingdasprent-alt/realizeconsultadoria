@@ -2,13 +2,7 @@ import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus, X } from 'lucide-react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger } from '@/components/ui/select';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useToast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
@@ -161,12 +155,10 @@ export const EmployeeExtraPositions = ({
         <Select value="" onValueChange={id => void add(id)} disabled={!!busy}>
           <SelectTrigger
             aria-label="Acrescentar função adicional"
-            className="h-9 w-auto min-w-[220px] rounded-full text-[13px]"
+            className="h-9 w-auto min-w-[220px] justify-start gap-1.5 rounded-full text-[13px]"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Plus className="h-4 w-4" />
-              <SelectValue placeholder="Acrescentar função" />
-            </span>
+            <Plus className="h-4 w-4 shrink-0" aria-hidden />
+            <span className="flex-1 truncate text-left">Acrescentar função</span>
           </SelectTrigger>
           <SelectContent>
             {options.map(p => (

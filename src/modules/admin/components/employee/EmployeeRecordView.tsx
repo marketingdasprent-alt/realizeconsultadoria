@@ -17,7 +17,6 @@ import EmployeePayslipsTab from './EmployeePayslipsTab';
 import EmployeeFinanceHistoryTab from './EmployeeFinanceHistoryTab';
 import { EmployeeProfileHeader } from './EmployeeProfileHeader';
 import { EmployeeDocumentAlerts } from './EmployeeDocumentAlerts';
-import { EmployeeAdminAccountCard } from './EmployeeAdminAccountCard';
 
 interface Company {
   id: string;
@@ -330,9 +329,6 @@ export const EmployeeRecordView = ({
             onBack={onBack}
             managerScope={managerScope}
           />
-          {isEditMode && employee && canEdit && (
-            <EmployeeAdminAccountCard employee={employee} onChanged={refresh} />
-          )}
         </TabsContent>
 
         {isEditMode && employee && canVacation && (

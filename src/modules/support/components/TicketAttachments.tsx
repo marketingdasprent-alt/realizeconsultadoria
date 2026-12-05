@@ -79,6 +79,7 @@ export const TicketAttachments: React.FC<{ files: TicketAttachment[] }> = ({ fil
         index={open}
         onIndex={setOpen}
         resolveUrl={resolveTicketUrl}
+        allowCopy
       />
     </div>
   );

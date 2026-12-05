@@ -52,17 +52,24 @@ const PILL = 'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5
 /**
  * Ficha → «PRIMAVERA ✓» quando o colaborador já existe no PRIMAVERA, «A importar…» enquanto o
  * pedido está a ser tratado (cerca de 1 minuto), ou o botão «Importar para o PRIMAVERA».
+ * Com `compact` (barra de guardar da ficha) os avisos vão para a dica, o toast e a confirmação.
  */
 export const PrimaveraImportStatus = ({
   employee,
   entityName,
   onImported,
+  compact,
+  dirty,
 }: {
   employee: PrimaveraEmployee;
   /** Nome da entidade patronal da ficha (primavera_companies), para a confirmação. */
   entityName?: string | null;
   /** Voltar a ler a ficha (o serviço grava lá o código PRIMAVERA). */
   onImported?: () => void;
+  /** Na barra de guardar: só o botão ou a etiqueta, sem textos por baixo. */
+  compact?: boolean;
+  /** A ficha tem alterações por guardar: importar enviaria os dados antigos. */
+  dirty?: boolean;
 }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -149,6 +156,18 @@ export const PrimaveraImportStatus = ({
   };
 
   const start = () => {
+    if (!employee.primavera_company?.trim()) {
+      toast({ title: 'Escolha primeiro a entidade patronal.', variant: 'destructive' });
+      return;
+    }
+    if (dirty) {
+      toast({
+        title: 'Guarde as alterações antes de importar',
+        description: 'O PRIMAVERA recebe os dados que estão guardados na ficha.',
+        variant: 'destructive',
+      });
+      return;
+    }
     if (!employee.nif?.trim() || !employee.hire_date) {
       toast({
         title: 'Faltam dados na ficha',
@@ -164,6 +183,17 @@ export const PrimaveraImportStatus = ({
     return <Loader2 className="h-5 w-5 animate-spin text-rz-primary" aria-label="A carregar" />;
   }
   if (status.isError) {
+    if (compact) {
+      return (
+        <button
+          type="button"
+          onClick={() => void status.refetch()}
+          className="text-[12.5px] font-semibold text-rose-700 underline"
+        >
+          PRIMAVERA: tentar outra vez
+        </button>
+      );
+    }
     return (
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-rose-700">
         <span>Não foi possível ver o estado no PRIMAVERA.</span>
@@ -210,6 +240,57 @@ export const PrimaveraImportStatus = ({
 
   const noEntity = !employee.primavera_company?.trim();
   const entity = entityName || employee.primavera_company || '';
+  const lastError = ultimo?.estado === 'erro' ? ultimo.mensagem : null;
+
+  const confirm = (
+    <AlertDialog open={confirming} onOpenChange={setConfirming}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Importar para o PRIMAVERA</AlertDialogTitle>
+          <AlertDialogDescription>
+            Criar este colaborador no PRIMAVERA ({entity})?
+            {compact && lastError && (
+              <span className="mt-2 block text-rose-600">
+                A última tentativa falhou: {lastError}
+              </span>
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={() => void request()}>Criar no PRIMAVERA</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+
+  if (compact) {
+    const tip = noEntity ? 'Escolha primeiro a entidade patronal.' : lastError;
+    return (
+      <>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={start}
+              className={`inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-rz-primary ring-1 ring-rz-primary/40 hover:bg-rz-primary-soft ${noEntity ? 'opacity-50' : ''}`}
+            >
+              <Upload className="h-4 w-4" aria-hidden />
+              Importar para o PRIMAVERA
+              {lastError && (
+                <span
+                  className="h-2 w-2 rounded-full bg-rose-500"
+                  aria-label="A última importação falhou"
+                />
+              )}
+            </button>
+          </TooltipTrigger>
+          {tip && <TooltipContent>{tip}</TooltipContent>}
+        </Tooltip>
+        {confirm}
+      </>
+    );
+  }
 
   return (
     <div className="space-y-1.5">
@@ -231,20 +312,7 @@ export const PrimaveraImportStatus = ({
         </p>
       )}
 
-      <AlertDialog open={confirming} onOpenChange={setConfirming}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Importar para o PRIMAVERA</AlertDialogTitle>
-            <AlertDialogDescription>
-              Criar este colaborador no PRIMAVERA ({entity})?
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void request()}>Criar no PRIMAVERA</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {confirm}
     </div>
   );
 };

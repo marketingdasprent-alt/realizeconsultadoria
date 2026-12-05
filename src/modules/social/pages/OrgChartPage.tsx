@@ -4,6 +4,10 @@ import type { DirectoryPerson } from '@/modules/messenger/types';
 import { useOptionalMessenger } from '@/modules/messenger/context/useMessengerApi';
 import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useCompanyScope } from '@/modules/admin/context/CompanyScopeContext';
+import { useEmployeeRoutes } from '@/modules/admin/hooks/useEmployeeRoutes';
 import { OrgDepartmentCard } from '../components/OrgDepartmentCard';
 import { useDirectory } from '../hooks/useDirectory';
 import { OrgTreeView } from '../components/OrgTreeView';
@@ -15,12 +19,43 @@ const Stem: React.FC = () => <div className="mx-auto hidden h-6 w-0.5 bg-rz-prim
 /** Organograma (briefing §6): empresa → direção → departamentos → pessoas. */
 const OrgChartPage: React.FC = () => {
   const { basePath, user } = useWorkspace();
-  const { byId, isLoading } = useDirectory();
+  const { byId, isLoading: directoryLoading } = useDirectory();
+  // Admin com empresa ou grupo escolhido no menu: o organograma é o dessa escolha (as fichas
+  // ativas com conta), e não o do diretório do chat, que só conhece a empresa da pessoa.
+  const scope = useCompanyScope();
+  // Só quem escolhe empresas no menu (admin de várias): os colaboradores só leem a própria ficha.
+  const scopeIds = scope.hasChoice && scope.ids ? [...scope.ids].sort() : null;
+  const scoped = useQuery({
+    queryKey: ['org-chart-scope', scopeIds?.join(',') ?? 'all'],
+    enabled: !!scopeIds && scopeIds.length > 0,
+    queryFn: async (): Promise<DirectoryPerson[]> => {
+      const { data, error } = await supabase
+        .from('employees')
+        .select('id, user_id, name, position, department, manager_id')
+        .in('company_id', scopeIds ?? [])
+        .eq('is_active', true);
+      if (error) throw error;
+      return (data ?? [])
+        .filter(row => !!row.user_id)
+        .map(row => ({
+          userId: row.user_id as string,
+          employeeId: row.id,
+          name: row.name,
+          position: row.position,
+          department: row.department,
+          email: null,
+          managerEmployeeId: row.manager_id ?? null,
+        }));
+    },
+  });
+  const useScope = !!scopeIds && scopeIds.length > 0;
+  const isLoading = useScope ? scoped.isLoading : directoryLoading;
   const messenger = useOptionalMessenger();
   const [query, setQuery] = useState('');
 
   // O diretório da pré-visualização não inclui o próprio utilizador.
   const people = useMemo<DirectoryPerson[]>(() => {
+    if (useScope) return scoped.data ?? [];
     const list = [...byId.values()];
     if (!byId.has(user.userId))
       list.push({
@@ -32,7 +67,7 @@ const OrgChartPage: React.FC = () => {
         email: user.email,
       });
     return list;
-  }, [byId, user]);
+  }, [byId, user, useScope, scoped.data]);
   // Com o responsável direto preenchido, o organograma segue a chefia real; sem ele, departamentos.
   const byChain = useMemo(() => hasManagerChain(people), [people]);
   const chart = useMemo(() => buildOrgChart(people, query), [people, query]);
@@ -42,10 +77,19 @@ const OrgChartPage: React.FC = () => {
   );
   const searching = !!query.trim();
 
+  const employeeRoutes = useEmployeeRoutes();
+  // Com empresa escolhida no menu, quem não está no diretório (outra empresa) abre a ficha de admin:
+  // o perfil de colega só conhece a empresa da própria ficha.
   const profilePath = useCallback(
-    (userId: string) =>
-      userId === user.userId ? `${basePath}/perfil` : `${basePath}/pessoas/${userId}`,
-    [basePath, user.userId]
+    (userId: string) => {
+      if (userId === user.userId) return `${basePath}/perfil`;
+      if (useScope && !byId.has(userId)) {
+        const employeeId = scoped.data?.find(p => p.userId === userId)?.employeeId;
+        if (employeeId) return employeeRoutes.record(employeeId);
+      }
+      return `${basePath}/pessoas/${userId}`;
+    },
+    [basePath, user.userId, useScope, byId, scoped.data, employeeRoutes]
   );
   const isOnline = useCallback(
     (userId: string) => userId === user.userId || !!messenger?.isOnline(userId),
@@ -75,6 +119,17 @@ const OrgChartPage: React.FC = () => {
 
       {isLoading ? (
         <Loader2 className="mx-auto mt-12 h-7 w-7 animate-spin text-rz-primary" />
+      ) : useScope && scoped.isError ? (
+        <div className="mt-12 flex flex-col items-center gap-2 text-center text-sm text-rose-700">
+          <span>Não foi possível carregar o organograma.</span>
+          <button
+            type="button"
+            onClick={() => void scoped.refetch()}
+            className="font-semibold underline"
+          >
+            Tentar outra vez
+          </button>
+        </div>
       ) : (
         <div className="mt-6">
           <div className="mx-auto flex w-full max-w-sm items-center gap-3 rounded-[24px] bg-gradient-to-br from-rz-primary to-indigo-500 p-4 text-white shadow-rz-soft">
@@ -83,7 +138,7 @@ const OrgChartPage: React.FC = () => {
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[16px] font-extrabold">
-                {user.companyName || 'A empresa'}
+                {(useScope ? scope.label : user.companyName) || 'A empresa'}
               </span>
               <span className="block text-[12.5px] text-white/85">
                 {tree

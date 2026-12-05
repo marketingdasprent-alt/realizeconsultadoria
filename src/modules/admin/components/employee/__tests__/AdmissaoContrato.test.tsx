@@ -81,7 +81,7 @@ vi.mock('@/integrations/supabase/client', () => ({
   },
 }));
 
-import { EmployeeAdmissionCard } from '../EmployeeAdmissionCard';
+import { EmployeeAdmissionFields, useEmployeeAdmission } from '../EmployeeAdmissionFields';
 import { EmployeeContractCard } from '../EmployeeContractCard';
 
 const wrap = (ui: React.ReactNode) =>
@@ -124,44 +124,81 @@ beforeEach(() => {
   };
 });
 
-describe('Admissão (PRIMAVERA)', () => {
-  it('mostra o que está gravado, com rótulos', async () => {
-    wrap(<EmployeeAdmissionCard employeeId="e1" />);
+/**
+ * Como na ficha (EmployeeGeneralTab): os campos de admissão estão nos grupos Identificação,
+ * Documentos e IRS, dentro do formulário, e gravam com o «Guardar alterações» (admission.save()).
+ */
+const Ficha = ({ onSaved = vi.fn() }: { onSaved?: () => void }) => {
+  const admission = useEmployeeAdmission('e1');
+  return (
+    <form
+      onSubmit={async event => {
+        event.preventDefault();
+        if (Object.keys(admission.errors).length) return;
+        if (await admission.save()) onSaved();
+      }}
+    >
+      <span data-testid="dirty">{admission.dirty ? 'sim' : 'não'}</span>
+      <EmployeeAdmissionFields admission={admission} part="identity" employeeId="e1" />
+      <EmployeeAdmissionFields admission={admission} part="documents" employeeId="e1" />
+      <EmployeeAdmissionFields admission={admission} part="irs" employeeId="e1" />
+      <button type="submit">Guardar alterações</button>
+    </form>
+  );
+};
+
+describe('Admissão (PRIMAVERA) na ficha', () => {
+  it('mostra o que está gravado, com rótulos, repartido pelos grupos', async () => {
+    wrap(<Ficha />);
     expect(await screen.findByLabelText('Naturalidade')).toHaveValue('Lisboa');
     expect(screen.getByLabelText('Sexo')).toHaveValue('F');
     expect(screen.getByLabelText('Estado civil')).toHaveValue('casado');
     expect(screen.getByRole('option', { name: 'União de facto' })).toBeInTheDocument();
     expect(screen.getByLabelText('N.º de dependentes (IRS)')).toHaveValue('2');
     expect(screen.getByLabelText('Validade do Cartão de Cidadão')).toHaveValue('2030-01-01');
+    expect(screen.getByLabelText('Habilitações literárias')).toBeInTheDocument();
+    expect(screen.getByLabelText('N.º do passaporte')).toBeInTheDocument();
+    expect(screen.getByLabelText('Categorias da carta')).toBeInTheDocument();
+    expect(screen.getByLabelText('Grau de incapacidade (%)')).toBeInTheDocument();
+    expect(screen.getByLabelText('Único titular de rendimentos (IRS)')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Guardar admissão/ })).toBeNull();
   });
 
-  it('Guardar só fica ativo com alterações; grava na ficha', async () => {
-    wrap(<EmployeeAdmissionCard employeeId="e1" />);
-    const save = await screen.findByRole('button', { name: /Guardar admissão/ });
-    expect(save).toBeDisabled();
+  it('as alterações contam como «por guardar» e gravam com o Guardar da ficha', async () => {
+    const onSaved = vi.fn();
+    wrap(<Ficha onSaved={onSaved} />);
+    await screen.findByLabelText('Naturalidade');
+    expect(screen.getByTestId('dirty')).toHaveTextContent('não');
     await userEvent.type(screen.getByLabelText('N.º do passaporte'), ' PA123 ');
     await userEvent.click(screen.getByLabelText('Único titular de rendimentos (IRS)'));
-    expect(save).toBeEnabled();
-    await userEvent.click(save);
+    expect(screen.getByTestId('dirty')).toHaveTextContent('sim');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
     await waitFor(() => expect(h.calls).toHaveLength(1));
     expect(h.calls[0]).toMatchObject({ table: 'employees', op: 'update' });
     expect(h.calls[0].payload).toMatchObject({
       passaporte_numero: 'PA123',
       titular_unico: true,
       dependentes: 2,
-      incapacidade_pct: 0,
       naturalidade: 'Lisboa',
     });
-    expect(h.toast).toHaveBeenCalledWith({ title: 'Dados de admissão guardados' });
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
   });
 
-  it('valida dependentes 0 a 20 e incapacidade 0 a 100 (aceita vírgula)', async () => {
-    wrap(<EmployeeAdmissionCard employeeId="e1" />);
+  it('sem alterações, o Guardar não grava a admissão', async () => {
+    wrap(<Ficha />);
+    await screen.findByLabelText('Naturalidade');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    expect(h.calls).toHaveLength(0);
+  });
+
+  it('valida dependentes 0 a 20 e incapacidade 0 a 100 (aceita vírgula); com erro não grava', async () => {
+    wrap(<Ficha />);
     const dep = await screen.findByLabelText('N.º de dependentes (IRS)');
     await userEvent.clear(dep);
     await userEvent.type(dep, '25');
     expect(screen.getByText('Entre 0 e 20.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Guardar admissão/ })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
+    expect(h.calls).toHaveLength(0);
     await userEvent.clear(dep);
     await userEvent.type(dep, 'a3');
     expect(dep).toHaveValue('3');
@@ -172,7 +209,7 @@ describe('Admissão (PRIMAVERA)', () => {
     await userEvent.clear(inc);
     await userEvent.type(inc, '62,5');
     expect(screen.queryByText('Entre 0 e 100.')).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: /Guardar admissão/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
     await waitFor(() =>
       expect(h.calls[0]?.payload).toMatchObject({ dependentes: 3, incapacidade_pct: 62.5 })
     );
@@ -181,36 +218,30 @@ describe('Admissão (PRIMAVERA)', () => {
   it.each([
     ['23514', 'Há um valor que não é aceite. Reveja os campos.'],
     ['42501', 'Sem permissão para alterar esta ficha.'],
-  ])('erro %s traduzido', async (code, text) => {
+  ])('erro %s traduzido, e a ficha não dá por guardada', async (code, text) => {
     h.error = { code, message: 'x' };
-    wrap(<EmployeeAdmissionCard employeeId="e1" />);
+    const onSaved = vi.fn();
+    wrap(<Ficha onSaved={onSaved} />);
     await userEvent.type(await screen.findByLabelText('Habilitações literárias'), '12.º ano');
-    await userEvent.click(screen.getByRole('button', { name: /Guardar admissão/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar alterações' }));
     await waitFor(() =>
       expect(h.toast).toHaveBeenCalledWith(expect.objectContaining({ description: text }))
     );
+    expect(onSaved).not.toHaveBeenCalled();
   });
 
-  it('sem permissão de editar: só leitura, sem botão', async () => {
+  it('sem permissão de editar: campos só de leitura', async () => {
     h.canEdit = false;
-    wrap(<EmployeeAdmissionCard employeeId="e1" />);
+    wrap(<Ficha />);
     expect(await screen.findByLabelText('Naturalidade')).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /Guardar admissão/ })).toBeNull();
+    expect(screen.getByLabelText('N.º de dependentes (IRS)')).toBeDisabled();
   });
 
-  it('dentro do formulário da ficha, Enter num campo não envia a ficha principal', async () => {
-    const onMainSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
-    wrap(
-      <form onSubmit={onMainSubmit}>
-        <EmployeeAdmissionCard employeeId="e1" />
-        <button type="submit">Guardar alterações</button>
-      </form>
-    );
+  it('Enter num campo da admissão grava a ficha com a admissão', async () => {
+    wrap(<Ficha />);
     const nat = await screen.findByLabelText('Naturalidade');
     await userEvent.clear(nat);
     await userEvent.type(nat, 'Porto{Enter}');
-    expect(onMainSubmit).not.toHaveBeenCalled();
-    // O Enter grava a Admissão.
     await waitFor(() =>
       expect(h.calls).toContainEqual(
         expect.objectContaining({
@@ -220,18 +251,6 @@ describe('Admissão (PRIMAVERA)', () => {
         })
       )
     );
-  });
-
-  it('Enter sem alterações não grava nem envia a ficha', async () => {
-    const onMainSubmit = vi.fn((e: React.FormEvent) => e.preventDefault());
-    wrap(
-      <form onSubmit={onMainSubmit}>
-        <EmployeeAdmissionCard employeeId="e1" />
-      </form>
-    );
-    await userEvent.type(await screen.findByLabelText('Naturalidade'), '{Enter}');
-    expect(onMainSubmit).not.toHaveBeenCalled();
-    expect(h.calls).toHaveLength(0);
   });
 });
 

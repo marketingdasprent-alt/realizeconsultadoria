@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,8 @@ interface EmployeeWorkFieldsProps {
   managerId: string;
   /** Alcance de equipa: só estas pessoas podem ser responsáveis. */
   managerAllowedIds?: ReadonlySet<string> | null;
+  /** Campo a seguir à data de admissão (as horas por dia do contrato). */
+  afterHireDate?: ReactNode;
 }
 
 /** Empresa, função e departamento (das listas geridas), data de admissão e notas internas. */
@@ -43,6 +46,7 @@ export const EmployeeWorkFields = ({
   position,
   department,
   employeeId,
+  afterHireDate,
 }: EmployeeWorkFieldsProps) => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
     {currentCompany ? (
@@ -117,6 +121,7 @@ export const EmployeeWorkFields = ({
     <Field label="Data de admissão" error={errors.hire_date?.message as string | undefined}>
       <Input type="date" {...register('hire_date')} />
     </Field>
+    {afterHireDate}
     <Field
       label="Notas internas"
       hint="Só os administradores veem estas notas."

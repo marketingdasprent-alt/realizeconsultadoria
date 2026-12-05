@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import {
@@ -49,7 +49,7 @@ import { EmployeePrimaveraSection } from './sections/EmployeePrimaveraSection';
 import { EmployeeSafetySection } from './sections/EmployeeSafetySection';
 import { EmployeeWorkFields } from './sections/EmployeeWorkFields';
 import { PrimaveraImportStatus } from './PrimaveraImportStatus';
-import { EmployeeAdmissionCard } from './EmployeeAdmissionCard';
+import { EmployeeAdmissionFields, useEmployeeAdmission } from './EmployeeAdmissionFields';
 
 export interface EmployeeRecord {
   id: string;
@@ -164,9 +164,18 @@ const errorMessage = (error: unknown, fallback: string) =>
 
 const isoDate = (date: Date | undefined) => (date ? format(date, 'yyyy-MM-dd') : null);
 
+/** Grupo dentro de uma secção (PRIMAVERA, Identificação, Documentos…). */
+const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className="space-y-4">
+    <h4 className="text-[12px] font-bold uppercase tracking-wide text-rz-muted">{title}</h4>
+    {children}
+  </div>
+);
+
 /**
- * Perfil do colaborador: Dados pessoais, Trabalho e Financeiro à esquerda; Higiene e
- * segurança e Equipamentos à direita; a barra de guardar acompanha o fim do ecrã.
+ * Perfil do colaborador: à esquerda Dados pessoais (PRIMAVERA, identificação, documentos, morada,
+ * IRS), Trabalho e Financeiro; à direita Higiene e segurança e Equipamentos. A barra de guardar
+ * acompanha o fim do ecrã, com «Importar para o PRIMAVERA» ao lado de «Guardar».
  */
 const EmployeeGeneralTab = ({
   employee,
@@ -246,6 +255,9 @@ const EmployeeGeneralTab = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ownIdsKey representa managerScope
   }, [isEditMode, companyId, ownIdsKey]);
   const errors = formState.errors as FieldErrors;
+  // Dados de admissão (PRIMAVERA): só com ficha; gravam com o «Guardar alterações».
+  const admission = useEmployeeAdmission(isEditMode ? (employee?.id ?? null) : null);
+  const dirty = formState.isDirty || admission.dirty;
   // Lido durante o render para o react-hook-form seguir os campos mudados (só esses se gravam).
   const { dirtyFields } = formState;
 
@@ -258,6 +270,9 @@ const EmployeeGeneralTab = ({
     queryFn: async () => (await equipmentService.getByEmployeeId(employee!.id)).data || [],
     enabled: !!employee?.id,
   });
+
+  const companyName =
+    companies.find(company => company.id === companyId)?.name ?? employee?.companies?.name;
 
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
@@ -288,6 +303,14 @@ const EmployeeGeneralTab = ({
       const managerChanged = managerId !== (employee?.manager_id ?? null);
 
       if (isEditMode && employee) {
+        if (Object.keys(admission.errors).length) {
+          toast({
+            title: 'Não foi possível guardar',
+            description: 'Reveja os campos assinalados a vermelho em Dados pessoais.',
+            variant: 'destructive',
+          });
+          return;
+        }
         const email = data.email.toLowerCase().trim();
         if (email !== employee.email.toLowerCase().trim()) {
           const { error } = await employeeService.updateEmail(employee.id, email);
@@ -299,6 +322,7 @@ const EmployeeGeneralTab = ({
           ...(managerChanged ? { manager_id: managerId } : {}),
         });
         if (error) throw error;
+        if (!(await admission.save())) return;
         onSaved();
         return;
       }
@@ -381,12 +405,79 @@ const EmployeeGeneralTab = ({
         <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-4">
             <FormSection title="Dados pessoais" icon={UserRound}>
-              <EmployeePersonalFields
-                register={register}
-                control={control}
-                errors={errors}
-                idDocument={docSlot('id')}
-              />
+              <div className="space-y-6">
+                <Group title="PRIMAVERA">
+                  <EmployeePrimaveraSection
+                    part="employer"
+                    register={register}
+                    control={control}
+                    errors={errors}
+                    primaveraCompanies={primaveraCompanies}
+                    companyName={companyName}
+                  />
+                </Group>
+                <Group title="Identificação">
+                  <EmployeePersonalFields
+                    part="identity"
+                    register={register}
+                    control={control}
+                    errors={errors}
+                  />
+                  {employee && isEditMode && (
+                    <EmployeeAdmissionFields
+                      admission={admission}
+                      part="identity"
+                      employeeId={employee.id}
+                    />
+                  )}
+                </Group>
+                <Group title="Documentos">
+                  <EmployeePersonalFields
+                    part="document"
+                    register={register}
+                    control={control}
+                    errors={errors}
+                    idDocument={docSlot('id')}
+                  />
+                  <EmployeePrimaveraSection
+                    part="fiscal"
+                    register={register}
+                    control={control}
+                    errors={errors}
+                    primaveraCompanies={primaveraCompanies}
+                  />
+                  {employee && isEditMode && (
+                    <EmployeeAdmissionFields
+                      admission={admission}
+                      part="documents"
+                      employeeId={employee.id}
+                    />
+                  )}
+                </Group>
+                <Group title="Morada">
+                  <EmployeePrimaveraSection
+                    part="address"
+                    register={register}
+                    control={control}
+                    errors={errors}
+                    primaveraCompanies={primaveraCompanies}
+                  />
+                </Group>
+                {employee && isEditMode ? (
+                  <Group title="IRS">
+                    <EmployeeAdmissionFields
+                      admission={admission}
+                      part="irs"
+                      employeeId={employee.id}
+                    />
+                  </Group>
+                ) : (
+                  <p className="text-xs text-rz-muted">
+                    Sexo, estado civil, passaporte, carta de condução e IRS preenchem-se depois de
+                    criar o colaborador.
+                  </p>
+                )}
+              </div>
             </FormSection>
             <FormSection title="Trabalho" icon={Briefcase}>
               <EmployeeWorkFields
@@ -411,6 +502,15 @@ const EmployeeGeneralTab = ({
                 employeeId={employee?.id ?? null}
                 managerId={watch('manager_id') ?? ''}
                 managerAllowedIds={managerScope?.allowedIds ?? null}
+                afterHireDate={
+                  <EmployeePrimaveraSection
+                    part="contract"
+                    register={register}
+                    control={control}
+                    errors={errors}
+                    primaveraCompanies={primaveraCompanies}
+                  />
+                }
               />
             </FormSection>
             {!isEditMode && (
@@ -433,35 +533,6 @@ const EmployeeGeneralTab = ({
                 ibanDocument={docSlot('iban')}
               />
             </FormSection>
-            <FormSection title="Dados fiscais e PRIMAVERA" icon={FileText}>
-              {employee && (
-                <div className="mb-4">
-                  <PrimaveraImportStatus
-                    employee={employee}
-                    entityName={
-                      primaveraCompanies.find(c => c.code === employee.primavera_company)?.name ??
-                      employee.primavera_company
-                    }
-                    onImported={onMoved ?? onSaved}
-                  />
-                </div>
-              )}
-              <EmployeePrimaveraSection
-                register={register}
-                control={control}
-                errors={errors}
-                primaveraCompanies={primaveraCompanies}
-                companyName={
-                  companies.find(company => company.id === companyId)?.name ??
-                  employee?.companies?.name
-                }
-              />
-            </FormSection>
-            {employee && (
-              <FormSection title="Admissão (PRIMAVERA)" icon={FileText}>
-                <EmployeeAdmissionCard employeeId={employee.id} />
-              </FormSection>
-            )}
           </div>
 
           <div className="space-y-4">
@@ -480,13 +551,25 @@ const EmployeeGeneralTab = ({
           </div>
         </div>
 
-        <div className="sticky bottom-3 z-10 mt-4 flex items-center gap-2 rounded-[22px] bg-white/95 p-2.5 pl-4 shadow-rz-pop ring-1 ring-rz-line backdrop-blur">
-          <p className="min-w-0 flex-1 truncate text-[13px] text-rz-muted">
-            {formState.isDirty ? 'Tem alterações por guardar.' : 'Sem alterações.'}
+        <div className="sticky bottom-3 z-10 mt-4 flex flex-wrap items-center justify-end gap-2 rounded-[22px] bg-white/95 p-2.5 shadow-rz-pop ring-1 ring-rz-line backdrop-blur sm:pl-4">
+          <p className="hidden min-w-0 flex-1 truncate text-[13px] text-rz-muted sm:block">
+            {dirty ? 'Tem alterações por guardar.' : 'Sem alterações.'}
           </p>
           <Button type="button" variant="outline" className="rounded-full" onClick={onBack}>
             {isEditMode ? 'Voltar' : 'Cancelar'}
           </Button>
+          {employee && isEditMode && (
+            <PrimaveraImportStatus
+              compact
+              dirty={dirty}
+              employee={employee}
+              entityName={
+                primaveraCompanies.find(c => c.code === employee.primavera_company)?.name ??
+                employee.primavera_company
+              }
+              onImported={onMoved ?? onSaved}
+            />
+          )}
           <Button type="submit" className="rounded-full" disabled={isSubmitting}>
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
             {isEditMode ? 'Guardar alterações' : 'Criar colaborador'}

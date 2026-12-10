@@ -77,6 +77,19 @@ describe('separadores acrescentados e separador por omissão', () => {
     expect([...editing].sort()).toEqual(['perfil', 'sobre']);
   });
 
+  it('sem acesso a salários: sem Recibos nem Financeiro', () => {
+    const allowed = allowedRecordTabs({
+      isEditMode: true,
+      canEdit: true,
+      canVacation: true,
+      canFinance: false,
+    });
+    expect(allowed.has('recibos')).toBe(false);
+    expect(allowed.has('financeiro')).toBe(false);
+    expect(allowed.has('documentos')).toBe(true);
+    expect(resolveRecordTab('financeiro', allowed)).toBe('perfil');
+  });
+
   it('aceita o separador acrescentado e usa o fallback quando o pedido é inválido', () => {
     const allowed = allowedRecordTabs({
       isEditMode: true,

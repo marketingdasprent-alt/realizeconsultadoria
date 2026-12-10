@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { visibleAdminGroups, type AdminNavItem } from '@/components/layout/adminNavigation';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
+import { useSalaryBlocked } from '@/modules/admin/hooks/useSalaryBlocked';
 import { ROUTES } from '@/lib/constants';
 import type { WorkspaceGroup, WorkspaceModule } from '../lib/navigation';
 import { MERGED_ADMIN_PATHS } from '../lib/sections';
@@ -34,10 +35,11 @@ const toModule = (item: AdminNavItem): WorkspaceModule => ({
 export const useAdminMenu = (groups: WorkspaceGroup[]): WorkspaceGroup[] => {
   const { isAdmin } = useAdminAccess();
   const { canView, isLoading } = useAdminPermissions();
+  const { blocked: salaryBlocked } = useSalaryBlocked();
 
   return useMemo(() => {
     if (!isAdmin || isLoading) return groups;
-    const items = visibleAdminGroups(canView)
+    const items = visibleAdminGroups(canView, salaryBlocked)
       .flatMap(group => group.items)
       .filter(item => !MERGED_ADMIN_PATHS.has(item.href));
     const extra = new Map<string, WorkspaceModule[]>();
@@ -54,5 +56,5 @@ export const useAdminMenu = (groups: WorkspaceGroup[]): WorkspaceGroup[] => {
     return management.length
       ? [...merged, { label: MANAGEMENT_LABEL, modules: management }]
       : merged;
-  }, [groups, isAdmin, isLoading, canView]);
+  }, [groups, isAdmin, isLoading, canView, salaryBlocked]);
 };

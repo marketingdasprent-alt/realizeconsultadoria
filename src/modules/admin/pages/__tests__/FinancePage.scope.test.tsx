@@ -37,6 +37,10 @@ vi.mock('../../components/employees/ImportPayslipsDialog', () => ({
   ImportPayslipsDialog: () => null,
 }));
 vi.mock('@/components/admin/CompanyScopeNotice', () => ({ CompanyScopeNotice: () => null }));
+const salary = vi.hoisted(() => ({ blocked: false }));
+vi.mock('../../hooks/useSalaryBlocked', () => ({
+  useSalaryBlocked: () => ({ blocked: salary.blocked, isLoading: false }),
+}));
 
 const scope = vi.hoisted(() => ({
   value: { ids: null as Set<string> | null, singleCompanyId: null as string | null },
@@ -55,6 +59,14 @@ describe('FinancePage: Financeiro segue o seletor de empresa', () => {
   beforeEach(() => {
     tab.employees = [];
     scope.value = { ids: null, singleCompanyId: null };
+    salary.blocked = false;
+  });
+
+  it('sem acesso a salários: mostra o aviso e não carrega o Financeiro', () => {
+    salary.blocked = true;
+    renderPage();
+    expect(screen.getByText('Sem acesso ao Financeiro')).toBeInTheDocument();
+    expect(tab.employees).toEqual([]);
   });
 
   it('"Todas as empresas": todos os colaboradores ativos', () => {

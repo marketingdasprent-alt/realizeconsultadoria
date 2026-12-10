@@ -20,6 +20,8 @@ export const allowedRecordTabs = (access: {
   isEditMode: boolean;
   canEdit: boolean;
   canVacation: boolean;
+  /** Recibos e Financeiro: não para quem está sem acesso a salários (por omissão, sim). */
+  canFinance?: boolean;
   /** Separadores acrescentados por quem usa a ficha (por exemplo «sobre»), só ao editar. */
   extra?: readonly string[];
 }): ReadonlySet<string> => {
@@ -29,6 +31,10 @@ export const allowedRecordTabs = (access: {
   if (access.canVacation) tabs.add('ferias');
   if (access.canEdit) {
     for (const tab of RECORD_TABS) if (tab !== 'perfil' && tab !== 'ferias') tabs.add(tab);
+    if (access.canFinance === false) {
+      tabs.delete('recibos');
+      tabs.delete('financeiro');
+    }
   }
   return tabs;
 };

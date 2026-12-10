@@ -50,6 +50,7 @@ import { EmployeeSafetySection } from './sections/EmployeeSafetySection';
 import { EmployeeWorkFields } from './sections/EmployeeWorkFields';
 import { PrimaveraImportStatus } from './PrimaveraImportStatus';
 import { EmployeeAdmissionFields, useEmployeeAdmission } from './EmployeeAdmissionFields';
+import { useSalaryBlocked } from '../../hooks/useSalaryBlocked';
 
 export interface EmployeeRecord {
   id: string;
@@ -216,6 +217,9 @@ const EmployeeGeneralTab = ({
       />
     ) : null;
 
+  // Sem acesso a salários: a secção de dados financeiros não aparece. Os valores ficam no
+  // formulário e o Guardar grava-os como estavam.
+  const { blocked: salaryBlocked } = useSalaryBlocked();
   const methods = useForm<FormValues>({
     resolver: safeZodResolver<FormValues>(isEditMode ? updateEmployeeSchema : createEmployeeSchema),
     defaultValues: toFormValues(employee, defaultCompanyId),
@@ -526,13 +530,15 @@ const EmployeeGeneralTab = ({
                 />
               </FormSection>
             )}
-            <FormSection title="Dados financeiros" icon={Wallet}>
-              <EmployeeFinancialSection
-                register={register}
-                errors={errors}
-                ibanDocument={docSlot('iban')}
-              />
-            </FormSection>
+            {!salaryBlocked && (
+              <FormSection title="Dados financeiros" icon={Wallet}>
+                <EmployeeFinancialSection
+                  register={register}
+                  errors={errors}
+                  ibanDocument={docSlot('iban')}
+                />
+              </FormSection>
+            )}
           </div>
 
           <div className="space-y-4">

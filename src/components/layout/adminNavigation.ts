@@ -165,11 +165,19 @@ export const findAdminNavItem = (pathname: string): AdminNavItem | null => {
   );
 };
 
-/** Só os grupos (e módulos) que o admin pode ver; grupos vazios desaparecem. */
-export const visibleAdminGroups = (canView: (moduleKey: string) => boolean): AdminNavGroup[] =>
+/**
+ * Só os grupos (e módulos) que o admin pode ver; grupos vazios desaparecem. Sem acesso a salários
+ * (`salaryBlocked`), o Financeiro sai do menu.
+ */
+export const visibleAdminGroups = (
+  canView: (moduleKey: string) => boolean,
+  salaryBlocked = false
+): AdminNavGroup[] =>
   ADMIN_NAV_GROUPS.map(group => ({
     ...group,
     items: group.items.filter(
-      item => canView(item.moduleKey) || (item.alsoFor ?? []).some(key => canView(key))
+      item =>
+        !(salaryBlocked && item.href === ROUTES.ADMIN.FINANCE) &&
+        (canView(item.moduleKey) || (item.alsoFor ?? []).some(key => canView(key)))
     ),
   })).filter(group => group.items.length > 0);

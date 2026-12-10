@@ -18,6 +18,7 @@ import EmployeeFinanceHistoryTab from './EmployeeFinanceHistoryTab';
 import { EmployeeContractCard } from './EmployeeContractCard';
 import { EmployeeProfileHeader } from './EmployeeProfileHeader';
 import { EmployeeDocumentAlerts } from './EmployeeDocumentAlerts';
+import { useSalaryBlocked } from '../../hooks/useSalaryBlocked';
 
 interface Company {
   id: string;
@@ -93,6 +94,9 @@ export const EmployeeRecordView = ({
   // Com alcance de equipa, cada funcionalidade vale só para quem está abaixo na chefia.
   const canEdit = !!id && permissions.canExecuteTopicFor('employees', 'edit', id);
   const canVacation = !!id && permissions.canExecuteTopicFor('employees', 'vacation', id);
+  // Sem acesso a salários: sem Recibos nem Financeiro (a base já não lhe devolve esses dados).
+  const { blocked: salaryBlocked } = useSalaryBlocked();
+  const canFinance = canEdit && !salaryBlocked;
   const outOfScope =
     !!id &&
     !permissions.isLoading &&
@@ -101,7 +105,13 @@ export const EmployeeRecordView = ({
   const leading = isEditMode ? leadingTabs : [];
   const activeTab = resolveRecordTab(
     tab === undefined ? localTab : tab,
-    allowedRecordTabs({ isEditMode, canEdit, canVacation, extra: leading.map(item => item.value) }),
+    allowedRecordTabs({
+      isEditMode,
+      canEdit,
+      canVacation,
+      canFinance: !salaryBlocked,
+      extra: leading.map(item => item.value),
+    }),
     leading[0]?.value ?? 'perfil'
   );
   const changeTab = (next: string) => {
@@ -304,8 +314,8 @@ export const EmployeeRecordView = ({
             <TabsTrigger value="perfil">{profileLabel}</TabsTrigger>
             {canVacation && <TabsTrigger value="ferias">Férias</TabsTrigger>}
             {canEdit && <TabsTrigger value="documentos">Documentos</TabsTrigger>}
-            {canEdit && <TabsTrigger value="recibos">Recibos</TabsTrigger>}
-            {canEdit && <TabsTrigger value="financeiro">Financeiro</TabsTrigger>}
+            {canFinance && <TabsTrigger value="recibos">Recibos</TabsTrigger>}
+            {canFinance && <TabsTrigger value="financeiro">Financeiro</TabsTrigger>}
             {canEdit && <TabsTrigger value="anexos">Anexos</TabsTrigger>}
             {canEdit && <TabsTrigger value="emails">Emails</TabsTrigger>}
             {canEdit && <TabsTrigger value="pastas">Pastas</TabsTrigger>}
@@ -342,15 +352,19 @@ export const EmployeeRecordView = ({
             <TabsContent value="documentos" className="mt-0">
               <EmployeeDocumentsTab employeeId={employee.id} />
             </TabsContent>
-            <TabsContent value="recibos" className="mt-0">
-              <EmployeePayslipsTab employeeId={employee.id} />
-            </TabsContent>
-            <TabsContent value="financeiro" className="mt-0">
-              <div className="space-y-4">
-                <EmployeeContractCard employeeId={employee.id} />
-                <EmployeeFinanceHistoryTab employeeId={employee.id} />
-              </div>
-            </TabsContent>
+            {canFinance && (
+              <>
+                <TabsContent value="recibos" className="mt-0">
+                  <EmployeePayslipsTab employeeId={employee.id} />
+                </TabsContent>
+                <TabsContent value="financeiro" className="mt-0">
+                  <div className="space-y-4">
+                    <EmployeeContractCard employeeId={employee.id} />
+                    <EmployeeFinanceHistoryTab employeeId={employee.id} />
+                  </div>
+                </TabsContent>
+              </>
+            )}
             <TabsContent value="anexos" className="mt-0">
               <EmployeeAttachmentsTab employeeId={employee.id} />
             </TabsContent>

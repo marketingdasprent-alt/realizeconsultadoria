@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { FileUp, Search } from 'lucide-react';
+import { FileUp, Loader2, Lock, Search } from 'lucide-react';
 import { AdminPageHeader } from '@/components/admin/AdminPageHeader';
 import { CompanyScopeNotice } from '@/components/admin/CompanyScopeNotice';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { matchesSearch } from '@/lib/utils';
 import EmployeeFinancialTab from '../components/employee/EmployeeFinancialTab';
 import { ImportPayslipsDialog } from '../components/employees/ImportPayslipsDialog';
 import { useCompanyScope } from '../context/CompanyScopeContext';
+import { useSalaryBlocked } from '../hooks/useSalaryBlocked';
 import { inScope } from '../lib/companyScope';
 import { companiesOf, companyName } from '../lib/employeeView';
 
@@ -24,7 +25,7 @@ import { companiesOf, companyName } from '../lib/employeeView';
  * Financeiro: o processamento do mês (vencimento, subsídio, Cartão DÁ, km e ajudas de custo,
  * descontos), copiar do mês anterior, Excel, imprimir e importar os recibos.
  */
-const FinancePage = () => {
+const FinancePageContent = () => {
   const { canExecuteTopic } = useAdminPermissions();
   const { employees, isLoading } = useEmployees();
   const [params, setParams] = useSearchParams();
@@ -121,6 +122,30 @@ const FinancePage = () => {
       <ImportPayslipsDialog open={importOpen} onOpenChange={setImportOpen} employees={active} />
     </div>
   );
+};
+
+/** Quem está sem acesso a salários não abre o Financeiro (a base já não lhe devolve os dados). */
+const FinancePage = () => {
+  const { blocked, isLoading } = useSalaryBlocked();
+  if (isLoading)
+    return (
+      <Loader2
+        role="status"
+        aria-label="A carregar"
+        className="mx-auto mt-12 h-7 w-7 animate-spin text-muted-foreground"
+      />
+    );
+  if (blocked)
+    return (
+      <div className="mx-auto mt-12 max-w-md rounded-2xl border bg-card p-6 text-center">
+        <Lock className="mx-auto h-6 w-6 text-muted-foreground" aria-hidden />
+        <h1 className="mt-3 text-lg font-semibold">Sem acesso ao Financeiro</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          A sua conta não tem acesso aos salários nem aos dados financeiros dos colaboradores.
+        </p>
+      </div>
+    );
+  return <FinancePageContent />;
 };
 
 export default FinancePage;

@@ -61,6 +61,9 @@ vi.mock('@/modules/documents/hooks/useEmployeeDocuments', () => ({
   useEmployeeDocuments: () => ({ all: [], refetch: vi.fn() }),
 }));
 vi.mock('../../../hooks/useEmployeeAvatars', () => ({ useEmployeeAvatars: () => () => null }));
+vi.mock('../../../hooks/useSalaryBlocked', () => ({
+  useSalaryBlocked: () => ({ blocked: false, isLoading: false }),
+}));
 
 // Os separadores pesados não interessam: cada um mostra só o seu nome.
 vi.mock('../EmployeeVacationTab', () => ({

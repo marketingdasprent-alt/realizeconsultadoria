@@ -15,6 +15,7 @@ import { PrintPreviewHost } from '@/components/admin/PrintPreviewHost';
 import { useAdminBadges } from '@/modules/admin/hooks/useAdminBadges';
 import { AccountSwitchButton } from '@/modules/auth/components/AccountSwitchButton';
 import { useAccountSwitch } from '@/modules/auth/hooks/useAccountSwitch';
+import { useSalaryBlocked } from '@/modules/admin/hooks/useSalaryBlocked';
 import { ADMIN_SETTINGS_ITEM, visibleAdminGroups } from './adminNavigation';
 import './admin-theme.css';
 
@@ -46,9 +47,10 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
     return () => document.documentElement.classList.remove('rz-admin');
   }, []);
 
+  const { blocked: salaryBlocked } = useSalaryBlocked();
   const groups = useMemo(
-    () => (isLoadingPermissions ? [] : visibleAdminGroups(canView)),
-    [canView, isLoadingPermissions]
+    () => (isLoadingPermissions ? [] : visibleAdminGroups(canView, salaryBlocked)),
+    [canView, isLoadingPermissions, salaryBlocked]
   );
   const settings =
     !isLoadingPermissions && (isSuperAdmin || canView('settings')) ? ADMIN_SETTINGS_ITEM : null;

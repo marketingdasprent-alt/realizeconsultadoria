@@ -20,7 +20,9 @@ export const OrgHeadCard: React.FC<{ title: string; summary: string; icon?: Luci
       <Icon className="h-6 w-6" aria-hidden />
     </span>
     <span className="min-w-0">
-      <span className="block truncate text-[16px] font-extrabold">{title}</span>
+      <span className="block truncate text-[16px] font-extrabold" title={title}>
+        {title}
+      </span>
       <span className="block text-[12.5px] text-white/85">{summary}</span>
     </span>
   </div>
@@ -49,19 +51,41 @@ export const orgSummary = ({ chart, tree }: Pick<OrgCompanySection, 'chart' | 't
     ? `${tree.total} pessoas · ${tree.roots.length} ${tree.roots.length === 1 ? 'chefia de topo' : 'chefias de topo'}`
     : `${chart.total} pessoas · ${chart.departments.length + (chart.board ? 1 : 0)} departamentos`;
 
-/** Uma empresa do organograma: o cartão da empresa e, por baixo, a chefia ou os departamentos. */
+/**
+ * Uma empresa do organograma: o cartão da empresa e, por baixo, a chefia ou os departamentos.
+ * Em coluna (`column`, no organograma do grupo todo) os departamentos ficam um por baixo do outro.
+ */
 export const OrgCompanyChart: React.FC<{
   section: OrgCompanySection;
   cardProps: OrgCardProps;
-}> = ({ section, cardProps }) => {
+  column?: boolean;
+}> = ({ section, cardProps, column = false }) => {
   const { chart, tree } = section;
+  const departments = chart.board ? [chart.board, ...chart.departments] : chart.departments;
   return (
     <section aria-label={section.name}>
       <OrgHeadCard title={section.name} summary={orgSummary(section)} />
 
       {tree && <OrgTreeView tree={tree} {...cardProps} />}
 
-      {!tree && chart.board && (
+      {!tree && column && departments.length > 0 && (
+        <>
+          <OrgStem />
+          <ul className="mt-4 flex flex-col gap-4 md:mt-0">
+            {departments.map(department => (
+              <li key={department.name}>
+                <OrgDepartmentCard
+                  department={department}
+                  board={department === chart.board}
+                  {...cardProps}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {!tree && !column && chart.board && (
         <>
           <OrgStem />
           <div className="mx-auto mt-4 w-full max-w-sm md:mt-0">
@@ -70,7 +94,7 @@ export const OrgCompanyChart: React.FC<{
         </>
       )}
 
-      {!tree && chart.departments.length > 0 && (
+      {!tree && !column && chart.departments.length > 0 && (
         <>
           <OrgStem />
           <div className="mt-4 overflow-x-auto pb-2 md:mt-0">

@@ -12,6 +12,7 @@ import { useEmployeeRoutes } from '@/modules/admin/hooks/useEmployeeRoutes';
 import {
   OrgCompanyChart,
   OrgHeadCard,
+  OrgStem,
   type OrgCardProps,
   type OrgCompanySection,
 } from '../components/OrgCompanyChart';
@@ -197,15 +198,10 @@ const OrgChartPage: React.FC = () => {
         <div className="mt-6">
           {many && (
             <>
-              <OrgHeadCard
-                icon={Network}
-                title={groupTitle}
-                summary={`${people.length} pessoas · ${sections.length} empresas`}
-              />
               <div
                 role="group"
                 aria-label="Filtrar por empresa"
-                className="mt-4 flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:justify-center md:overflow-visible"
+                className="flex gap-2 overflow-x-auto pb-1 md:flex-wrap md:justify-center md:overflow-visible"
               >
                 {[{ id: null, name: 'Todas', size: people.length }, ...sections].map(item => {
                   const active = filter === item.id;
@@ -230,14 +226,43 @@ const OrgChartPage: React.FC = () => {
                   );
                 })}
               </div>
+              <div className="mt-6">
+                <OrgHeadCard
+                  icon={Network}
+                  title={groupTitle}
+                  summary={`${people.length} pessoas · ${sections.length} empresas`}
+                />
+              </div>
             </>
           )}
 
-          <div className={cn('space-y-12', many && 'mt-8')}>
-            {shown.map(section => (
-              <OrgCompanyChart key={section.id} section={section} cardProps={cardProps} />
-            ))}
-          </div>
+          {many && !filter ? (
+            // Todas: um só organograma, com as empresas lado a lado por baixo do grupo (no
+            // telemóvel, uma por baixo da outra).
+            shown.length > 0 && (
+              <>
+                <OrgStem />
+                <div className="mt-6 overflow-x-auto pb-2 md:mt-0">
+                  <ul className="flex flex-col gap-10 md:mx-auto md:w-max md:flex-row md:items-start md:gap-0">
+                    {shown.map(section => (
+                      <li
+                        key={section.id}
+                        className="relative md:w-64 md:shrink-0 md:px-2.5 md:pt-6 md:before:absolute md:before:left-0 md:before:right-0 md:before:top-0 md:before:h-0.5 md:before:bg-rz-primary/25 md:after:absolute md:after:left-1/2 md:after:top-0 md:after:h-6 md:after:w-0.5 md:after:bg-rz-primary/25 md:first:before:left-1/2 md:last:before:right-1/2"
+                      >
+                        <OrgCompanyChart section={section} cardProps={cardProps} column />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </>
+            )
+          ) : (
+            <div className={cn('space-y-12', many && 'mt-8')}>
+              {shown.map(section => (
+                <OrgCompanyChart key={section.id} section={section} cardProps={cardProps} />
+              ))}
+            </div>
+          )}
 
           {shown.length === 0 && (
             <p className="mt-10 text-center text-rz-muted">Ninguém corresponde à pesquisa.</p>

@@ -16,7 +16,12 @@ import {
   type OrgCompanySection,
 } from '../components/OrgCompanyChart';
 import { useDirectory } from '../hooks/useDirectory';
-import { useMyGroupName, useOrgPeople, type OrgPerson } from '../hooks/useOrgPeople';
+import {
+  useDepartmentLeads,
+  useMyGroupName,
+  useOrgPeople,
+  type OrgPerson,
+} from '../hooks/useOrgPeople';
 import { buildOrgChart, buildOrgTree, hasManagerChain } from '../lib/orgchart';
 
 /** Resumo do cartão do grupo em «Todas». */
@@ -75,6 +80,9 @@ const OrgChartPage: React.FC = () => {
   const isLoading = source ? source.isLoading : directoryLoading;
   const messenger = useOptionalMessenger();
   const [query, setQuery] = useState('');
+  // Coroa: quem lidera o departamento pelas funções. Se a leitura falhar, ninguém tem coroa.
+  const leadsQuery = useDepartmentLeads();
+  const leaders = useMemo(() => leadsQuery.data ?? [], [leadsQuery.data]);
   const [companyFilter, setCompanyFilter] = useState<string | null>(null);
 
   const people = useMemo<OrgPerson[]>(() => {
@@ -95,6 +103,12 @@ const OrgChartPage: React.FC = () => {
     return list;
   }, [source, byId, user]);
 
+  // Coroa na árvore pela chefia: quem lidera algum departamento.
+  const leaderIds = useMemo(() => {
+    const employeeIds = new Set(leaders.map(leader => leader.employeeId));
+    return new Set(people.filter(p => employeeIds.has(p.employeeId)).map(p => p.userId));
+  }, [leaders, people]);
+
   // Uma secção por empresa: a minha primeiro, depois por nome. Cada uma segue a chefia real, se
   // tiver o responsável direto preenchido, ou os departamentos.
   const sections = useMemo<OrgCompanySection[]>(() => {
@@ -109,7 +123,7 @@ const OrgChartPage: React.FC = () => {
         idA === user.companyId ? -1 : idB === user.companyId ? 1 : compareText(a.name, b.name)
       )
       .map(([id, entry]) => {
-        const chart = buildOrgChart(entry.people, query);
+        const chart = buildOrgChart(entry.people, query, leaders);
         const tree = hasManagerChain(entry.people) ? buildOrgTree(entry.people, query) : null;
         return {
           id,
@@ -120,7 +134,7 @@ const OrgChartPage: React.FC = () => {
           total: tree ? tree.total : chart.total,
         };
       });
-  }, [people, query, user.companyId]);
+  }, [people, query, user.companyId, leaders]);
 
   const searching = !!query.trim();
   const many = sections.length > 1;
@@ -133,7 +147,7 @@ const OrgChartPage: React.FC = () => {
   // Todas (com várias empresas): os departamentos de todas as empresas juntos.
   const allChart = useMemo<OrgCompanySection | null>(() => {
     if (!many || filter) return null;
-    const chart = buildOrgChart(people, query);
+    const chart = buildOrgChart(people, query, leaders);
     return {
       id: 'all',
       name: groupTitle,
@@ -142,7 +156,7 @@ const OrgChartPage: React.FC = () => {
       tree: null,
       total: chart.total,
     };
-  }, [many, filter, people, query, groupTitle]);
+  }, [many, filter, people, query, groupTitle, leaders]);
   const companyNames = useMemo(
     () => new Map(people.map(person => [person.userId, person.companyName])),
     [people]
@@ -172,6 +186,7 @@ const OrgChartPage: React.FC = () => {
     isOnline,
     myUserId: user.userId,
     expanded: searching,
+    leaderIds,
   };
 
   const subtitle = many

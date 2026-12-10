@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { compareText } from '@/lib/text';
 import type { DirectoryPerson } from '@/modules/messenger/types';
+import type { DepartmentLeader } from '../lib/orgchart';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 
 // org_chart_people (supabase/migrations/20261210120000_org_chart_people.sql) ainda não está nos
@@ -67,6 +68,27 @@ export const useMyGroupName = (enabled = true) => {
       if (error) throw error;
       const names = ((data ?? []) as { name: string }[]).map(row => row.name).sort(compareText);
       return names.length ? names.join(' · ') : null;
+    },
+  });
+};
+
+/**
+ * Quem lidera cada departamento pelas funções (org_department_leads,
+ * supabase/migrations/20261210120000_org_lideres_departamento.sql). Se falhar, ninguém tem coroa.
+ */
+export const useDepartmentLeads = () => {
+  const { user, isPreview, mailOnly } = useWorkspace();
+  return useQuery({
+    queryKey: ['org-department-leads', user.userId],
+    enabled: !isPreview && !mailOnly,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<DepartmentLeader[]> => {
+      const { data, error } = await untyped.rpc('org_department_leads');
+      if (error) throw error;
+      return ((data ?? []) as { employee_id: string; department: string }[]).map(row => ({
+        employeeId: row.employee_id,
+        department: row.department,
+      }));
     },
   });
 };

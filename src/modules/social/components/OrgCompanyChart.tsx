@@ -31,6 +31,8 @@ export interface OrgCardProps {
   isOnline: (userId: string) => boolean;
   myUserId: string;
   expanded: boolean;
+  /** Quem lidera algum departamento pelas funções (coroa na árvore pela chefia). */
+  leaderIds?: Set<string>;
 }
 
 /** Organograma de uma empresa já montado (pela chefia, se houver, senão por departamentos). */

@@ -15,11 +15,13 @@ interface TreeProps {
   myUserId: string;
   /** Com pesquisa ativa abre-se tudo. */
   expanded?: boolean;
+  /** Quem lidera algum departamento pelas funções (leva a coroa). */
+  leaderIds?: Set<string>;
 }
 
 const PersonLink: React.FC<
   Omit<TreeProps, 'expanded'> & { person: DirectoryPerson; teamSize?: number }
-> = ({ person, teamSize = 0, profilePath, isOnline, myUserId }) => (
+> = ({ person, teamSize = 0, profilePath, isOnline, myUserId, leaderIds }) => (
   <Link
     to={profilePath(person.userId)}
     className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-2 py-1.5 transition-colors hover:bg-rz-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rz-primary/40"
@@ -36,7 +38,9 @@ const PersonLink: React.FC<
         {person.userId === myUserId && <span className="font-semibold text-rz-muted">(eu)</span>}
       </span>
       <span className="flex items-center gap-1 truncate text-[12px] text-rz-muted">
-        {teamSize > 0 && <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-hidden />}
+        {leaderIds?.has(person.userId) && (
+          <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-label="Lidera o departamento" />
+        )}
         {person.position || 'Colaborador'}
         {person.department && <span className="truncate"> · {person.department}</span>}
       </span>

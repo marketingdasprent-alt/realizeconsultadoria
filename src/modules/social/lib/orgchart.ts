@@ -1,5 +1,6 @@
 // Organograma a partir do diretório: empresa → direção → departamentos → pessoas.
-// A BD não guarda chefias; usamos o departamento e o cargo de cada colaborador.
+// Os departamentos vêm da ficha; a coroa vem de quem lidera o departamento pelas funções
+// (org_department_leads); o cargo só decide a ordem dentro do departamento.
 import { canonicalLabels, compareText, fold, matchesText } from '@/lib/text';
 import type { DirectoryPerson } from '@/modules/messenger/types';
 
@@ -20,8 +21,14 @@ export interface OrgDepartment {
   name: string;
   /** Por nível (direção, chefias, restantes) e depois por nome. */
   people: DirectoryPerson[];
-  /** Quem chefia o departamento (leva a coroa): a direção ou, sem diretor, a chefia (ex.: Chefe de Oficina). */
+  /** Quem lidera o departamento pelas funções (leva a coroa). */
   leads: string[];
+}
+
+/** Quem lidera um departamento: uma função com a Permissão de admin, no departamento da função. */
+export interface DepartmentLeader {
+  employeeId: string;
+  department: string;
 }
 
 export interface OrgChart {
@@ -37,26 +44,43 @@ export const rankOf = (position: string | null | undefined): number =>
 /** Cargo de chefia (direção ou chefia intermédia). */
 export const isLead = (person: Pick<DirectoryPerson, 'position'>) => rankOf(person.position) > 0;
 
-const topLeads = (people: DirectoryPerson[]): string[] => {
-  const top = Math.max(0, ...people.map(p => rankOf(p.position)));
-  return top ? people.filter(p => rankOf(p.position) === top).map(p => p.userId) : [];
-};
-
 const matches = (person: DirectoryPerson, term: string) =>
   matchesText(term, person.name, person.position, person.department);
 
 /**
- * Agrupa por departamento (direção, chefias e restantes, depois por nome). Com pesquisa,
- * ficam só as pessoas que correspondem — ou o departamento inteiro, se o nome corresponder.
+ * Agrupa por departamento (líderes, depois pelo cargo e pelo nome). Quem lidera um departamento
+ * pelas funções leva a coroa e entra nele, mesmo que a ficha diga outro departamento. Com
+ * pesquisa, ficam só as pessoas que correspondem — ou o departamento inteiro, se o nome corresponder.
  */
-export const buildOrgChart = (people: DirectoryPerson[], search = ''): OrgChart => {
+export const buildOrgChart = (
+  people: DirectoryPerson[],
+  search = '',
+  leaders: DepartmentLeader[] = []
+): OrgChart => {
   const term = search.trim();
   // "contabilidade" e "Contabilidade" são o mesmo departamento.
-  const labels = canonicalLabels(people.map(p => p.department));
+  const labels = canonicalLabels([
+    ...people.map(p => p.department),
+    ...leaders.map(l => l.department),
+  ]);
+  const nameOf = (department: string | null | undefined) =>
+    labels.get(fold(department)) ?? NO_DEPARTMENT;
   const groups = new Map<string, DirectoryPerson[]>();
-  for (const person of people) {
-    const name = labels.get(fold(person.department)) ?? NO_DEPARTMENT;
-    groups.set(name, [...(groups.get(name) ?? []), person]);
+  const add = (name: string, person: DirectoryPerson) => {
+    const members = groups.get(name) ?? [];
+    if (!members.includes(person)) members.push(person);
+    groups.set(name, members);
+  };
+  for (const person of people) add(nameOf(person.department), person);
+
+  const byEmployee = new Map(people.map(p => [p.employeeId, p]));
+  const leadsOf = new Map<string, Set<string>>();
+  for (const leader of leaders) {
+    const person = byEmployee.get(leader.employeeId);
+    if (!person || !leader.department?.trim()) continue;
+    const name = nameOf(leader.department);
+    add(name, person);
+    leadsOf.set(name, (leadsOf.get(name) ?? new Set()).add(person.userId));
   }
 
   const departments: OrgDepartment[] = [];
@@ -64,14 +88,17 @@ export const buildOrgChart = (people: DirectoryPerson[], search = ''): OrgChart 
     const visible =
       !term || matchesText(term, name) ? members : members.filter(p => matches(p, term));
     if (!visible.length) continue;
+    const leads = leadsOf.get(name);
+    const isLeader = (p: DirectoryPerson) => (leads?.has(p.userId) ? 1 : 0);
     departments.push({
       name,
       people: [...visible].sort(
-        (a, b) => rankOf(b.position) - rankOf(a.position) || compareText(a.name, b.name)
+        (a, b) =>
+          isLeader(b) - isLeader(a) ||
+          rankOf(b.position) - rankOf(a.position) ||
+          compareText(a.name, b.name)
       ),
-      // Coroa para o nível mais alto do departamento: com diretor, só ele (o Gestor TVDE fica
-      // por baixo, sem coroa); sem diretor, a chefia (Chefe de Oficina, Gestor de Frota).
-      leads: topLeads(visible),
+      leads: visible.filter(p => isLeader(p)).map(p => p.userId),
     });
   }
   departments.sort((a, b) =>
@@ -80,7 +107,10 @@ export const buildOrgChart = (people: DirectoryPerson[], search = ''): OrgChart 
 
   const boardIndex = departments.findIndex(d => BOARD_PATTERN.test(d.name));
   const board = boardIndex >= 0 ? departments.splice(boardIndex, 1)[0] : null;
-  const total = (board?.people.length ?? 0) + departments.reduce((n, d) => n + d.people.length, 0);
+  // Quem lidera outro departamento aparece duas vezes, mas conta uma.
+  const total = new Set(
+    [...(board ? [board] : []), ...departments].flatMap(d => d.people.map(p => p.userId))
+  ).size;
   return { board, departments, total };
 };
 

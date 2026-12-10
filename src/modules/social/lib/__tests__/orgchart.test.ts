@@ -35,17 +35,28 @@ describe('organograma', () => {
     expect(chart.total).toBe(5);
   });
 
-  it('coroa para quem chefia: o diretor, ou a chefia quando não há diretor', () => {
-    const tvde = buildOrgChart([
+  it('coroa só para quem lidera o departamento pelas funções', () => {
+    const people = [
       person('Luiz', 'TVDE', 'Diretor TVDE'),
-      person('Ana', 'TVDE', 'Gestor TVDE'),
       person('Bruno', 'TVDE', 'Assist. TVDE'),
-      person('Rui', 'Frota', 'Gestor de Frota'),
-    ]).departments;
-    const dept = tvde.find(d => d.name === 'TVDE');
-    expect(dept?.people.map(p => p.name)).toEqual(['Luiz', 'Ana', 'Bruno']);
-    expect(dept?.leads).toEqual(['Luiz']);
-    expect(tvde.find(d => d.name === 'Frota')?.leads).toEqual(['Rui']);
+      person('Inês', 'TVDE', 'Gestor TVDE'),
+      person('Arthur', 'Frota', 'Gestor de Frota'),
+    ];
+    const chart = buildOrgChart(people, '', [
+      { employeeId: 'Luiz', department: 'TVDE' },
+      { employeeId: 'Inês', department: 'TVDE' },
+      { employeeId: 'Inês', department: 'frota' },
+    ]);
+    const tvde = chart.departments.find(d => d.name === 'TVDE');
+    const frota = chart.departments.find(d => d.name === 'Frota');
+    expect(tvde?.leads).toEqual(['Luiz', 'Inês']);
+    expect(tvde?.people.map(p => p.name)).toEqual(['Luiz', 'Inês', 'Bruno']);
+    // A Inês lidera a Frota pela função: entra na coluna, à frente, e o Gestor de Frota fica sem coroa.
+    expect(frota?.people.map(p => p.name)).toEqual(['Inês', 'Arthur']);
+    expect(frota?.leads).toEqual(['Inês']);
+    expect(chart.total).toBe(4);
+    // Sem a lista (ou se a leitura falhar), ninguém tem coroa.
+    expect(buildOrgChart(people).departments.every(d => d.leads.length === 0)).toBe(true);
     expect(rankOf('CEO')).toBe(2);
     expect(rankOf('Chefe de Oficina')).toBe(1);
     expect(rankOf('Mecânico')).toBe(0);

@@ -61,7 +61,9 @@ const PersonRow: React.FC<{
           {isMe && <span className="font-semibold text-rz-muted">(eu)</span>}
         </span>
         <span className="flex items-center gap-1 truncate text-[12px] text-rz-muted">
-          {lead && <Crown className="h-3 w-3 shrink-0 text-amber-500" />}
+          {lead && (
+            <Crown className="h-3 w-3 shrink-0 text-amber-500" aria-label="Lidera o departamento" />
+          )}
           {person.position || 'Colaborador'}
         </span>
         {company && (

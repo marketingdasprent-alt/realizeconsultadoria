@@ -10,18 +10,26 @@ import { useWorkspace, type WorkspaceUser } from '@/modules/workspace/context/wo
 import { SendAppreciationDialog } from '../components/SendAppreciationDialog';
 import { useAppreciations } from '../hooks/useAppreciations';
 import { useDirectory } from '../hooks/useDirectory';
+import { useOrgPeople } from '../hooks/useOrgPeople';
 import { useOpenChat } from '../hooks/useOpenChat';
 
-/** Perfil de um colega: dados profissionais, apreciações, mensagem e apreciar. */
+/**
+ * Perfil de um colega: dados profissionais, apreciações, mensagem e apreciar. Também de quem
+ * trabalha numa empresa do mesmo grupo (aberto pelo organograma), com a empresa dessa pessoa.
+ */
 const ColleagueProfilePage: React.FC = () => {
   const { userId = '' } = useParams();
   const { basePath, user } = useWorkspace();
-  const { byId, isLoading } = useDirectory();
+  const { byId, isLoading: directoryLoading } = useDirectory();
+  const group = useOrgPeople();
   const messenger = useOptionalMessenger();
   const openChat = useOpenChat();
   const appreciations = useAppreciations({ userId });
   const [isAppreciating, setIsAppreciating] = useState(false);
-  const person = byId.get(userId);
+  const colleague = byId.get(userId);
+  const other = colleague ? undefined : group.data?.find(p => p.userId === userId);
+  const person = colleague ?? other;
+  const isLoading = directoryLoading || (!colleague && group.isLoading);
 
   if (userId === user.userId) return <Navigate to={`${basePath}/perfil`} replace />;
   if (isLoading) {
@@ -41,12 +49,12 @@ const ColleagueProfilePage: React.FC = () => {
   const profile: WorkspaceUser = {
     userId: person.userId,
     employeeId: person.employeeId,
-    companyId: user.companyId,
+    companyId: other?.companyId ?? user.companyId,
     name: person.name,
     email: person.email ?? '',
     position: person.position,
     department: person.department,
-    companyName: user.companyName,
+    companyName: other?.companyName ?? user.companyName,
     phone: person.phone ?? null,
     hireDate: null,
   };

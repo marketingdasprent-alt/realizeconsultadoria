@@ -32,6 +32,8 @@ interface OrgDepartmentCardProps {
   board?: boolean;
   /** Com pesquisa ativa mostra-se tudo. */
   expanded?: boolean;
+  /** Organograma do grupo todo: a empresa de cada pessoa, numa etiqueta. */
+  companyOf?: (userId: string) => string | undefined;
 }
 
 const PersonRow: React.FC<{
@@ -40,7 +42,8 @@ const PersonRow: React.FC<{
   online: boolean;
   isMe: boolean;
   lead: boolean;
-}> = ({ person, to, online, isMe, lead }) => (
+  company?: string;
+}> = ({ person, to, online, isMe, lead, company }) => (
   <li>
     <Link
       to={to}
@@ -61,6 +64,14 @@ const PersonRow: React.FC<{
           {lead && <Crown className="h-3 w-3 shrink-0 text-amber-500" />}
           {person.position || 'Colaborador'}
         </span>
+        {company && (
+          <span
+            className="mt-0.5 inline-block max-w-full truncate rounded-full bg-rz-primary-soft px-2 py-0.5 text-[11px] font-bold text-rz-primary"
+            title={company}
+          >
+            {company}
+          </span>
+        )}
       </span>
     </Link>
   </li>
@@ -74,6 +85,7 @@ export const OrgDepartmentCard: React.FC<OrgDepartmentCardProps> = ({
   myUserId,
   board,
   expanded,
+  companyOf,
 }) => {
   const [showAll, setShowAll] = useState(false);
   const all = expanded || showAll;
@@ -102,6 +114,7 @@ export const OrgDepartmentCard: React.FC<OrgDepartmentCardProps> = ({
             online={isOnline(person.userId)}
             isMe={person.userId === myUserId}
             lead={department.leads.includes(person.userId)}
+            company={companyOf?.(person.userId)}
           />
         ))}
       </ul>

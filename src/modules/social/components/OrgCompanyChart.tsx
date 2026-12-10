@@ -20,9 +20,7 @@ export const OrgHeadCard: React.FC<{ title: string; summary: string; icon?: Luci
       <Icon className="h-6 w-6" aria-hidden />
     </span>
     <span className="min-w-0">
-      <span className="block truncate text-[16px] font-extrabold" title={title}>
-        {title}
-      </span>
+      <span className="block truncate text-[16px] font-extrabold">{title}</span>
       <span className="block text-[12.5px] text-white/85">{summary}</span>
     </span>
   </div>
@@ -51,50 +49,37 @@ export const orgSummary = ({ chart, tree }: Pick<OrgCompanySection, 'chart' | 't
     ? `${tree.total} pessoas · ${tree.roots.length} ${tree.roots.length === 1 ? 'chefia de topo' : 'chefias de topo'}`
     : `${chart.total} pessoas · ${chart.departments.length + (chart.board ? 1 : 0)} departamentos`;
 
-/**
- * Uma empresa do organograma: o cartão da empresa e, por baixo, a chefia ou os departamentos.
- * Em coluna (`column`, no organograma do grupo todo) os departamentos ficam um por baixo do outro.
- */
+/** Uma empresa do organograma: o cartão da empresa e, por baixo, a chefia ou os departamentos. */
 export const OrgCompanyChart: React.FC<{
   section: OrgCompanySection;
   cardProps: OrgCardProps;
-  column?: boolean;
-}> = ({ section, cardProps, column = false }) => {
+  /** Organograma do grupo todo: o cartão do topo é o do grupo, com a empresa em cada pessoa. */
+  icon?: LucideIcon;
+  summary?: string;
+  companyOf?: (userId: string) => string | undefined;
+}> = ({ section, cardProps, icon, summary, companyOf }) => {
   const { chart, tree } = section;
-  const departments = chart.board ? [chart.board, ...chart.departments] : chart.departments;
   return (
     <section aria-label={section.name}>
-      <OrgHeadCard title={section.name} summary={orgSummary(section)} />
+      <OrgHeadCard icon={icon} title={section.name} summary={summary ?? orgSummary(section)} />
 
       {tree && <OrgTreeView tree={tree} {...cardProps} />}
 
-      {!tree && column && departments.length > 0 && (
-        <>
-          <OrgStem />
-          <ul className="mt-4 flex flex-col gap-4 md:mt-0">
-            {departments.map(department => (
-              <li key={department.name}>
-                <OrgDepartmentCard
-                  department={department}
-                  board={department === chart.board}
-                  {...cardProps}
-                />
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-
-      {!tree && !column && chart.board && (
+      {!tree && chart.board && (
         <>
           <OrgStem />
           <div className="mx-auto mt-4 w-full max-w-sm md:mt-0">
-            <OrgDepartmentCard department={chart.board} board {...cardProps} />
+            <OrgDepartmentCard
+              department={chart.board}
+              board
+              {...cardProps}
+              companyOf={companyOf}
+            />
           </div>
         </>
       )}
 
-      {!tree && !column && chart.departments.length > 0 && (
+      {!tree && chart.departments.length > 0 && (
         <>
           <OrgStem />
           <div className="mt-4 overflow-x-auto pb-2 md:mt-0">
@@ -104,7 +89,7 @@ export const OrgCompanyChart: React.FC<{
                   key={department.name}
                   className="relative md:w-64 md:shrink-0 md:px-2.5 md:pt-6 md:before:absolute md:before:left-0 md:before:right-0 md:before:top-0 md:before:h-0.5 md:before:bg-rz-primary/25 md:after:absolute md:after:left-1/2 md:after:top-0 md:after:h-6 md:after:w-0.5 md:after:bg-rz-primary/25 md:first:before:left-1/2 md:last:before:right-1/2"
                 >
-                  <OrgDepartmentCard department={department} {...cardProps} />
+                  <OrgDepartmentCard department={department} {...cardProps} companyOf={companyOf} />
                 </li>
               ))}
             </ul>

@@ -12,13 +12,18 @@ import { useEmployeeRoutes } from '@/modules/admin/hooks/useEmployeeRoutes';
 import {
   OrgCompanyChart,
   OrgHeadCard,
-  OrgStem,
   type OrgCardProps,
   type OrgCompanySection,
 } from '../components/OrgCompanyChart';
 import { useDirectory } from '../hooks/useDirectory';
 import { useMyGroupName, useOrgPeople, type OrgPerson } from '../hooks/useOrgPeople';
 import { buildOrgChart, buildOrgTree, hasManagerChain } from '../lib/orgchart';
+
+/** Resumo do cartão do grupo em «Todas». */
+const allSummary = ({ chart, total }: OrgCompanySection, companies: number) => {
+  const departments = chart.departments.length + (chart.board ? 1 : 0);
+  return `${total} ${total === 1 ? 'pessoa' : 'pessoas'} · ${companies} empresas · ${departments} ${departments === 1 ? 'departamento' : 'departamentos'}`;
+};
 
 const CHIP =
   'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold ring-1 transition-colors';
@@ -124,6 +129,26 @@ const OrgChartPage: React.FC = () => {
     section => (!filter || section.id === filter) && (!searching || section.total > 0)
   );
 
+  const groupTitle = (scopeMode ? scope.label : groupName.data) || 'O grupo';
+  // Todas (com várias empresas): os departamentos de todas as empresas juntos.
+  const allChart = useMemo<OrgCompanySection | null>(() => {
+    if (!many || filter) return null;
+    const chart = buildOrgChart(people, query);
+    return {
+      id: 'all',
+      name: groupTitle,
+      size: people.length,
+      chart,
+      tree: null,
+      total: chart.total,
+    };
+  }, [many, filter, people, query, groupTitle]);
+  const companyNames = useMemo(
+    () => new Map(people.map(person => [person.userId, person.companyName])),
+    [people]
+  );
+  const companyOf = useCallback((userId: string) => companyNames.get(userId), [companyNames]);
+
   const employeeRoutes = useEmployeeRoutes();
   // Com empresa escolhida no menu, quem não está no diretório (outra empresa) abre a ficha de admin:
   // o perfil de colega só conhece a própria empresa e o grupo.
@@ -154,7 +179,6 @@ const OrgChartPage: React.FC = () => {
     : sections[0]?.tree
       ? 'Chefias e equipas da empresa'
       : 'Departamentos e equipas da empresa';
-  const groupTitle = (scopeMode ? scope.label : groupName.data) || 'O grupo';
 
   return (
     <WorkspacePage>
@@ -226,46 +250,44 @@ const OrgChartPage: React.FC = () => {
                   );
                 })}
               </div>
-              <div className="mt-6">
-                <OrgHeadCard
-                  icon={Network}
-                  title={groupTitle}
-                  summary={`${people.length} pessoas · ${sections.length} empresas`}
-                />
-              </div>
+              {filter && (
+                <div className="mt-6">
+                  <OrgHeadCard
+                    icon={Network}
+                    title={groupTitle}
+                    summary={`${people.length} pessoas · ${sections.length} empresas`}
+                  />
+                </div>
+              )}
             </>
           )}
 
-          {many && !filter ? (
-            // Todas: um só organograma, com as empresas lado a lado por baixo do grupo (no
-            // telemóvel, uma por baixo da outra).
-            shown.length > 0 && (
-              <>
-                <OrgStem />
-                <div className="mt-6 overflow-x-auto pb-2 md:mt-0">
-                  <ul className="flex flex-col gap-10 md:mx-auto md:w-max md:flex-row md:items-start md:gap-0">
-                    {shown.map(section => (
-                      <li
-                        key={section.id}
-                        className="relative md:w-64 md:shrink-0 md:px-2.5 md:pt-6 md:before:absolute md:before:left-0 md:before:right-0 md:before:top-0 md:before:h-0.5 md:before:bg-rz-primary/25 md:after:absolute md:after:left-1/2 md:after:top-0 md:after:h-6 md:after:w-0.5 md:after:bg-rz-primary/25 md:first:before:left-1/2 md:last:before:right-1/2"
-                      >
-                        <OrgCompanyChart section={section} cardProps={cardProps} column />
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </>
-            )
-          ) : (
-            <div className={cn('space-y-12', many && 'mt-8')}>
-              {shown.map(section => (
-                <OrgCompanyChart key={section.id} section={section} cardProps={cardProps} />
-              ))}
+          {allChart ? (
+            // Todas: um só organograma por departamentos, com as pessoas de todas as empresas e a
+            // empresa de cada uma numa etiqueta.
+            <div className="mt-6">
+              <OrgCompanyChart
+                section={allChart}
+                cardProps={cardProps}
+                icon={Network}
+                summary={allSummary(allChart, sections.length)}
+                companyOf={companyOf}
+              />
+              {allChart.total === 0 && (
+                <p className="mt-10 text-center text-rz-muted">Ninguém corresponde à pesquisa.</p>
+              )}
             </div>
-          )}
-
-          {shown.length === 0 && (
-            <p className="mt-10 text-center text-rz-muted">Ninguém corresponde à pesquisa.</p>
+          ) : (
+            <>
+              <div className={cn('space-y-12', many && 'mt-8')}>
+                {shown.map(section => (
+                  <OrgCompanyChart key={section.id} section={section} cardProps={cardProps} />
+                ))}
+              </div>
+              {shown.length === 0 && (
+                <p className="mt-10 text-center text-rz-muted">Ninguém corresponde à pesquisa.</p>
+              )}
+            </>
           )}
         </div>
       )}

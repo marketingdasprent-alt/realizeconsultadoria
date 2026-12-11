@@ -1,9 +1,14 @@
 // Quem é administrador, para as funções chamadas pelo Workspace (onde a pessoa entra quase
-// sempre com a conta de colaborador): vale o papel admin ou um grupo de admin ativo, na conta da
+// sempre com a conta de colaborador): vale o Super Admin, o papel admin ou um grupo de admin ativo, na conta da
 // sessão ou na conta de admin ligada à ficha (employees.admin_user_id).
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 export const isAdminAccount = async (db: SupabaseClient, userId: string): Promise<boolean> => {
+  // A regra da base (is_admin_account) também conta o Super Admin (platform_admins), que pode não
+  // ter papel admin nem grupo ativo. Se a leitura falhar, segue a verificação abaixo.
+  const { data: byDb, error } = await db.rpc('is_admin_account', { _user_id: userId });
+  if (!error && byDb === true) return true;
+
   const { data: linked } = await db
     .from('employees')
     .select('admin_user_id')

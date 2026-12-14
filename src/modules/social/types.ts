@@ -64,6 +64,8 @@ export interface Notice {
   createdAt: string;
   /** Quem enviou (ex.: "Thiago Sousa · Desenvolvimento"); vazio nos comunicados antigos. */
   senderName?: string | null;
+  /** Imagens do comunicado (caminhos no bucket notice-images). */
+  images?: string[];
   read: boolean;
 }
 

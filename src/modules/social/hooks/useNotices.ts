@@ -36,6 +36,7 @@ export const useNotices = () => {
             message: n.message,
             createdAt: n.created_at,
             senderName: n.sender_name ?? null,
+            images: Array.isArray(n.images) ? n.images : [],
             read: n.read,
           })),
     [isPreview, demo, live.data]

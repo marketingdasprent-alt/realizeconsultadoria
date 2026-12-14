@@ -8,12 +8,15 @@ import { toast } from '@/hooks/use-toast';
 import { downloadFile } from '../../lib/downloadFile';
 import { ImageLightbox } from './ImageLightbox';
 
-const ImageTile: React.FC<{ file: FeedAttachment; tall: boolean; onOpen: () => void }> = ({
-  file,
-  tall,
-  onOpen,
-}) => {
-  const url = useFileUrl(file.path);
+type ResolveUrl = (path: string) => Promise<string | null>;
+
+const ImageTile: React.FC<{
+  file: FeedAttachment;
+  tall: boolean;
+  onOpen: () => void;
+  resolveUrl?: ResolveUrl;
+}> = ({ file, tall, onOpen, resolveUrl }) => {
+  const url = useFileUrl(file.path, resolveUrl);
   return (
     // Abre a galeria (visor dentro do Realize), nunca um novo separador.
     <button
@@ -39,8 +42,11 @@ const ImageTile: React.FC<{ file: FeedAttachment; tall: boolean; onOpen: () => v
   );
 };
 
-const FileChip: React.FC<{ file: FeedAttachment }> = ({ file }) => {
-  const url = useFileUrl(file.path);
+const FileChip: React.FC<{ file: FeedAttachment; resolveUrl?: ResolveUrl }> = ({
+  file,
+  resolveUrl,
+}) => {
+  const url = useFileUrl(file.path, resolveUrl);
   return (
     <a
       href={url ?? undefined}
@@ -71,8 +77,14 @@ const FileChip: React.FC<{ file: FeedAttachment }> = ({ file }) => {
   );
 };
 
-/** Imagens em grelha e documentos em linhas. */
-export const PostAttachments: React.FC<{ attachments: FeedAttachment[] }> = ({ attachments }) => {
+/**
+ * Imagens em grelha e documentos em linhas. `resolveUrl`: de onde vêm os URLs (por omissão, os
+ * ficheiros do Feed; os comunicados usam o bucket notice-images).
+ */
+export const PostAttachments: React.FC<{
+  attachments: FeedAttachment[];
+  resolveUrl?: ResolveUrl;
+}> = ({ attachments, resolveUrl }) => {
   const images = attachments.filter(file => file.mime.startsWith('image/'));
   const files = attachments.filter(file => !file.mime.startsWith('image/'));
   const [open, setOpen] = useState<number | null>(null);
@@ -87,13 +99,14 @@ export const PostAttachments: React.FC<{ attachments: FeedAttachment[] }> = ({ a
               file={file}
               tall={images.length === 1}
               onOpen={() => setOpen(index)}
+              resolveUrl={resolveUrl}
             />
           ))}
         </div>
       )}
-      <ImageLightbox images={images} index={open} onIndex={setOpen} />
+      <ImageLightbox images={images} index={open} onIndex={setOpen} resolveUrl={resolveUrl} />
       {files.map(file => (
-        <FileChip key={file.path} file={file} />
+        <FileChip key={file.path} file={file} resolveUrl={resolveUrl} />
       ))}
     </div>
   );

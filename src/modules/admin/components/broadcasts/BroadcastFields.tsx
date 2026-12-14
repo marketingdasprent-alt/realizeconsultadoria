@@ -131,6 +131,13 @@ export const BroadcastFields: React.FC<BroadcastFieldsProps> = ({
           ref={messageRef}
           value={draft.message}
           onChange={event => onChange({ message: event.target.value })}
+          onPaste={event => {
+            // Capturas coladas (Ctrl+V) entram como anexos; o texto cola como sempre.
+            const files = event.clipboardData.files;
+            if (!files.length) return;
+            event.preventDefault();
+            onAddFiles(files);
+          }}
           onKeyDown={event => {
             if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
             const key = event.key.toLowerCase();
@@ -217,6 +224,10 @@ export const BroadcastFields: React.FC<BroadcastFieldsProps> = ({
             </span>
           ))}
         </div>
+        <p className="text-[12.5px] text-rz-muted">
+          Também pode colar capturas na mensagem (Ctrl+V). As imagens aparecem no comunicado do
+          Feed.
+        </p>
       </div>
 
       <label className="flex cursor-pointer items-center gap-3 rounded-2xl bg-rz-canvas px-4 py-3">

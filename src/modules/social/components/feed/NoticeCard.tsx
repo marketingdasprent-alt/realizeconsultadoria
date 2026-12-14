@@ -5,6 +5,8 @@ import { CheckCircle2, Megaphone } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { NoticeText } from './NoticeText';
 import { NoticeReactions } from './NoticeReactions';
+import { PostAttachments } from './PostAttachments';
+import { noticeImageFiles, noticeImageUrl } from '../../services/noticeImages';
 import type { NoticeReaction } from '../../lib/noticeReactions';
 import type { Notice } from '../../types';
 
@@ -45,6 +47,9 @@ export const NoticeCard: React.FC<NoticeCardProps> = ({
     </header>
     <h3 className="mt-3 text-[17px] font-bold">{notice.title}</h3>
     <NoticeText text={notice.message} className="mt-1" />
+    {!!notice.images?.length && (
+      <PostAttachments attachments={noticeImageFiles(notice.images)} resolveUrl={noticeImageUrl} />
+    )}
     <NoticeReactions reactions={reactions} onReact={onReact} />
     <div className="mt-4">
       {notice.read ? (

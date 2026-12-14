@@ -42,6 +42,9 @@ const json = (body: Record<string, unknown>, status = 200) =>
     headers: { ...corsHeaders, 'Content-Type': 'application/json' },
   });
 
+/** Tipos de imagem que também aparecem no cartão do comunicado no Feed. */
+const NOTICE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
 interface Attachment {
   name: string;
   path: string;
@@ -270,6 +273,25 @@ const handle = async (req: Request): Promise<Response> => {
   let notices = 0;
   if (body?.publishInApp && (people ?? []).length) {
     const mode = body.audience?.mode;
+    // Imagens anexadas (até 10): copiadas para notice-images e mostradas no cartão do Feed. Só
+    // as que este admin carregou (o caminho começa pela conta dele).
+    const images: string[] = [];
+    const batch = crypto.randomUUID();
+    for (const file of (body.attachments ?? [])
+      .filter(f => NOTICE_IMAGE_TYPES.has(f.type) && f.path?.startsWith(`${caller.userId}/`))
+      .slice(0, 10)) {
+      const { data: blob, error: downloadError } = await db.storage
+        .from('marketing-emails')
+        .download(file.path);
+      if (downloadError || !blob) continue;
+      const ext = file.path.split('.').pop() || 'png';
+      const target = `${batch}/${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await db.storage
+        .from('notice-images')
+        .upload(target, blob, { contentType: file.type, upsert: false });
+      if (uploadError) console.error('[broadcast-send] imagem', uploadError.message);
+      else images.push(target);
+    }
     const base = {
       title: subject,
       message,
@@ -277,6 +299,7 @@ const handle = async (req: Request): Promise<Response> => {
       is_active: true,
       // Quem enviou (aparece no Feed em vez de "Comunicado dos RH")
       sender_name: senderName || null,
+      images: images.length ? images : null,
     };
     type NoticeRow = typeof base & { company_id: string | null; employee_id: string | null };
     const rows: NoticeRow[] =

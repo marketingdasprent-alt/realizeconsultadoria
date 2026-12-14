@@ -9,6 +9,8 @@ export interface HomeNotice {
   created_at: string;
   /** Quem enviou (comunicados novos); null nos antigos. */
   sender_name?: string | null;
+  /** Imagens do comunicado (caminhos no bucket notice-images). */
+  images?: string[] | null;
   read: boolean;
 }
 

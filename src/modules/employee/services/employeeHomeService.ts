@@ -9,6 +9,7 @@ interface NoticeRow {
   message: string;
   created_at: string;
   sender_name: string | null;
+  images: string[] | null;
 }
 
 const noticesFilter = (companyId: string, employeeId: string) =>
@@ -22,7 +23,7 @@ export const employeeHomeService = {
     const [noticesRes, readsRes] = await Promise.all([
       supabase
         .from('notifications')
-        .select('id, title, message, created_at, sender_name')
+        .select('id, title, message, created_at, sender_name, images')
         .eq('is_active', true)
         .or(noticesFilter(companyId, employeeId))
         .order('created_at', { ascending: false }),

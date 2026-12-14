@@ -6,6 +6,7 @@ import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { useDirectory } from '@/modules/social/hooks/useDirectory';
 import { PeoplePicker } from '@/modules/social/components/PeoplePicker';
+import { RichText } from '@/modules/social/components/RichText';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { useTaskDetail } from '../hooks/useTaskDetail';
 import { isOverdue, RECURRENCE_LABELS, TASK_STATUSES } from '../lib/taskRules';
@@ -79,9 +80,11 @@ export const TaskDetailSheet: React.FC<TaskDetailSheetProps> = props => {
                 {task.title}
               </SheetTitle>
               {task.description && (
-                <p className="mt-2 whitespace-pre-wrap text-[14.5px] text-rz-ink/85">
-                  {task.description}
-                </p>
+                // Ligações da descrição (ex.: a prévia de um site) abrem num separador novo.
+                <RichText
+                  text={task.description}
+                  className="mt-2 whitespace-pre-wrap break-words text-[14.5px] text-rz-ink/85"
+                />
               )}
             </div>
             <div className="space-y-1 rounded-[22px] bg-rz-canvas/60 p-4">

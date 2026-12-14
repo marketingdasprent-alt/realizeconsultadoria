@@ -8,6 +8,7 @@ const access = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock('../useIsAdmin', () => ({
   useAdminAccess: () => ({ isAdmin: access.isAdmin, isLoading: false }),
 }));
+vi.mock('@/modules/admin/hooks/useSalaryBlocked', () => ({ useSalaryBlocked: () => false }));
 vi.mock('@/hooks/useAdminPermissions', () => ({
   useAdminPermissions: () => ({ canView: () => true, isLoading: false }),
 }));

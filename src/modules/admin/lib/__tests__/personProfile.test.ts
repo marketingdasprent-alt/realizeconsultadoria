@@ -23,13 +23,21 @@ describe('toColleagueProfile', () => {
       employeeId: 'e1',
       companyId: 'c1',
       name: 'Ana Silva',
-      email: 'ana@exemplo.pt',
+      email: '',
       position: 'Contabilista',
       department: 'Financeiro',
       companyName: 'Acme Lda',
-      phone: '910000000',
+      phone: null,
       hireDate: null,
     });
+  });
+
+  it('usa só os contactos da empresa, nunca o email e telefone pessoais da ficha', () => {
+    const profile = toColleagueProfile(ANA, { email: 'ana@empresa.pt', phone: '930000000' });
+    expect(profile.email).toBe('ana@empresa.pt');
+    expect(profile.phone).toBe('930000000');
+    expect(JSON.stringify(profile)).not.toContain('910000000');
+    expect(JSON.stringify(profile)).not.toContain('ana@exemplo.pt');
   });
 
   it('uma pessoa sem conta fica com userId vazio e sem empresa conhecida', () => {

@@ -63,8 +63,11 @@ export const SidebarNavItem: React.FC<SidebarNavItemProps> = ({
       {!!badge && (
         <span
           className={cn(
-            'min-w-5 rounded-full bg-rose-500 px-1.5 text-center text-[11px] font-bold leading-5 text-white',
-            collapsed && 'absolute right-1.5 top-1'
+            'rounded-full bg-rose-500 text-center font-bold tabular-nums text-white',
+            // Recolhido: contador pequeno no canto do mosaico, sem tapar o ícone
+            collapsed
+              ? 'absolute -top-0.5 right-0 h-[18px] min-w-[18px] px-1 text-[10px] leading-[18px] shadow-md shadow-black/30'
+              : 'min-w-5 px-1.5 text-[11px] leading-5'
           )}
         >
           {badge > 99 ? '99+' : badge}

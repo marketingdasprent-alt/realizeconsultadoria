@@ -75,6 +75,17 @@ export const useTicketThread = (ticket: SupportTicket | null) => {
           void qc.invalidateQueries({ queryKey: TICKETS_KEY });
         }
       )
+      // Passou para outra pessoa ou mudou de estado: o "Responsável" do cabeçalho atualiza.
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'support_tickets',
+          filter: `id=eq.${ticketId}`,
+        },
+        () => void qc.invalidateQueries({ queryKey: TICKETS_KEY })
+      )
       .subscribe();
     return () => {
       supabase.removeChannel(channel);

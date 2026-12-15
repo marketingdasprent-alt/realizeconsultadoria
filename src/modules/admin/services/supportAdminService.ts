@@ -4,7 +4,7 @@ import type { SupportTicket } from '@/hooks/useAdminTickets';
 import { replyWithFiles } from '@/modules/support/lib/ticketFiles';
 import type { TicketAttachment } from '@/modules/support/lib/ticketRules';
 import { supportService } from '@/modules/support/services/supportService';
-import type { ReplyMark } from '../lib/supportTickets';
+import type { ReplyMark, TicketEventRow } from '../lib/supportTickets';
 
 export interface TicketReplyRow extends ReplyMark {
   id: string;
@@ -13,6 +13,14 @@ export interface TicketReplyRow extends ReplyMark {
 }
 
 export type TicketAttachmentRow = TicketAttachment;
+
+/** Quem pode ficar com o ticket (administradores e a equipa do departamento) e a sua carga. */
+export interface TicketAssignee {
+  user_id: string;
+  name: string;
+  avatar_path: string | null;
+  open_count: number;
+}
 
 /** Os anexos novos estão em ticket-attachments; os mais antigos podem estar nos outros. */
 const ATTACHMENT_BUCKETS = ['ticket-attachments', 'employee-files'];
@@ -75,6 +83,33 @@ export const supportAdminService = {
       },
     });
     return { error: null, failed };
+  },
+
+  /** Atribuições e retiradas do responsável, por ordem. */
+  listEvents: async (ticketId: string) => {
+    const { data, error } = await supabase
+      .from('support_ticket_events')
+      .select('id, ticket_id, type, actor_id, from_user, to_user, created_at')
+      .eq('ticket_id', ticketId)
+      .order('created_at', { ascending: true });
+    return { data: (data ?? []) as TicketEventRow[], error };
+  },
+
+  /** Quem pode ficar com este ticket (a BD só devolve pessoas elegíveis). */
+  assignees: async (ticketId: string) => {
+    const { data, error } = await supabase.rpc('support_ticket_assignees', {
+      p_ticket: ticketId,
+    });
+    return { data: (data ?? []) as TicketAssignee[], error };
+  },
+
+  /** Passa o ticket a alguém elegível (ou tira o responsável com null). Fica registado na BD. */
+  assign: async (ticketId: string, userId: string | null) => {
+    const { error } = await supabase.rpc('rz_assign_ticket', {
+      p_ticket: ticketId,
+      p_user: userId,
+    });
+    return { error };
   },
 
   getInternalNote: async (ticketId: string) => {

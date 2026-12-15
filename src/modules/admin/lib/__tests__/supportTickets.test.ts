@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import type { SupportTicket } from '@/hooks/useAdminTickets';
 import {
+  assignmentText,
   conversationBubbles,
+  conversationEntries,
+  deskSummary,
   escapeHtml,
   filterTickets,
+  shortName,
   statusLabel,
   ticketActivity,
   ticketPrintHtml,
+  workloadByAssignee,
+  type QueueFilter,
   type ReplyMark,
+  type TicketEventRow,
 } from '../supportTickets';
 
 const now = new Date('2026-10-23T12:00:00Z').getTime();
@@ -149,5 +156,135 @@ describe('conversationBubbles', () => {
       ['r1', false],
       ['file-f3', true],
     ]);
+  });
+});
+
+describe('responsável do ticket', () => {
+  const ana = 'u-ana';
+  const bruno = 'u-bruno';
+  const tickets = [
+    ticket({ id: 'a', assignee_user_id: ana }),
+    ticket({ id: 'b', assignee_user_id: bruno }),
+    ticket({ id: 'c', assignee_user_id: null }),
+    ticket({ id: 'd', assignee_user_id: ana, status: 'resolved' }),
+    ticket({ id: 'e', assignee_user_id: ana }),
+  ];
+  const activityOf = (t: SupportTicket) => ticketActivity(t, [], now);
+  const base = { search: '', priority: 'all', departmentId: 'all', userIds: [ana] };
+  const ids = (queue: QueueFilter) =>
+    filterTickets(tickets, { ...base, queue }, activityOf)
+      .map(t => t.id)
+      .sort();
+
+  it('queues: Meus, Sem responsável, Atribuídos (a outra pessoa) e Resolvidos', () => {
+    expect(ids('meus')).toEqual(['a', 'e']);
+    expect(ids('unassigned')).toEqual(['c']);
+    expect(ids('assigned')).toEqual(['b']);
+    expect(ids('done')).toEqual(['d']);
+  });
+
+  it('nobody is "mine" while the session is unknown', () => {
+    const list = filterTickets(tickets, { ...base, userIds: [], queue: 'meus' }, activityOf);
+    expect(list).toEqual([]);
+    const assigned = filterTickets(
+      tickets,
+      { ...base, userIds: [], queue: 'assigned' },
+      activityOf
+    );
+    expect(assigned).toEqual([]);
+  });
+
+  it('merged accounts: a ticket assigned to any of my ids is mine, not "Atribuídos"', () => {
+    const worker = 'u-ana-worker';
+    const mine = [ana, worker];
+    const list = [
+      ticket({ id: 'w', assignee_user_id: worker }),
+      ticket({ id: 'b', assignee_user_id: bruno }),
+    ];
+    const pick = (queue: QueueFilter) =>
+      filterTickets(list, { ...base, userIds: mine, queue }, activityOf).map(t => t.id);
+    expect(pick('meus')).toEqual(['w']);
+    expect(pick('assigned')).toEqual(['b']);
+  });
+
+  it('shows one person only when chosen in "Equipa · em curso"', () => {
+    const list = filterTickets(
+      tickets,
+      { ...base, queue: 'active', assigneeId: bruno },
+      activityOf
+    );
+    expect(list.map(t => t.id)).toEqual(['b']);
+  });
+
+  it('header summary: à espera · sem responsável · por resolver', () => {
+    expect(deskSummary(tickets, activityOf).text).toBe(
+      '4 à espera · 1 sem responsável · 4 por resolver'
+    );
+  });
+
+  it('workload counts only open tickets, busiest first', () => {
+    expect(workloadByAssignee(tickets)).toEqual([
+      { userId: ana, count: 2 },
+      { userId: bruno, count: 1 },
+    ]);
+  });
+
+  it('knows whose turn it is', () => {
+    expect(ticketActivity(ticket(), [], now).waitingOn).toBe('support');
+    expect(ticketActivity(ticket(), [reply('admin', '2026-10-11T10:00:00Z')], now).waitingOn).toBe(
+      'employee'
+    );
+    expect(ticketActivity(ticket({ status: 'closed' }), [], now).waitingOn).toBeNull();
+  });
+
+  it('shortName: first name and last initial', () => {
+    expect(shortName('Ana Costa')).toBe('Ana C.');
+    expect(shortName('Ana Maria da Costa')).toBe('Ana C.');
+    expect(shortName('Ana')).toBe('Ana');
+    expect(shortName(null)).toBe('');
+  });
+
+  const names: Record<string, string> = { [ana]: 'Ana Costa', 'u-sofia': 'Sofia P.' };
+  const nameOf = (id: string | null | undefined) => (id ? (names[id] ?? null) : null);
+  const event = (over: Partial<TicketEventRow>): TicketEventRow => ({
+    id: 'ev1',
+    ticket_id: 't1',
+    type: 'assigned',
+    actor_id: 'u-sofia',
+    from_user: null,
+    to_user: ana,
+    created_at: '2026-10-12T10:00:00Z',
+    ...over,
+  });
+
+  it('assignment line says who passed it to whom', () => {
+    expect(assignmentText(event({}), nameOf)).toBe('Ticket atribuído a Ana Costa por Sofia P.');
+    expect(assignmentText(event({ actor_id: ana }), nameOf)).toBe('Ana Costa assumiu o ticket');
+    expect(assignmentText(event({ type: 'unassigned', to_user: null }), nameOf)).toBe(
+      'Responsável retirado por Sofia P.'
+    );
+    expect(assignmentText(event({ actor_id: 'x', to_user: 'y' }), nameOf)).toBe(
+      'Ticket atribuído a outra pessoa por Alguém'
+    );
+  });
+
+  it('puts the assignment line between the messages around it', () => {
+    const bubbles = conversationBubbles(
+      { text: 'Olá', at: '2026-10-10T09:00:00Z' },
+      null,
+      [
+        {
+          id: 'r1',
+          sender_role: 'admin',
+          created_at: '2026-10-13T09:00:00Z',
+          user_id: ana,
+          message: 'Bom dia',
+        },
+      ],
+      []
+    );
+    expect(bubbles.map(b => b.byUserId)).toEqual([null, ana]);
+    const entries = conversationEntries(bubbles, [event({})]);
+    expect(entries.map(e => e.key)).toEqual(['first', 'event-ev1', 'r1']);
   });
 });

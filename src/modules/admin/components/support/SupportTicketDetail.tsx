@@ -1,14 +1,17 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
-import { ArrowLeft, Loader2, Printer } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Loader2, Printer, UserRoundCog } from 'lucide-react';
 import type { SupportTicket } from '@/hooks/useAdminTickets';
+import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { useTicketFiles } from '@/modules/support/hooks/useTicketFiles';
 import { DropOverlay } from '@/modules/workspace/components/DropOverlay';
 import { useFileDrop } from '@/modules/workspace/hooks/useFileDrop';
 import { useTicketDetail } from '../../hooks/useSupportConversation';
-import { PRIORITY_LABELS } from '../../lib/supportTickets';
+import { PRIORITY_LABELS, isDone, ticketActivity } from '../../lib/supportTickets';
+import { AssigneeAvatar } from './AssigneeAvatar';
 import { TicketConversation } from './TicketConversation';
+import { TicketAssigneeMenu } from './TicketAssigneeMenu';
 import { TicketInternalNote } from './TicketInternalNote';
 import { TicketStatusMenu } from './TicketStatusMenu';
 
@@ -19,6 +22,10 @@ interface SupportTicketDetailProps {
   onStatus: (status: string) => void;
   onReply: (message: string, files: File[]) => Promise<boolean>;
   onPrint: (replies: { sender_role: string; message: string; created_at: string }[]) => void;
+  /** Passar o ticket a outra pessoa (null = sem responsável). */
+  onAssign: (userId: string | null) => void;
+  /** Quem tem a sessão iniciada ("Responder como …"). */
+  meId: string | null;
   busy: boolean;
 }
 
@@ -30,9 +37,27 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
   onStatus,
   onReply,
   onPrint,
+  onAssign,
+  meId,
   busy,
 }) => {
-  const { replies, attachments, isLoading } = useTicketDetail(ticket.id);
+  const { replies, attachments, events, isLoading } = useTicketDetail(ticket.id);
+  const assigneeId = ticket.assignee_user_id ?? null;
+  const personIds = useMemo(
+    () => [
+      assigneeId,
+      meId,
+      ...replies.map(reply => reply.user_id),
+      ...attachments.map(file => file.uploaded_by),
+      ...events.flatMap(event => [event.actor_id, event.to_user]),
+    ],
+    [assigneeId, meId, replies, attachments, events]
+  );
+  const people = useSupportPeople(personIds);
+  const assigneeName = people.nameOf(assigneeId);
+  const done = isDone(ticket.status);
+  // Sem as respostas carregadas não se sabe de quem se espera: não mostra um palpite.
+  const waitingOn = isLoading ? null : ticketActivity(ticket, replies).waitingOn;
   const files = useTicketFiles();
   const { isDragging, dropProps } = useFileDrop(files.add);
 
@@ -49,7 +74,7 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-[16rem] flex-1">
-          <h2 className="text-[18px] font-extrabold leading-tight">{ticket.subject}</h2>
+          <h2 className="text-[18px] font-bold leading-tight">{ticket.subject}</h2>
           <p className="mt-1 text-[12.5px] text-rz-muted">
             {ticket.employees?.name} · {ticket.employees?.email}
             <br />
@@ -71,6 +96,52 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
             <Printer className="h-4 w-4" />
           </button>
         </div>
+        <div className="flex basis-full flex-wrap items-center gap-2">
+          <TicketAssigneeMenu
+            ticketId={ticket.id}
+            assigneeId={assigneeId}
+            onAssign={onAssign}
+            busy={busy}
+          >
+            <button
+              type="button"
+              aria-label={`Responsável: ${assigneeName ?? 'ninguém'}`}
+              className="inline-flex h-9 items-center gap-2 rounded-full bg-rz-canvas pl-1.5 pr-3 text-[13px] font-semibold ring-1 ring-rz-line hover:ring-rz-primary/40 disabled:opacity-60"
+            >
+              <AssigneeAvatar
+                name={assigneeId ? (assigneeName ?? '·') : null}
+                photo={people.photoOf(assigneeId)}
+                size="xs"
+              />
+              <span className="text-rz-muted">Responsável</span>
+              <span>{assigneeId ? (assigneeName ?? '…') : 'Sem responsável'}</span>
+              <ChevronDown className="h-3.5 w-3.5 text-rz-muted" />
+            </button>
+          </TicketAssigneeMenu>
+          <TicketAssigneeMenu
+            ticketId={ticket.id}
+            assigneeId={assigneeId}
+            onAssign={onAssign}
+            busy={busy}
+          >
+            <button
+              type="button"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-bold text-rz-primary ring-1 ring-rz-primary/30 hover:bg-rz-primary-soft disabled:opacity-60"
+            >
+              <UserRoundCog className="h-4 w-4" />
+              Passar a…
+            </button>
+          </TicketAssigneeMenu>
+          {!done && waitingOn && (
+            <span className="ml-auto rounded-full bg-amber-50 px-3 py-1.5 text-[12.5px] font-bold text-amber-800 ring-1 ring-amber-200">
+              {waitingOn === 'employee'
+                ? 'À espera do colaborador'
+                : assigneeId
+                  ? `À espera de ${assigneeName ?? 'resposta'}`
+                  : 'À espera de resposta'}
+            </span>
+          )}
+        </div>
       </header>
 
       <div className="rz-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
@@ -83,6 +154,9 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
             legacyNote={ticket.admin_notes}
             replies={replies}
             attachments={attachments}
+            events={events}
+            people={people}
+            asName={people.nameOf(meId)}
             files={files}
             onReply={onReply}
           />

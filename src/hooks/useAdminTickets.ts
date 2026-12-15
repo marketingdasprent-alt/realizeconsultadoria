@@ -12,6 +12,10 @@ export interface SupportTicket {
   updated_at: string;
   resolved_at: string | null;
   admin_notes: string | null;
+  /** Quem responde ao ticket (0 ou 1 pessoa); atribuído pela BD ao responder ou por quem trata. */
+  assignee_user_id?: string | null;
+  assigned_at?: string | null;
+  assigned_by?: string | null;
   /** null nos tickets de clientes da Realize Mail (vêm com requester_*). */
   employee_id: string | null;
   requester_user_id?: string | null;

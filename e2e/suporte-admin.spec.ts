@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
 import {
+  goQueue,
   loginAs,
   newWorld,
   openTicket,
   PEOPLE,
+  QUEUE,
   shot,
   startSupportMocks,
   T,
@@ -18,7 +20,7 @@ const entrar = async (page: import('@playwright/test').Page, world: World) => {
   await startSupportMocks(page, world);
   await loginAs(page, 'admin');
   await page.goto('/admin/suporte');
-  await expect(page.getByText('Pedido de declaração', { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Filas do suporte' })).toBeVisible();
 };
 
 test.describe('Suporte (admin)', () => {
@@ -39,7 +41,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await page.getByRole('button', { name: /^Sem responsável/ }).click();
+    await goQueue(page, QUEUE.semResponsavel);
     await expect(page.getByText('Subsídio de alimentação', { exact: true })).toBeVisible();
     await expect(page.getByText('Férias do próximo ano', { exact: true })).toBeVisible();
     await expect(page.getByText('Pedido de declaração', { exact: true })).toHaveCount(0);
@@ -53,7 +55,7 @@ test.describe('Suporte (admin)', () => {
     await page.getByRole('button', { name: /^Atribuídos/ }).click();
     await expect(page.getByText('Ana C. responde').first()).toBeVisible();
     await expect(page.getByText('Rui M. responde').first()).toBeVisible();
-    await page.getByRole('button', { name: /^Sem responsável/ }).click();
+    await goQueue(page, QUEUE.semResponsavel);
     await expect(page.getByText('Sem responsável', { exact: true }).first()).toBeVisible();
   });
 
@@ -61,13 +63,13 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await openTicket(page, 'Pedido de declaração');
+    await openTicket(page, 'Pedido de declaração', QUEUE.atribuidos);
     await expect(page.getByText(/Responsável:?\s*Ana Costa/)).toBeVisible();
     await expect(page.getByRole('button', { name: /Passar a/ })).toBeVisible();
     await expect(page.getByText(/À espera de Ana/)).toBeVisible();
     await expect(page.getByPlaceholder(/Responder como Sofia Pires/)).toBeVisible();
 
-    await openTicket(page, 'Dúvidas sobre ordenado');
+    await openTicket(page, 'Dúvidas sobre ordenado', QUEUE.atribuidos);
     await expect(page.getByText(/Ticket atribuído a Ana Costa por Sofia/)).toBeVisible();
     await expect(page.getByText(/À espera do colaborador/).first()).toBeVisible();
     await shot(page, 'depois-admin-conversa');
@@ -77,7 +79,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await openTicket(page, 'Pedido de declaração'); // Recursos Humanos
+    await openTicket(page, 'Pedido de declaração', QUEUE.atribuidos); // Recursos Humanos
     await page.getByRole('button', { name: /Passar a/ }).click();
     await expect(page.getByRole('menuitem', { name: /Sofia Pires/ })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: /Ana Costa/ })).toBeVisible();
@@ -88,7 +90,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await openTicket(page, 'Subsídio de alimentação');
+    await openTicket(page, 'Subsídio de alimentação', QUEUE.semResponsavel);
     await expect(page.getByText(/Sem responsável/).first()).toBeVisible();
     await page
       .getByRole('button', { name: /Passar a|Atribuir/ })
@@ -114,7 +116,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await openTicket(page, 'Pedido de declaração');
+    await openTicket(page, 'Pedido de declaração', QUEUE.atribuidos);
     await page.getByRole('button', { name: /Passar a/ }).click();
     await page.getByRole('menuitem', { name: /Sofia Pires/ }).click();
 
@@ -131,7 +133,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await openTicket(page, 'Férias do próximo ano');
+    await openTicket(page, 'Férias do próximo ano', QUEUE.semResponsavel);
     await expect(ticketById(world, T.ferias).assignee_user_id).toBeNull();
     await page.getByPlaceholder(/Responder como Sofia Pires/).fill('Já tratamos das suas férias.');
     await page.getByRole('button', { name: /^Enviar/ }).click();
@@ -146,7 +148,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await openTicket(page, 'Pedido de declaração');
+    await openTicket(page, 'Pedido de declaração', QUEUE.atribuidos);
     await page.getByPlaceholder(/Responder como/).fill('Pedido recebido.');
     await page.getByRole('button', { name: /^Enviar/ }).click();
 

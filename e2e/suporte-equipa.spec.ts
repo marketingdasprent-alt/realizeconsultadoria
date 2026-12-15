@@ -3,6 +3,7 @@ import {
   loginAs,
   newWorld,
   openTicket,
+  QUEUE,
   PEOPLE,
   shot,
   startSupportMocks,
@@ -42,7 +43,7 @@ test.describe('Suporte (equipa)', () => {
   });
 
   test('responder a um ticket sem responsável fica-se com ele', async ({ page }) => {
-    await openTicket(page, 'Subsídio de alimentação');
+    await openTicket(page, 'Subsídio de alimentação', QUEUE.semResponsavel);
     await page.getByPlaceholder(/Responder como Ana Costa/).fill('Vamos tratar disto.');
     await page.getByRole('button', { name: /^Enviar/ }).click();
 

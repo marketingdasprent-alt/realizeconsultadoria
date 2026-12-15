@@ -515,7 +515,23 @@ export const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${dir}/${name}.png` });
 };
 
-export const openTicket = async (page: Page, subject: string) => {
+/** Filas do desk. O desk abre em "Meus" (ou "Sem responsável" se não houver nenhum meu), por isso há que escolher a fila do ticket. */
+export const QUEUE = {
+  meus: /^Meus\s*\d/,
+  semResponsavel: /^Sem responsável\s*\d/,
+  atribuidos: /^Atribuídos\s*\d/,
+  resolvidos: /^Resolvidos\s*\d/,
+} as const;
+
+export const goQueue = async (page: Page, queue: RegExp) => {
+  await page
+    .getByRole('navigation', { name: 'Filas do suporte' })
+    .getByRole('button', { name: queue })
+    .click();
+};
+
+export const openTicket = async (page: Page, subject: string, queue?: RegExp) => {
+  if (queue) await goQueue(page, queue);
   await page.getByText(subject, { exact: true }).first().click();
 };
 

@@ -16,6 +16,7 @@ import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { isAdminAccount } from '../_shared/admin-account.ts';
 import { cleanPath } from '../_shared/company-files.ts';
 import { corsHeaders, json, serviceClient } from '../_shared/mail-server/http.ts';
+import { mailboxDeniedMessage, mailboxGate } from './mailboxGate.ts';
 import { listPersonSignatures, savePersonSignatures } from './signatures.ts';
 
 type Db = ReturnType<typeof serviceClient>;
@@ -33,7 +34,12 @@ const sessionUserId = async (req: Request, db: Db) => {
   return error ? null : ((data?.claims?.sub as string | undefined) ?? null);
 };
 
-const overview = async (db: Db, employee: { id: string; name: string }) => {
+type Employee = { id: string; name: string; company_id: string };
+
+const gateFor = (db: Db, userId: string, employee: Employee) =>
+  mailboxGate((fn, args) => db.rpc(fn, args), userId, employee.company_id);
+
+const overview = async (db: Db, userId: string, employee: Employee) => {
   const [folders, shared, boxes] = await Promise.all([
     db
       .from('folder_assignments')
@@ -43,20 +49,35 @@ const overview = async (db: Db, employee: { id: string; name: string }) => {
     db.from('employee_department_emails').select('access_id').eq('employee_id', employee.id),
     db
       .from('mail_accounts')
-      .select('email, display_name, access_id')
+      .select('email, display_name, access_id, company_id')
       .not('access_id', 'is', null)
       .order('email'),
   ]);
+  if (folders.error) throw folders.error;
+  if (shared.error) throw shared.error;
+  if (boxes.error) throw boxes.error;
   const assigned = new Set((shared.data ?? []).map(row => row.access_id as string));
+  const canGive = gateFor(db, userId, employee);
+  // Só as caixas que este admin pode dar, mais as que a pessoa já tem (para as poder tirar).
+  const rows = boxes.data ?? [];
+  const allowed = await Promise.all(
+    rows.map(box =>
+      assigned.has(box.access_id as string)
+        ? true
+        : canGive((box.company_id as string | null) ?? null)
+    )
+  );
   return {
-    employee,
+    employee: { id: employee.id, name: employee.name },
     folders: folders.data ?? [],
-    mailboxes: (boxes.data ?? []).map(box => ({
-      accessId: box.access_id as string,
-      email: box.email as string,
-      name: (box.display_name as string | null) ?? null,
-      assigned: assigned.has(box.access_id as string),
-    })),
+    mailboxes: rows
+      .filter((_, index) => allowed[index])
+      .map(box => ({
+        accessId: box.access_id as string,
+        email: box.email as string,
+        name: (box.display_name as string | null) ?? null,
+        assigned: assigned.has(box.access_id as string),
+      })),
   };
 };
 
@@ -87,7 +108,7 @@ serve(async (req: Request) => {
   try {
     switch (body.action) {
       case 'overview':
-        return ok(await overview(db, employee as { id: string; name: string }));
+        return ok(await overview(db, userId, employee as Employee));
       case 'folder-set': {
         const path = cleanPath(body.path);
         if (!path) return fail('Caminho inválido.');
@@ -121,16 +142,12 @@ serve(async (req: Request) => {
           .eq('access_id', body.access_id)
           .maybeSingle();
         if (!linked) return fail('Esta caixa ainda não está ligada ao Webmail.');
-        // A caixa tem de ser da mesma empresa da pessoa.
-        // Caixas antigas sem empresa só as liga o super admin.
-        const linkedCompany = (linked as { company_id: string | null }).company_id;
-        if (linkedCompany === null) {
-          const { data: isSuper } = await db.rpc('is_super_admin_member', { _user_id: userId });
-          if (isSuper !== true) return fail('Esta caixa é de outra empresa.');
-        } else if (linkedCompany !== (employee as { company_id: string }).company_id) {
-          return fail('Esta caixa é de outra empresa.');
-        }
         if (body.on === true) {
+          // Dar: a caixa é da empresa da pessoa ou de uma empresa que este admin também gere.
+          // Tirar é sempre possível ao admin da pessoa (só reduz acessos).
+          const linkedCompany = (linked as { company_id: string | null }).company_id;
+          const canGive = gateFor(db, userId, employee as Employee);
+          if (!(await canGive(linkedCompany))) return fail(mailboxDeniedMessage(linkedCompany));
           const { error } = await db
             .from('employee_department_emails')
             .insert({ employee_id: employee.id, access_id: body.access_id });

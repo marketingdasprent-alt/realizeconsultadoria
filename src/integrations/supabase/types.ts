@@ -5027,6 +5027,45 @@ export type Database = {
           },
         ];
       };
+      support_ticket_events: {
+        Row: {
+          actor_id: string | null;
+          created_at: string;
+          from_user: string | null;
+          id: string;
+          ticket_id: string;
+          to_user: string | null;
+          type: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          actor_id?: string | null;
+          created_at?: string;
+          from_user?: string | null;
+          id?: string;
+          ticket_id: string;
+          to_user?: string | null;
+          type: string;
+        };
+        Update: {
+          actor_id?: string | null;
+          created_at?: string;
+          from_user?: string | null;
+          id?: string;
+          ticket_id?: string;
+          to_user?: string | null;
+          type?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'support_ticket_events_ticket_id_fkey';
+            columns: ['ticket_id'];
+            isOneToOne: false;
+            referencedRelation: 'support_tickets';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       support_ticket_replies: {
         Row: {
           created_at: string;
@@ -5108,6 +5147,9 @@ export type Database = {
       support_tickets: {
         Row: {
           admin_notes: string | null;
+          assigned_at: string | null;
+          assigned_by: string | null;
+          assignee_user_id: string | null;
           company_id: string;
           created_at: string;
           department_id: string | null;
@@ -5127,6 +5169,9 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           admin_notes?: string | null;
+          assigned_at?: string | null;
+          assigned_by?: string | null;
+          assignee_user_id?: string | null;
           company_id: string;
           created_at?: string;
           department_id?: string | null;
@@ -5145,6 +5190,9 @@ export type Database = {
         };
         Update: {
           admin_notes?: string | null;
+          assigned_at?: string | null;
+          assigned_by?: string | null;
+          assignee_user_id?: string | null;
           company_id?: string;
           created_at?: string;
           department_id?: string | null;
@@ -6742,6 +6790,7 @@ export type Database = {
         Returns: number;
       };
       rz_path_uuid: { Args: { p_name: string }; Returns: string };
+      rz_assign_ticket: { Args: { p_ticket: string; p_user: string | null }; Returns: undefined };
       rz_person_name: { Args: { p_user: string }; Returns: string };
       rz_position_admin_company_ids_for: {
         Args: { p_user: string };
@@ -6886,6 +6935,19 @@ export type Database = {
         Returns: undefined;
       };
       support_desk_tickets: { Args: Record<PropertyKey, never>; Returns: Json };
+      support_people: {
+        Args: { p_users: string[] };
+        Returns: { avatar_path: string | null; name: string; user_id: string }[];
+      };
+      support_ticket_assignees: {
+        Args: { p_ticket: string };
+        Returns: {
+          avatar_path: string | null;
+          name: string;
+          open_count: number;
+          user_id: string;
+        }[];
+      };
       task_can_see: { Args: { _task_id: string }; Returns: boolean };
       task_is_participant: { Args: { _task_id: string }; Returns: boolean };
       task_valid_assignee: { Args: { _user_id: string }; Returns: boolean };

@@ -11,6 +11,8 @@ export interface SupportTicket {
   created_at: string;
   admin_notes: string | null;
   department_id: string | null;
+  /** Quem responde ao ticket; ausente/null = a aguardar atribuição. */
+  assignee_user_id?: string | null;
 }
 
 export interface TicketAttachment {

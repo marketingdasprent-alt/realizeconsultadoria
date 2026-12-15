@@ -7,6 +7,8 @@ export const SUPPORT_KEYS = {
   marks: ['admin', 'support', 'reply-marks'] as const,
   replies: (ticketId: string) => ['admin', 'support', 'replies', ticketId] as const,
   attachments: (ticketId: string) => ['admin', 'support', 'attachments', ticketId] as const,
+  events: (ticketId: string) => ['admin', 'support', 'events', ticketId] as const,
+  assignees: (ticketId: string) => ['admin', 'support', 'assignees', ticketId] as const,
   note: (ticketId: string) => ['admin', 'support', 'note', ticketId] as const,
 };
 
@@ -20,6 +22,30 @@ export const useReplyMarks = () =>
       return data;
     },
   }).data ?? [];
+
+/** A pessoa com sessão iniciada (para "Meus" e "Responder como …"). */
+export const useCurrentUserId = (): string | null =>
+  useQuery({
+    queryKey: ['admin', 'support', 'me'],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getSession();
+      return data.session?.user.id ?? null;
+    },
+    staleTime: Infinity,
+  }).data ?? null;
+
+/** Quem pode ficar com o ticket, com a carga de cada um (só carrega quando o menu abre). */
+export const useTicketAssignees = (ticketId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: SUPPORT_KEYS.assignees(ticketId),
+    queryFn: async () => {
+      const { data, error } = await supportAdminService.assignees(ticketId);
+      if (error) throw error;
+      return data;
+    },
+    enabled,
+    staleTime: 0,
+  });
 
 /** Conversa e anexos do ticket aberto. */
 export const useTicketDetail = (ticketId: string | null) => {
@@ -41,9 +67,19 @@ export const useTicketDetail = (ticketId: string | null) => {
     },
     enabled: !!ticketId,
   });
+  const events = useQuery({
+    queryKey: SUPPORT_KEYS.events(ticketId ?? ''),
+    queryFn: async () => {
+      const { data, error } = await supportAdminService.listEvents(ticketId!);
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!ticketId,
+  });
   return {
     replies: replies.data ?? [],
     attachments: attachments.data ?? [],
+    events: events.data ?? [],
     isLoading: replies.isLoading,
   };
 };
@@ -57,8 +93,20 @@ export const useSupportRealtime = (onTicketsChange: () => void) => {
   useEffect(() => {
     const channel = supabase
       .channel('admin-support')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'support_tickets' }, () =>
-        onTicketsChange()
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'support_tickets' },
+        payload => {
+          onTicketsChange();
+          // Mudou de responsável: a linha "atribuído a …" e a lista de quem pode ficar com ele.
+          const ticketId =
+            (payload.new as { id?: string } | null)?.id ??
+            (payload.old as { id?: string } | null)?.id;
+          if (ticketId) {
+            void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.events(ticketId) });
+            void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.assignees(ticketId) });
+          }
+        }
       )
       .on(
         'postgres_changes',

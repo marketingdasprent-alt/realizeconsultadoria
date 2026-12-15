@@ -30,7 +30,20 @@ export interface NewTicketInput {
   priority: string;
 }
 
+/** Nome e fotografia de quem responde (só de quem o utilizador pode ver, decidido pela BD). */
+export interface SupportPerson {
+  user_id: string;
+  name: string;
+  avatar_path: string | null;
+}
+
 export const supportService = {
+  people: async (userIds: string[]) => {
+    if (!userIds.length) return { data: [] as SupportPerson[], error: null };
+    const { data, error } = await supabase.rpc('support_people', { p_users: userIds });
+    return { data: (data ?? []) as SupportPerson[], error };
+  },
+
   /** Empresas (só id e nome) para o cliente da Realize Mail escolher a sua. */
   listCompanies: async () => {
     const { data, error } = await supabase.rpc('mail_support_companies' as never);

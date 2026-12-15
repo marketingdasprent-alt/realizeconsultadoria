@@ -2,12 +2,13 @@ import React from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { QueueFilter } from '../../lib/supportTickets';
+import { QUEUES, type MainQueue } from './supportQueues';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
 
 interface SupportFiltersProps {
   queue: QueueFilter;
-  onQueue: (queue: QueueFilter) => void;
-  counts: Record<QueueFilter, number>;
+  onQueue: (queue: MainQueue) => void;
+  counts: Record<MainQueue, number>;
   search: string;
   onSearch: (value: string) => void;
   priority: string;
@@ -17,17 +18,13 @@ interface SupportFiltersProps {
   departments: { id: string; name: string }[];
 }
 
-const QUEUES: { key: QueueFilter; label: string }[] = [
-  { key: 'awaiting', label: 'À espera' },
-  { key: 'active', label: 'Ativos' },
-  { key: 'done', label: 'Resolvidos' },
-  { key: 'all', label: 'Todos' },
-];
-
 const SELECT =
   'h-9 rounded-full bg-rz-canvas px-3 text-[12.5px] font-semibold text-rz-ink outline-none ring-1 ring-transparent focus:ring-rz-primary/40';
 
-/** Pesquisa, fila (à espera / ativos / resolvidos) e filtros da lista de tickets. */
+/**
+ * Pesquisa, filas e filtros da lista de tickets. As filas aqui só aparecem em ecrãs estreitos:
+ * em largos ficam na barra lateral (SupportSidebar).
+ */
 export const SupportFilters: React.FC<SupportFiltersProps> = props => (
   <div className="space-y-2.5 border-b border-rz-line p-3">
     <label className="flex h-10 items-center gap-2 rounded-full bg-rz-canvas px-4 text-rz-muted ring-1 ring-transparent focus-within:bg-white focus-within:ring-rz-primary/40">
@@ -40,11 +37,12 @@ export const SupportFilters: React.FC<SupportFiltersProps> = props => (
         className="w-full bg-transparent text-[13.5px] text-rz-ink outline-none placeholder:text-rz-muted"
       />
     </label>
-    <div className="scrollbar-hide flex gap-1 overflow-x-auto">
+    <div className="scrollbar-hide flex gap-1 overflow-x-auto xl:hidden">
       {QUEUES.map(queue => (
         <button
           key={queue.key}
           type="button"
+          aria-pressed={props.queue === queue.key}
           onClick={() => props.onQueue(queue.key)}
           className={cn(
             'shrink-0 rounded-full px-3 py-1.5 text-[12.5px] font-semibold',

@@ -85,4 +85,33 @@ describe('anexos dos tickets', () => {
     ]);
     expect(timeline[2].mine).toBe(false);
   });
+
+  it('linha do tempo: cada resposta do suporte diz quem a escreveu', () => {
+    const timeline = buildTimeline(
+      ticket,
+      [],
+      [
+        {
+          id: 'r1',
+          message: 'Recebido',
+          sender_role: 'admin',
+          created_at: '2026-10-15T09:00:00Z',
+          user_id: 'ana',
+        },
+        {
+          id: 'r2',
+          message: 'Obrigado',
+          sender_role: 'employee',
+          created_at: '2026-10-15T10:00:00Z',
+          user_id: 'me',
+        },
+      ],
+      'me'
+    );
+    expect(timeline.map(i => [i.key, i.by ?? null])).toEqual([
+      ['ticket', null],
+      ['r1', 'ana'],
+      ['r2', null],
+    ]);
+  });
 });

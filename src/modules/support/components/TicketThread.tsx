@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
-import { ArrowLeft, Loader2, Lock, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Loader2, Lock } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { DropOverlay } from '@/modules/workspace/components/DropOverlay';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { useFileDrop } from '@/modules/workspace/hooks/useFileDrop';
+import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import { useTicketThread } from '../hooks/useMyTickets';
+import { useSupportPeople } from '../hooks/useSupportPeople';
 import { useTicketFiles } from '../hooks/useTicketFiles';
 import { buildTimeline } from '../lib/ticketFiles';
 import { isTicketClosed, type SupportTicket, type TicketAttachment } from '../lib/ticketRules';
@@ -28,11 +30,18 @@ const When: React.FC<{ at: string; mine: boolean }> = ({ at, mine }) => (
   </span>
 );
 
-const Side: React.FC<{ mine: boolean; children: React.ReactNode }> = ({ mine, children }) => (
+/** Quem do suporte respondeu (nome e fotografia); sem pessoa conhecida, o departamento. */
+const Side: React.FC<{
+  mine: boolean;
+  name: string | null;
+  photo: string | null;
+  children: React.ReactNode;
+}> = ({ mine, name, photo, children }) => (
   <div className={cn('flex flex-col', mine ? 'items-end' : 'items-start')}>
     {!mine && (
-      <span className="mb-1 ml-3 inline-flex items-center gap-1 text-xs font-bold text-rz-primary">
-        <ShieldCheck className="h-3.5 w-3.5" /> Recursos Humanos
+      <span className="mb-1 ml-1 inline-flex items-center gap-1.5 text-xs font-bold text-rz-primary">
+        <UserAvatar name={name ?? 'Recursos Humanos'} src={photo} size="xs" />
+        {name ?? 'Recursos Humanos'}
       </span>
     )}
     {children}
@@ -51,6 +60,10 @@ export const TicketThread: React.FC<TicketThreadProps> = ({ ticket, attachments,
     () => buildTimeline(ticket, attachments, replies, user.userId),
     [ticket, attachments, replies, user.userId]
   );
+
+  const assigneeId = ticket.assignee_user_id ?? null;
+  const people = useSupportPeople([assigneeId, ...timeline.map(item => item.by)]);
+  const assigneeName = people.nameOf(assigneeId);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
@@ -77,13 +90,34 @@ export const TicketThread: React.FC<TicketThreadProps> = ({ ticket, attachments,
           <div className="mt-1 flex flex-wrap items-center gap-2 text-[12.5px] text-rz-muted">
             <TicketBadges status={ticket.status} priority={ticket.priority} />
             {format(new Date(ticket.created_at), "d 'de' MMMM yyyy 'às' HH:mm", { locale: pt })}
+            {(assigneeId || !closed) && (
+              <span className="inline-flex items-center gap-1.5 font-semibold text-rz-ink">
+                {assigneeId ? (
+                  <>
+                    <UserAvatar
+                      name={assigneeName ?? '·'}
+                      src={people.photoOf(assigneeId)}
+                      size="xs"
+                    />
+                    Responsável: {assigneeName ?? '…'}
+                  </>
+                ) : (
+                  'A aguardar atribuição'
+                )}
+              </span>
+            )}
           </div>
         </div>
       </header>
 
       <div className="rz-scroll min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-6">
         {timeline.map(item => (
-          <Side key={item.key} mine={item.mine}>
+          <Side
+            key={item.key}
+            mine={item.mine}
+            name={people.nameOf(item.by)}
+            photo={people.photoOf(item.by)}
+          >
             {item.kind === 'message' ? (
               <div
                 className={cn(

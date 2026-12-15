@@ -19,6 +19,8 @@ export interface ConversationBubble<F extends ConversationFile> {
   text: string;
   at: string | null;
   files: F[];
+  /** Quem do suporte escreveu (resposta) ou enviou o anexo; null na nota antiga. */
+  byUserId: string | null;
 }
 
 /** Anexos até 2 minutos depois de uma mensagem do mesmo lado ficam juntos dela. */
@@ -42,9 +44,18 @@ export const conversationBubbles = <F extends ConversationFile>(
 ): ConversationBubble<F>[] => {
   const admins = new Set(replies.filter(r => r.sender_role !== 'employee').map(r => r.user_id));
   const bubbles: ConversationBubble<F>[] = [
-    { key: 'first', fromEmployee: true, text: first.text, at: first.at, files: [] },
+    { key: 'first', fromEmployee: true, text: first.text, at: first.at, files: [], byUserId: null },
     ...(legacyNote
-      ? [{ key: 'legacy', fromEmployee: false, text: legacyNote, at: null, files: [] }]
+      ? [
+          {
+            key: 'legacy',
+            fromEmployee: false,
+            text: legacyNote,
+            at: null,
+            files: [] as F[],
+            byUserId: null,
+          },
+        ]
       : []),
     ...replies.map(reply => ({
       key: reply.id,
@@ -52,6 +63,7 @@ export const conversationBubbles = <F extends ConversationFile>(
       text: reply.message,
       at: reply.created_at,
       files: [] as F[],
+      byUserId: reply.sender_role === 'employee' ? null : reply.user_id,
     })),
   ];
   const time = (at: string | null) => new Date(at ?? first.at).getTime();
@@ -62,7 +74,15 @@ export const conversationBubbles = <F extends ConversationFile>(
       b => b.fromEmployee === fromEmployee && Math.abs(time(b.at) - time(at)) < SAME_MOMENT_MS
     );
     if (near) near.files.push(file);
-    else bubbles.push({ key: `file-${file.id}`, fromEmployee, text: '', at, files: [file] });
+    else
+      bubbles.push({
+        key: `file-${file.id}`,
+        fromEmployee,
+        text: '',
+        at,
+        files: [file],
+        byUserId: fromEmployee ? null : (file.uploaded_by ?? null),
+      });
   }
   // A nota antiga (sem data) fica logo a seguir ao pedido.
   const rank = (b: ConversationBubble<F>) => (b.key === 'first' ? 0 : b.key === 'legacy' ? 1 : 2);
@@ -97,9 +117,14 @@ export interface ReplyMark {
   created_at: string;
 }
 
+/** De quem é a vez: do suporte (o colaborador escreveu por último) ou do colaborador. */
+export type WaitingOn = 'support' | 'employee' | null;
+
 export interface TicketActivity {
   /** A última palavra é do colaborador e o ticket não está resolvido. */
   awaiting: boolean;
+  /** Resolvido: ninguém espera. */
+  waitingOn: WaitingOn;
   lastActivityAt: string;
   /** Dias desde a última mensagem do colaborador por responder (0 se respondido). */
   waitingDays: number;
@@ -126,19 +151,61 @@ export const ticketActivity = (
   const lastActivityAt = lastAdmin && lastAdmin > lastEmployee ? lastAdmin : lastEmployee;
   return {
     awaiting,
+    waitingOn: isDone(ticket.status) ? null : awaiting ? 'support' : 'employee',
     lastActivityAt,
     waitingDays: awaiting ? Math.floor((now - new Date(lastEmployee).getTime()) / DAY_MS) : 0,
   };
 };
 
-export type QueueFilter = 'awaiting' | 'active' | 'done' | 'all';
+/**
+ * Filas do suporte: Meus (comigo), Sem responsável, Atribuídos (a outra pessoa) e Resolvidos.
+ * 'awaiting', 'active' e 'all' são as filas antigas (ainda usadas por ?q= e pela pessoa escolhida).
+ */
+export type QueueFilter =
+  | 'meus'
+  | 'unassigned'
+  | 'assigned'
+  | 'done'
+  | 'awaiting'
+  | 'active'
+  | 'all';
 
 export interface TicketFilters {
   queue: QueueFilter;
   search: string;
   priority: string;
   departmentId: string;
+  /** Quem está a ver a lista (para "Meus"). */
+  userId?: string | null;
+  /** Só os tickets desta pessoa (clicar em "Equipa · em curso"). */
+  assigneeId?: string | null;
 }
+
+const inQueue = (
+  queue: QueueFilter,
+  ticket: SupportTicket,
+  activity: TicketActivity,
+  userId: string | null | undefined
+): boolean => {
+  const open = !isDone(ticket.status);
+  const assignee = ticket.assignee_user_id ?? null;
+  switch (queue) {
+    case 'meus':
+      return open && !!userId && assignee === userId;
+    case 'unassigned':
+      return open && !assignee;
+    case 'assigned':
+      return open && !!assignee && !!userId && assignee !== userId;
+    case 'done':
+      return !open;
+    case 'awaiting':
+      return activity.awaiting;
+    case 'active':
+      return open;
+    default:
+      return true;
+  }
+};
 
 export const filterTickets = (
   tickets: SupportTicket[],
@@ -148,9 +215,8 @@ export const filterTickets = (
   tickets
     .filter(ticket => {
       const activity = activityOf(ticket);
-      if (filters.queue === 'awaiting' && !activity.awaiting) return false;
-      if (filters.queue === 'active' && isDone(ticket.status)) return false;
-      if (filters.queue === 'done' && !isDone(ticket.status)) return false;
+      if (!inQueue(filters.queue, ticket, activity, filters.userId)) return false;
+      if (filters.assigneeId && ticket.assignee_user_id !== filters.assigneeId) return false;
       if (filters.priority !== 'all' && ticket.priority !== filters.priority) return false;
       if (filters.departmentId !== 'all' && ticket.department_id !== filters.departmentId)
         return false;
@@ -218,4 +284,90 @@ export const ticketPrintHtml = (
   <p style="font-size:13px;white-space:pre-wrap;margin:0;padding:8px;background:#f9f9f9;border:1px solid #eee;border-radius:4px;">${escapeHtml(ticket.message)}</p>
   ${conversation ? `<p style="font-weight:600;font-size:13px;margin:12px 0 0 0;">Conversa:</p>${conversation}` : ''}
 </div>`;
+};
+
+/** "Ana Costa" → "Ana C." (como nas filas e chips do suporte). */
+export const shortName = (name: string | null | undefined): string => {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
+};
+
+/** Cabeçalho do suporte: "X à espera · Y sem responsável · Z por resolver". */
+export const deskSummary = (
+  tickets: SupportTicket[],
+  activityOf: (ticket: SupportTicket) => TicketActivity
+): { awaiting: number; unassigned: number; open: number; text: string } => {
+  const open = tickets.filter(ticket => !isDone(ticket.status));
+  const awaiting = open.filter(ticket => activityOf(ticket).awaiting).length;
+  const unassigned = open.filter(ticket => !ticket.assignee_user_id).length;
+  return {
+    awaiting,
+    unassigned,
+    open: open.length,
+    text: `${awaiting} à espera · ${unassigned} sem responsável · ${open.length} por resolver`,
+  };
+};
+
+/** Tickets por resolver de cada pessoa ("Equipa · em curso"), do mais carregado para o menos. */
+export const workloadByAssignee = (
+  tickets: SupportTicket[]
+): { userId: string; count: number }[] => {
+  const counts = new Map<string, number>();
+  for (const ticket of tickets) {
+    if (isDone(ticket.status) || !ticket.assignee_user_id) continue;
+    counts.set(ticket.assignee_user_id, (counts.get(ticket.assignee_user_id) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([userId, count]) => ({ userId, count }))
+    .sort((a, b) => b.count - a.count || a.userId.localeCompare(b.userId));
+};
+
+/** Atribuição ou retirada do responsável (a linha de sistema da conversa). */
+export interface TicketEventRow {
+  id: string;
+  ticket_id: string;
+  type: string;
+  actor_id: string | null;
+  from_user: string | null;
+  to_user: string | null;
+  created_at: string;
+}
+
+/** "Ticket atribuído a Ana Costa por Sofia P." (sem o "há N dias", que é do componente). */
+export const assignmentText = (
+  event: Pick<TicketEventRow, 'type' | 'actor_id' | 'to_user'>,
+  nameOf: (userId: string | null | undefined) => string | null
+): string => {
+  const actor = nameOf(event.actor_id) ?? 'Alguém';
+  if (event.type === 'unassigned') return `Responsável retirado por ${actor}`;
+  const target = nameOf(event.to_user) ?? 'outra pessoa';
+  return event.actor_id && event.actor_id === event.to_user
+    ? `${target} assumiu o ticket`
+    : `Ticket atribuído a ${target} por ${actor}`;
+};
+
+export type ConversationEntry<F extends ConversationFile> =
+  | { kind: 'bubble'; key: string; bubble: ConversationBubble<F> }
+  | { kind: 'event'; key: string; event: TicketEventRow };
+
+/** Mensagens e atribuições por ordem (a nota antiga, sem data, fica logo após o pedido). */
+export const conversationEntries = <F extends ConversationFile>(
+  bubbles: ConversationBubble<F>[],
+  events: TicketEventRow[]
+): ConversationEntry<F>[] => {
+  const entries: ConversationEntry<F>[] = bubbles.map(bubble => ({
+    kind: 'bubble',
+    key: bubble.key,
+    bubble,
+  }));
+  for (const event of events) {
+    const index = entries.findIndex(
+      entry => entry.kind === 'bubble' && entry.bubble.at && entry.bubble.at > event.created_at
+    );
+    const entry: ConversationEntry<F> = { kind: 'event', key: `event-${event.id}`, event };
+    if (index === -1) entries.push(entry);
+    else entries.splice(index, 0, entry);
+  }
+  return entries;
 };

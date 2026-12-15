@@ -6,6 +6,8 @@ import { TICKET_FILE_ACCEPT } from '@/modules/support/lib/ticketFiles';
 import { filesFromPaste } from '@/modules/workspace/hooks/useFileDrop';
 
 interface TicketReplyComposerProps {
+  /** Quem responde ("Responder como Ana Costa…"); sem nome, responde ao colaborador. */
+  asName: string | null;
   employeeName: string;
   /** Escolhidos aqui ou largados em qualquer parte do ticket. */
   files: ReturnType<typeof useTicketFiles>;
@@ -15,6 +17,7 @@ interface TicketReplyComposerProps {
 
 /** Caixa de resposta do suporte: texto e anexos (clipe ou colar; arrastar é no ticket todo). */
 export const TicketReplyComposer: React.FC<TicketReplyComposerProps> = ({
+  asName,
   employeeName,
   files,
   onReply,
@@ -59,7 +62,11 @@ export const TicketReplyComposer: React.FC<TicketReplyComposerProps> = ({
         }}
         disabled={disabled}
         rows={3}
-        placeholder={`Responder a ${employeeName.split(' ')[0]}… (Ctrl+Enter envia)`}
+        placeholder={
+          asName
+            ? `Responder como ${asName}… (Ctrl+Enter envia)`
+            : `Responder a ${employeeName.split(' ')[0]}… (Ctrl+Enter envia)`
+        }
         className="w-full resize-none bg-transparent px-3 py-2 text-[14px] outline-none placeholder:text-rz-muted"
       />
       <div className="flex items-center gap-2 px-1 pb-1">
@@ -97,7 +104,7 @@ export const TicketReplyComposer: React.FC<TicketReplyComposerProps> = ({
           ) : (
             <SendHorizontal className="h-4 w-4" />
           )}
-          Responder
+          Enviar
         </button>
       </div>
     </div>

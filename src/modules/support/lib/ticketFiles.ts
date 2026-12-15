@@ -36,8 +36,16 @@ export const replyWithFiles = (text: string, files: Pick<File, 'name'>[]) => {
 };
 
 export type TimelineItem =
-  | { kind: 'message'; key: string; mine: boolean; at: string; text: string }
-  | { kind: 'files'; key: string; mine: boolean; at: string; files: TicketAttachment[] };
+  | { kind: 'message'; key: string; mine: boolean; at: string; text: string; by?: string | null }
+  | {
+      kind: 'files';
+      key: string;
+      mine: boolean;
+      at: string;
+      files: TicketAttachment[];
+      /** Quem do suporte enviou o anexo (para mostrar o nome e a fotografia). */
+      by?: string | null;
+    };
 
 /** Anexos até 2 minutos depois de outra mensagem ficam juntos dela. */
 const SAME_MOMENT_MS = 2 * 60_000;
@@ -60,6 +68,7 @@ export const buildTimeline = (
       mine: r.sender_role === 'employee',
       at: r.created_at,
       text: r.message,
+      by: r.sender_role === 'employee' ? null : r.user_id,
     })),
   ];
   const sorted = [...attachments].sort((a, b) =>
@@ -75,7 +84,15 @@ export const buildTimeline = (
         Math.abs(new Date(at).getTime() - new Date(item.at).getTime()) < SAME_MOMENT_MS
     );
     if (group && group.kind === 'files') group.files.push(file);
-    else items.push({ kind: 'files', key: `files-${file.id}`, mine, at, files: [file] });
+    else
+      items.push({
+        kind: 'files',
+        key: `files-${file.id}`,
+        mine,
+        at,
+        files: [file],
+        by: mine ? null : (file.uploaded_by ?? null),
+      });
   }
 
   // No mesmo instante, a mensagem vem antes dos anexos.

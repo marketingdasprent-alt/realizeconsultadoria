@@ -1,15 +1,18 @@
 import React from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { pt } from 'date-fns/locale';
-import { AlertTriangle, MessageSquare } from 'lucide-react';
+import { MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import {
   isDone,
   PRIORITY_LABELS,
+  shortName,
   statusLabel,
   type TicketActivity,
 } from '../../lib/supportTickets';
+import { AssigneeAvatar } from './AssigneeAvatar';
 
 interface SupportTicketListProps {
   tickets: SupportTicket[];
@@ -17,15 +20,24 @@ interface SupportTicketListProps {
   selectedId: string | null;
   onSelect: (ticket: SupportTicket) => void;
   departmentName: (id: string | null) => string | null;
+  people: SupportPeople;
 }
 
-/** Lista de tickets: à espera de resposta em destaque, com há quanto tempo. */
+const PRIORITY_CHIP: Record<string, string> = {
+  urgent: 'bg-red-100 text-red-700',
+  high: 'bg-orange-100 text-orange-700',
+  medium: 'bg-rz-canvas text-rz-muted',
+  low: 'bg-rz-canvas text-rz-muted',
+};
+
+/** Lista de tickets: quem responde, de quem é a vez e há quanto tempo. */
 export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   tickets,
   activityOf,
   selectedId,
   onSelect,
   departmentName,
+  people,
 }) => {
   if (!tickets.length)
     return (
@@ -39,8 +51,9 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
     <ul className="space-y-1 p-2">
       {tickets.map(ticket => {
         const activity = activityOf(ticket);
-        const urgent = ticket.priority === 'urgent' || ticket.priority === 'high';
         const dept = departmentName(ticket.department_id);
+        const assigneeName = people.nameOf(ticket.assignee_user_id);
+        const done = isDone(ticket.status);
         return (
           <li key={ticket.id}>
             <button
@@ -48,69 +61,80 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
               onClick={() => onSelect(ticket)}
               aria-current={selectedId === ticket.id ? 'true' : undefined}
               className={cn(
-                'w-full rounded-[20px] p-3 text-left transition-colors',
+                'flex w-full items-start gap-3 rounded-[20px] p-3 text-left transition-colors',
                 selectedId === ticket.id
                   ? 'bg-rz-primary-soft ring-1 ring-rz-primary/30'
                   : 'hover:bg-rz-canvas'
               )}
             >
-              <div className="flex items-start gap-2">
-                {activity.awaiting && (
-                  <span
-                    className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500"
-                    aria-label="À espera de resposta"
-                  />
-                )}
-                <p
-                  className={cn(
-                    'line-clamp-1 flex-1 text-[14px]',
-                    activity.awaiting ? 'font-bold' : 'font-semibold'
-                  )}
-                >
-                  {ticket.subject}
+              <AssigneeAvatar
+                name={ticket.assignee_user_id ? (assigneeName ?? '·') : null}
+                photo={people.photoOf(ticket.assignee_user_id)}
+                className="mt-0.5"
+              />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-start gap-2">
+                  <p
+                    className={cn(
+                      'line-clamp-1 flex-1 text-[14px]',
+                      activity.awaiting ? 'font-bold' : 'font-semibold'
+                    )}
+                  >
+                    {ticket.subject}
+                  </p>
+                  <time className="shrink-0 text-[11.5px] text-rz-muted">
+                    {formatDistanceToNowStrict(new Date(activity.lastActivityAt), {
+                      locale: pt,
+                      addSuffix: false,
+                    })}
+                  </time>
+                </div>
+                <p className="mt-0.5 truncate text-[12.5px] text-rz-muted">
+                  {ticket.employees?.name}
+                  {dept ? ` · ${dept}` : ''}
                 </p>
-                <time className="shrink-0 text-[11.5px] text-rz-muted">
-                  {formatDistanceToNowStrict(new Date(activity.lastActivityAt), {
-                    locale: pt,
-                    addSuffix: false,
-                  })}
-                </time>
-              </div>
-              <p className="mt-0.5 truncate text-[12.5px] text-rz-muted">
-                {ticket.employees?.name}
-                {dept ? ` · ${dept}` : ''}
-              </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                {activity.awaiting && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {!done &&
+                    (ticket.assignee_user_id ? (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                        {assigneeName ? `${shortName(assigneeName)} responde` : 'Atribuído'}
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                        Sem responsável
+                      </span>
+                    ))}
+                  {activity.waitingOn === 'support' && (
+                    <span
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[11px] font-bold',
+                        activity.waitingDays >= 7
+                          ? 'bg-red-100 text-red-700'
+                          : 'bg-orange-100 text-orange-700'
+                      )}
+                    >
+                      À espera{activity.waitingDays > 0 ? ` · ${activity.waitingDays} d` : ''}
+                    </span>
+                  )}
+                  {activity.waitingOn === 'employee' && (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+                      À espera do colaborador
+                    </span>
+                  )}
+                  {done && (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                      {statusLabel(ticket.status)}
+                    </span>
+                  )}
                   <span
                     className={cn(
                       'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                      activity.waitingDays >= 7
-                        ? 'bg-red-100 text-red-700'
-                        : 'bg-orange-100 text-orange-700'
+                      PRIORITY_CHIP[ticket.priority] ?? PRIORITY_CHIP.medium
                     )}
                   >
-                    À espera{activity.waitingDays > 0 ? ` · ${activity.waitingDays} d` : ''}
+                    {PRIORITY_LABELS[ticket.priority] ?? ticket.priority}
                   </span>
-                )}
-                {urgent && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">
-                    <AlertTriangle className="h-3 w-3" />
-                    {PRIORITY_LABELS[ticket.priority]}
-                  </span>
-                )}
-                <span
-                  className={cn(
-                    'rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                    isDone(ticket.status)
-                      ? 'bg-emerald-100 text-emerald-700'
-                      : ticket.status === 'in_progress'
-                        ? 'bg-sky-100 text-sky-700'
-                        : 'bg-rz-canvas text-rz-muted'
-                  )}
-                >
-                  {statusLabel(ticket.status)}
-                </span>
+                </div>
               </div>
             </button>
           </li>

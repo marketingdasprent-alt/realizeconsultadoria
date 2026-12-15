@@ -71,6 +71,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                 name={ticket.assignee_user_id ? (assigneeName ?? '·') : null}
                 photo={people.photoOf(ticket.assignee_user_id)}
                 className="mt-0.5"
+                decorative
               />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start gap-2">

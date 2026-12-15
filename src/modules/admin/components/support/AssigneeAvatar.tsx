@@ -8,6 +8,8 @@ interface AssigneeAvatarProps {
   photo?: string | null;
   size?: 'xs' | 'sm' | 'md';
   className?: string;
+  /** Quando o estado já vem escrito ao lado (chip), o "?" não se repete a leitores de ecrã. */
+  decorative?: boolean;
 }
 
 const EMPTY_SIZES = { xs: 'h-7 w-7 text-[11px]', sm: 'h-9 w-9 text-xs', md: 'h-11 w-11 text-sm' };
@@ -18,6 +20,7 @@ export const AssigneeAvatar: React.FC<AssigneeAvatarProps> = ({
   photo,
   size = 'sm',
   className,
+  decorative = false,
 }) =>
   name ? (
     <UserAvatar name={name} src={photo} size={size} className={className} />
@@ -28,8 +31,9 @@ export const AssigneeAvatar: React.FC<AssigneeAvatarProps> = ({
         EMPTY_SIZES[size],
         className
       )}
-      role="img"
-      aria-label="Sem responsável"
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : 'Sem responsável'}
+      aria-hidden={decorative || undefined}
     >
       ?
     </span>

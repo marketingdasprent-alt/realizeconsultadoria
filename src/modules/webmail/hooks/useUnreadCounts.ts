@@ -33,6 +33,25 @@ export const refreshUnreadSoon = (qc: QueryClient, delayMs = 3000) => {
 };
 
 /**
+ * Totais de não lidos. `total` (menu da app, «Todas as caixas» e «Não lidos» de todas) só conta
+ * as caixas com avisos ligados: uma caixa silenciada (sininho cortado) mostra o seu número ao
+ * lado, mas não deixa o total preso. `allTotal` conta todas (para saber que chegou email novo).
+ */
+export const unreadTotals = (
+  accounts: Pick<MailAccount, 'id' | 'notify'>[],
+  counts: UnreadCounts
+): { total: number; allTotal: number } => {
+  let total = 0;
+  let allTotal = 0;
+  for (const account of accounts) {
+    const count = counts[account.id] ?? 0;
+    allTotal += count;
+    if (account.notify !== false) total += count;
+  }
+  return { total, allTotal };
+};
+
+/**
  * Emails por ler na Entrada de cada caixa (barra lateral) e o total. Atualiza de 20 em 20 s
  * com a página à vista: um pedido leve por caixa, feito no servidor com poucos em simultâneo.
  * É o que avisa que chegou email novo (a lista atualiza-se logo que o total sobe).
@@ -63,6 +82,5 @@ export const useUnreadCounts = (accounts: MailAccount[], refetchMs = 20_000) => 
   }, [demo.mails]);
 
   const counts = isPreview ? demoCounts : (query.data ?? {});
-  const total = accounts.reduce((sum, account) => sum + (counts[account.id] ?? 0), 0);
-  return { counts, total };
+  return { counts, ...unreadTotals(accounts, counts) };
 };

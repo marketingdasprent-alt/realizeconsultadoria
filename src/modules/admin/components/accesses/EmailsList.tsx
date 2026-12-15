@@ -54,6 +54,7 @@ export const EmailsList: React.FC<EmailsListProps> = ({
       >
         <span>Email ({rows.length})</span>
         <span>Pessoas</span>
+        <span>Palavra-passe</span>
         <span>Webmail</span>
         <span />
       </div>

@@ -9,11 +9,13 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { mailboxActionLabel } from '../../lib/credentials';
 import { peopleSummary, type EmailRowData } from '../../lib/emailRows';
+import { credentialService } from '../../services/credentialService';
 import { MailboxBadge } from './MailboxBadge';
+import { SecretText } from './SecretText';
 
 /** Colunas da tabela de emails (cabeçalho e linhas). */
 export const EMAIL_GRID =
-  'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_120px_36px]';
+  'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_150px_120px_36px]';
 
 interface EmailRowProps extends EmailRowData {
   /** Mostra a empresa por baixo do endereço (quando se vêem todas). */
@@ -72,6 +74,11 @@ export const EmailRow: React.FC<EmailRowProps> = ({
         title={people.join(', ')}
       >
         {peopleSummary(people)}
+      </span>
+
+      {/* Como na aba Acessos: escondida, com mostrar e copiar (no telemóvel fica no painel). */}
+      <span className="hidden min-w-0 md:block" onClick={event => event.stopPropagation()}>
+        <SecretText load={() => credentialService.revealPassword(credential.id)} />
       </span>
 
       <MailboxBadge state={state} title={mailbox?.last_error ?? undefined} />

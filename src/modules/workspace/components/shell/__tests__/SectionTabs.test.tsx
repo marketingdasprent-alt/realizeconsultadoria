@@ -48,6 +48,15 @@ describe('SectionTabs (barra de separadores das secções)', () => {
     expect(screen.getByText('Gestão da equipa')).toBeInTheDocument();
   });
 
+  it('Tickets: com o módulo Suporte não há separador «Os meus tickets» (a fila «Meus» já está lá)', () => {
+    state.modules = new Set(['support']);
+    renderAt('/admin/suporte');
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByText('Os meus tickets')).not.toBeInTheDocument();
+    renderAt('/colaborador/tickets');
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
   it('o colaborador normal não vê barra nenhuma', () => {
     state.isAdmin = false;
     state.modules = new Set();

@@ -37,6 +37,38 @@ test.describe('Suporte (admin)', () => {
     await shot(page, 'depois-admin-lista');
   });
 
+  test('Tickets abre no Suporte (sem separador «Os meus tickets») e os pedidos próprios ficam a um clique', async ({
+    page,
+  }) => {
+    const world = newWorld('admin');
+    await entrar(page, world);
+
+    await page.goto('/colaborador/tickets');
+    await expect(page).toHaveURL(/\/admin\/suporte$/);
+    await expect(page.getByRole('tab', { name: 'Os meus tickets' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Meus\s*\d/ })).toBeVisible();
+    await shot(page, 'depois-tickets-sem-aba');
+
+    await page.getByRole('link', { name: 'Os meus pedidos' }).click();
+    await expect(page).toHaveURL(/\/colaborador\/tickets\?meus=1$/);
+    await expect(page.getByRole('button', { name: 'Novo pedido' })).toBeVisible();
+    await shot(page, 'depois-meus-pedidos');
+  });
+
+  test('«Pedir ajuda» (?novo=1) abre o pedido novo e não atira para o Suporte', async ({
+    page,
+  }) => {
+    const world = newWorld('admin');
+    await startSupportMocks(page, world);
+    await loginAs(page, 'admin');
+    await page.goto('/colaborador/tickets?novo=1');
+    await expect(page.getByRole('dialog').getByText('Novo pedido')).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(page).toHaveURL(/\/colaborador\/tickets$/);
+    await expect(page.getByRole('dialog').getByText('Novo pedido')).toBeVisible();
+    await expect(page.getByText('Voltar ao Suporte')).toBeVisible();
+  });
+
   test('a fila "Sem responsável" só mostra tickets sem responsável', async ({ page }) => {
     const world = newWorld('admin');
     await entrar(page, world);

@@ -18,9 +18,10 @@ export const SectionTabs: React.FC = () => {
 
   const tabs = current.section.tabs.filter(
     tab =>
-      !tab.adminModule ||
-      canView(tab.adminModule) ||
-      (tab.adminModule === 'settings' && isSuperAdmin)
+      !(tab.coveredBy && canView(tab.coveredBy)) &&
+      (!tab.adminModule ||
+        canView(tab.adminModule) ||
+        (tab.adminModule === 'settings' && isSuperAdmin))
   );
   if (tabs.length < 2) return null;
 

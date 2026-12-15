@@ -140,12 +140,23 @@ describe('Acessos → Emails', () => {
     expect(screen.queryByText('bruno@beta.pt')).toBeNull();
   });
 
-  it('linha curta: pessoas como «Ana, Rita +1» e sem palavra-passe à vista', () => {
+  it('linha curta: pessoas como «Ana, Rita +1» e a palavra-passe escondida até se pedir', () => {
     render(<EmailsTab canManage />);
     const row = screen.getByText('geral@alfa.pt').closest('li')!;
     expect(within(row).getAllByText('Ana, Rita +1').length).toBeGreaterThan(0);
-    expect(within(row).queryByRole('button', { name: /palavra-passe/i })).toBeNull();
+    expect(within(row).getByText('••••••••')).toBeInTheDocument();
+    expect(h.reveal).not.toHaveBeenCalled();
     expect(within(row).getByText('Por ligar')).toBeInTheDocument();
+  });
+
+  it('a palavra-passe mostra-se na própria linha, como nos Acessos, sem abrir o painel', async () => {
+    render(<EmailsTab canManage />);
+    const row = screen.getByText('bruno@beta.pt').closest('li')!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Mostrar palavra-passe' }));
+    expect(h.reveal).toHaveBeenCalledWith('m3');
+    expect(await within(row).findByText('segredo123')).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: 'Copiar palavra-passe' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('«Precisa de atenção» mostra os números e filtra ao clicar', async () => {

@@ -231,8 +231,9 @@ const WebmailPage: React.FC = () => {
   // ex. no Outlook ou no telemóvel), também se atualiza: as bolinhas não ficam presas.
   const lastTotal = useRef<number | null>(null);
   useEffect(() => {
-    const grew = lastTotal.current !== null && unread.total > lastTotal.current;
-    lastTotal.current = unread.total;
+    // Todas as caixas, também as sem avisos: o email novo nelas também atualiza a lista.
+    const grew = lastTotal.current !== null && unread.allTotal > lastTotal.current;
+    lastTotal.current = unread.allTotal;
     const stale =
       !customOpen &&
       folder === 'inbox' &&

@@ -6,6 +6,7 @@ import type { SupportTicket } from '@/hooks/useAdminTickets';
 import { SupportDesk } from '../SupportDesk';
 
 const ME = 'u-me';
+const ME_WORKER = 'u-me-worker';
 const OTHER = 'u-other';
 
 vi.mock('../../../hooks/useSupportConversation', () => ({
@@ -19,6 +20,7 @@ vi.mock('../../../hooks/useSupportConversation', () => ({
   useReplyMarks: () => [],
   useSupportRealtime: () => undefined,
   useCurrentUserId: () => ME,
+  useMyIdentityIds: () => [ME, ME_WORKER],
 }));
 vi.mock('@/modules/support/hooks/useSupportPeople', () => ({
   useSupportPeople: () => ({
@@ -96,6 +98,18 @@ describe('SupportDesk: responsável de cada ticket', () => {
     renderDesk(TICKETS.filter(t => t.assignee_user_id !== ME));
     expect(screen.getByText('Assunto 3')).toBeTruthy();
     expect(screen.queryByText('Assunto 2')).toBeNull();
+  });
+
+  it('conta de colaborador e de admin da mesma pessoa contam como "Meus"', () => {
+    renderDesk([
+      ticket('1', { assignee_user_id: ME_WORKER }),
+      ticket('2', { assignee_user_id: OTHER }),
+      ticket('3'),
+    ]);
+    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
+    expect(within(nav).getByRole('button', { name: /Meus/ }).textContent).toContain('1');
+    expect(within(nav).getByRole('button', { name: /Atribuídos/ }).textContent).toContain('1');
+    expect(screen.getByText('Assunto 1')).toBeTruthy();
   });
 
   it('"Equipa · em curso" mostra a carga e filtra por pessoa', () => {

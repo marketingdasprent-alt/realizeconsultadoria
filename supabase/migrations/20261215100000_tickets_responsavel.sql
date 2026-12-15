@@ -160,7 +160,8 @@ BEGIN
   IF coalesce(NEW.sender_role, '') <> 'employee' THEN
     UPDATE public.support_tickets
        SET assignee_user_id = NEW.user_id
-     WHERE id = NEW.ticket_id AND assignee_user_id IS NULL;
+     WHERE id = NEW.ticket_id AND assignee_user_id IS NULL
+       AND status NOT IN ('resolved', 'closed'); -- um ticket fechado não ganha responsável
   END IF;
   RETURN NEW;
 EXCEPTION WHEN OTHERS THEN

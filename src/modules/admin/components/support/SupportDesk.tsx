@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -13,6 +13,7 @@ import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import {
   SUPPORT_KEYS,
   useCurrentUserId,
+  useMyIdentityIds,
   useReplyMarks,
   useSupportRealtime,
 } from '../../hooks/useSupportConversation';
@@ -63,6 +64,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   const marks = useReplyMarks();
   const [params, setParams] = useSearchParams();
   const me = useCurrentUserId();
+  const myIds = useMyIdentityIds();
   // null = ainda sem escolha: abre em "Meus" (ou em "Sem responsável" se não houver nenhum meu).
   // Com ?q= (tickets de um cliente) mostra todos, sem fila destacada.
   const [chosenQueue, setChosenQueue] = useState<QueueFilter | null>(() =>
@@ -88,23 +90,32 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     [repliesByTicket]
   );
 
-  const filters = { search, priority, departmentId, userId: me };
+  const filters = { search, priority, departmentId, userIds: myIds };
   const hasMine = useMemo(
-    () => tickets.some(t => !!me && t.assignee_user_id === me && !isDone(t.status)),
-    [tickets, me]
+    () =>
+      tickets.some(
+        t => !!t.assignee_user_id && myIds.includes(t.assignee_user_id) && !isDone(t.status)
+      ),
+    [tickets, myIds]
   );
   const workload = useMemo(() => workloadByAssignee(tickets), [tickets]);
   // Filtro por pessoa só vale enquanto essa pessoa tiver tickets em curso (senão ficava uma lista vazia presa).
   const activePerson =
     personId && workload.some(item => item.userId === personId) ? personId : null;
-  const queue: QueueFilter = activePerson
-    ? 'active'
-    : (chosenQueue ?? (hasMine ? 'meus' : 'unassigned'));
+  const defaultQueue: QueueFilter = hasMine ? 'meus' : 'unassigned';
+  // A fila inicial fixa-se quando a lista e a sessão já carregaram: depois não salta sozinha
+  // (por exemplo quando se passa o último ticket "meu" a outra pessoa).
+  const [pinnedQueue, setPinnedQueue] = useState<QueueFilter | null>(null);
+  const ready = !isLoading && myIds.length > 0;
+  useEffect(() => {
+    if (ready && pinnedQueue === null) setPinnedQueue(defaultQueue);
+  }, [ready, pinnedQueue, defaultQueue]);
+  const queue: QueueFilter = activePerson ? 'active' : (chosenQueue ?? pinnedQueue ?? defaultQueue);
   const { search: q, priority: p, departmentId: d } = filters;
   const visible = useMemo(
     () => filterTickets(tickets, { ...filters, queue, assigneeId: activePerson }, activityOf),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tickets, q, p, d, me, queue, activePerson, activityOf]
+    [tickets, q, p, d, myIds, queue, activePerson, activityOf]
   );
   const counts = useMemo(() => {
     const result = { meus: 0, unassigned: 0, assigned: 0, done: 0 } as Record<MainQueue, number>;
@@ -113,10 +124,10 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     }
     return result;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tickets, q, p, d, me, activityOf]);
+  }, [tickets, q, p, d, myIds, activityOf]);
   const summary = useMemo(() => deskSummary(tickets, activityOf), [tickets, activityOf]);
   // Nome e foto de todos os responsáveis (também dos tickets resolvidos).
-  const people = useSupportPeople([me, ...tickets.map(t => t.assignee_user_id)]);
+  const people = useSupportPeople([me, ...myIds, ...tickets.map(t => t.assignee_user_id)]);
   const chooseQueue = (next: QueueFilter) => {
     setPersonId(null);
     setChosenQueue(next);

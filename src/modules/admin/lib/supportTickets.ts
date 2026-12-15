@@ -175,8 +175,8 @@ export interface TicketFilters {
   search: string;
   priority: string;
   departmentId: string;
-  /** Quem está a ver a lista (para "Meus"). */
-  userId?: string | null;
+  /** Ids de quem está a ver a lista, contas unificadas incluídas (para "Meus"). */
+  userIds?: readonly string[];
   /** Só os tickets desta pessoa (clicar em "Equipa · em curso"). */
   assigneeId?: string | null;
 }
@@ -185,17 +185,17 @@ const inQueue = (
   queue: QueueFilter,
   ticket: SupportTicket,
   activity: TicketActivity,
-  userId: string | null | undefined
+  userIds: readonly string[] | undefined
 ): boolean => {
   const open = !isDone(ticket.status);
   const assignee = ticket.assignee_user_id ?? null;
   switch (queue) {
     case 'meus':
-      return open && !!userId && assignee === userId;
+      return open && !!assignee && !!userIds?.includes(assignee);
     case 'unassigned':
       return open && !assignee;
     case 'assigned':
-      return open && !!assignee && !!userId && assignee !== userId;
+      return open && !!assignee && !!userIds?.length && !userIds.includes(assignee);
     case 'done':
       return !open;
     case 'awaiting':
@@ -215,7 +215,7 @@ export const filterTickets = (
   tickets
     .filter(ticket => {
       const activity = activityOf(ticket);
-      if (!inQueue(filters.queue, ticket, activity, filters.userId)) return false;
+      if (!inQueue(filters.queue, ticket, activity, filters.userIds)) return false;
       if (filters.assigneeId && ticket.assignee_user_id !== filters.assigneeId) return false;
       if (filters.priority !== 'all' && ticket.priority !== filters.priority) return false;
       if (filters.departmentId !== 'all' && ticket.department_id !== filters.departmentId)

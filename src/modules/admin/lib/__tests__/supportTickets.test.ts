@@ -170,7 +170,7 @@ describe('responsável do ticket', () => {
     ticket({ id: 'e', assignee_user_id: ana }),
   ];
   const activityOf = (t: SupportTicket) => ticketActivity(t, [], now);
-  const base = { search: '', priority: 'all', departmentId: 'all', userId: ana };
+  const base = { search: '', priority: 'all', departmentId: 'all', userIds: [ana] };
   const ids = (queue: QueueFilter) =>
     filterTickets(tickets, { ...base, queue }, activityOf)
       .map(t => t.id)
@@ -184,14 +184,27 @@ describe('responsável do ticket', () => {
   });
 
   it('nobody is "mine" while the session is unknown', () => {
-    const list = filterTickets(tickets, { ...base, userId: null, queue: 'meus' }, activityOf);
+    const list = filterTickets(tickets, { ...base, userIds: [], queue: 'meus' }, activityOf);
     expect(list).toEqual([]);
     const assigned = filterTickets(
       tickets,
-      { ...base, userId: null, queue: 'assigned' },
+      { ...base, userIds: [], queue: 'assigned' },
       activityOf
     );
     expect(assigned).toEqual([]);
+  });
+
+  it('merged accounts: a ticket assigned to any of my ids is mine, not "Atribuídos"', () => {
+    const worker = 'u-ana-worker';
+    const mine = [ana, worker];
+    const list = [
+      ticket({ id: 'w', assignee_user_id: worker }),
+      ticket({ id: 'b', assignee_user_id: bruno }),
+    ];
+    const pick = (queue: QueueFilter) =>
+      filterTickets(list, { ...base, userIds: mine, queue }, activityOf).map(t => t.id);
+    expect(pick('meus')).toEqual(['w']);
+    expect(pick('assigned')).toEqual(['b']);
   });
 
   it('shows one person only when chosen in "Equipa · em curso"', () => {

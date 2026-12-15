@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
+import { identityIds } from '@/lib/identityIds';
 import { supportAdminService } from '../services/supportAdminService';
 
 export const SUPPORT_KEYS = {
@@ -33,6 +34,23 @@ export const useCurrentUserId = (): string | null =>
     },
     staleTime: Infinity,
   }).data ?? null;
+
+const EMPTY_IDS: string[] = [];
+
+/**
+ * Todos os ids de quem tem a sessão (contas unificadas: conta de admin + de colaborador).
+ * "Meus" conta os tickets atribuídos a qualquer um deles, como a base de dados decide.
+ */
+export const useMyIdentityIds = (): string[] =>
+  useQuery({
+    queryKey: ['admin', 'support', 'me-ids'],
+    queryFn: async () => {
+      const { data } = await supabase.auth.getSession();
+      const uid = data.session?.user.id;
+      return uid ? await identityIds(uid) : EMPTY_IDS;
+    },
+    staleTime: Infinity,
+  }).data ?? EMPTY_IDS;
 
 /** Quem pode ficar com o ticket, com a carga de cada um (só carrega quando o menu abre). */
 export const useTicketAssignees = (ticketId: string, enabled: boolean) =>

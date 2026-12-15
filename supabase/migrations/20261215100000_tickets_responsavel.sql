@@ -2,6 +2,9 @@
 -- Rollback: supabase/rollbacks/20261215100000_tickets_responsavel_rollback.sql
 -- Ensaio:   supabase/tests/tickets_responsavel_ensaio.sql
 
+-- Não esperar por bloqueios longos em produção: falha depressa em vez de parar o suporte.
+SET LOCAL lock_timeout = '5s';
+
 -- 1) Colunas novas. O responsável sai do ticket se a conta for apagada (SET NULL).
 ALTER TABLE public.support_tickets
   ADD COLUMN IF NOT EXISTS assignee_user_id uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -282,3 +285,17 @@ BEGIN
 END
 $$;
 ALTER TABLE public.support_tickets ENABLE TRIGGER update_support_tickets_updated_at;
+
+-- 11) Garantia final: o trigger de updated_at tem de ficar ligado (a transação inteira falha se não ficar).
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_trigger
+     WHERE tgrelid = 'public.support_tickets'::regclass
+       AND tgname = 'update_support_tickets_updated_at'
+       AND tgenabled <> 'O'
+  ) THEN
+    RAISE EXCEPTION 'update_support_tickets_updated_at ficou desligado';
+  END IF;
+END
+$$;

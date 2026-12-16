@@ -12,6 +12,8 @@ export type CalendarView = 'team' | 'month';
 interface CalendarToolbarProps {
   month: Date;
   onMonthChange: (month: Date) => void;
+  /** Volta ao mês atual e abre quem está ausente hoje. */
+  onToday: () => void;
   view: CalendarView;
   onViewChange: (view: CalendarView) => void;
   companies: CalendarCompany[];
@@ -51,7 +53,8 @@ export const CalendarToolbar: React.FC<CalendarToolbarProps> = props => {
         </button>
         <button
           type="button"
-          onClick={() => onMonthChange(new Date())}
+          onClick={props.onToday}
+          title="Ver quem está ausente hoje"
           className="ml-1 h-9 rounded-full px-3.5 text-[13px] font-semibold ring-1 ring-rz-line hover:bg-rz-canvas"
         >
           Hoje

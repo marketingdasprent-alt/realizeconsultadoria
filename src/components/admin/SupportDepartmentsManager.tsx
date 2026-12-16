@@ -26,6 +26,7 @@ import {
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
+import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import SupportDepartmentMembers from './SupportDepartmentMembers';
 
 interface SupportDepartment {
@@ -38,9 +39,12 @@ interface SupportDepartment {
 
 const SupportDepartmentsManager = () => {
   const { toast } = useToast();
-  // A BD só deixa a equipa da plataforma (papel admin) gerir membros: aos outros não se mostra.
+  // A BD só deixa a equipa da plataforma (papel admin ou super admin) gerir membros: aos outros não
+  // se mostra. Quem tem ficha de colaborador lê sempre «employee» no papel, por isso o super admin
+  // conta-se à parte (a mesma regra da BD, rz_is_platform_staff).
   const { role } = useAuth();
-  const canManageMembers = role === 'admin';
+  const { isSuperAdmin } = useAdminPermissions();
+  const canManageMembers = role === 'admin' || isSuperAdmin;
   const [departments, setDepartments] = useState<SupportDepartment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);

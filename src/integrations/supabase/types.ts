@@ -4897,6 +4897,36 @@ export type Database = {
           },
         ];
       };
+      support_department_members: {
+        Row: {
+          created_at: string;
+          created_by: string | null;
+          support_department_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          created_by?: string | null;
+          support_department_id: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          created_by?: string | null;
+          support_department_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'support_department_members_support_department_id_fkey';
+            columns: ['support_department_id'];
+            isOneToOne: false;
+            referencedRelation: 'support_departments';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       support_department_teams: {
         Row: {
           created_at: string;
@@ -6935,6 +6965,10 @@ export type Database = {
         Returns: undefined;
       };
       support_desk_tickets: { Args: Record<PropertyKey, never>; Returns: Json };
+      support_department_people: {
+        Args: Record<PropertyKey, never>;
+        Returns: { support_department_id: string; user_id: string }[];
+      };
       support_people: {
         Args: { p_users: string[] };
         Returns: { avatar_path: string | null; name: string; user_id: string }[];

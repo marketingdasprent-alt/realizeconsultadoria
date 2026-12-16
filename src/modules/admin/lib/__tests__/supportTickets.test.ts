@@ -9,6 +9,7 @@ import {
   filterTickets,
   shortName,
   statusLabel,
+  teamWorkload,
   ticketActivity,
   ticketPrintHtml,
   workloadByAssignee,
@@ -207,7 +208,7 @@ describe('responsável do ticket', () => {
     expect(pick('assigned')).toEqual(['b']);
   });
 
-  it('shows one person only when chosen in "Equipa · em curso"', () => {
+  it('shows one person only when chosen in "Equipa"', () => {
     const list = filterTickets(
       tickets,
       { ...base, queue: 'active', assigneeId: bruno },
@@ -227,6 +228,45 @@ describe('responsável do ticket', () => {
       { userId: ana, count: 2 },
       { userId: bruno, count: 1 },
     ]);
+  });
+
+  it('team: only the department members, with their open tickets (also zero)', () => {
+    const thiago = 'u-thiago';
+    expect(teamWorkload([thiago, bruno], workloadByAssignee(tickets))).toEqual([
+      { userId: bruno, count: 1 },
+      { userId: thiago, count: 0 },
+    ]);
+    // Ana tem tickets mas não é membro: não entra na equipa
+    expect(teamWorkload([thiago], workloadByAssignee(tickets)).map(p => p.userId)).toEqual([
+      thiago,
+    ]);
+  });
+
+  it('team: repeated members once; members without a name go last in a tie', () => {
+    const names: Record<string, string> = { 'u-a': 'Ana' };
+    const list = teamWorkload(['u-x', 'u-a', 'u-a'], [], id => names[id] ?? null);
+    expect(list.map(p => p.userId)).toEqual(['u-a', 'u-x']);
+    // a contagem continua a mandar, mesmo sem nome
+    expect(
+      teamWorkload(['u-a', 'u-x'], [{ userId: 'u-x', count: 3 }], id => names[id] ?? null)[0].userId
+    ).toBe('u-x');
+  });
+
+  it('"Pedidos que fiz": só os tickets pedidos pela própria pessoa, resolvidos incluídos', () => {
+    const requestedIds = new Set(['a', 'd', 'c']);
+    const list = filterTickets(tickets, { ...base, queue: 'requested', requestedIds }, activityOf);
+    expect(list.map(t => t.id).sort()).toEqual(['a', 'c', 'd']);
+    // sem a lista dos pedidos próprios a fila fica vazia
+    expect(filterTickets(tickets, { ...base, queue: 'requested' }, activityOf)).toEqual([]);
+  });
+
+  it('team: ties go by name; no members falls back to who has tickets', () => {
+    const names: Record<string, string> = { 'u-b': 'Bia', 'u-a': 'Ana' };
+    expect(teamWorkload(['u-b', 'u-a'], [], id => names[id] ?? null).map(p => p.userId)).toEqual([
+      'u-a',
+      'u-b',
+    ]);
+    expect(teamWorkload([], workloadByAssignee(tickets))).toEqual(workloadByAssignee(tickets));
   });
 
   it('knows whose turn it is', () => {

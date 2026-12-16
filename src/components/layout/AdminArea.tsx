@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useMatch } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { PrintPreviewHost } from '@/components/admin/PrintPreviewHost';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -105,13 +105,15 @@ export const AdminEmployeesRoute: React.FC<{ page: React.ReactElement }> = ({ pa
  */
 export const AdminPageFrame: React.FC = () => {
   const { role } = useAuth();
+  const isSupportPage = useMatch({ path: ROUTES.ADMIN.SUPPORT, end: true }) !== null;
   const inWorkspace = role === 'employee';
 
   useAdminTheme(inWorkspace);
 
   if (!inWorkspace) return <Outlet />;
   return (
-    <WorkspacePage width="full" className="max-w-[1600px]">
+    // O Suporte enche o painel até ao fundo, sem a página deslizar por cima da lista.
+    <WorkspacePage width="full" className="max-w-[1600px]" fill={isSupportPage}>
       <Suspense
         fallback={<div className="py-16 text-center text-sm text-rz-muted">A carregar…</div>}
       >

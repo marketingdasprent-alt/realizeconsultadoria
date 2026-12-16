@@ -9,19 +9,26 @@ interface SupportSidebarProps {
   queue: QueueFilter;
   onQueue: (queue: MainQueue) => void;
   counts: Record<MainQueue, number>;
-  workload: { userId: string; count: number }[];
+  /** As filas a mostrar (a dos pedidos próprios só existe quando o ecrã a pede). */
+  queues: typeof QUEUES;
+  /** Ids de quem está a ver o ecrã, para marcar "(eu)" na lista de responsáveis. */
+  myIds: readonly string[];
+  /** A equipa dos departamentos em vista, cada pessoa com os seus tickets abertos. */
+  team: { userId: string; count: number }[];
   people: SupportPeople;
-  /** Pessoa escolhida em "Equipa · em curso" (só os tickets dela). */
+  /** Pessoa escolhida em "Equipa" (só os tickets abertos dela). */
   personId: string | null;
   onPerson: (userId: string | null) => void;
 }
 
-/** Filas com contadores e a carga de cada pessoa da equipa (só em ecrãs largos). */
+/** Filas com contadores e a equipa do departamento com os tickets de cada um (só em ecrãs largos). */
 export const SupportSidebar: React.FC<SupportSidebarProps> = ({
   queue,
   onQueue,
   counts,
-  workload,
+  queues,
+  myIds,
+  team,
   people,
   personId,
   onPerson,
@@ -35,10 +42,13 @@ export const SupportSidebar: React.FC<SupportSidebarProps> = ({
         Filas
       </p>
       <ul className="space-y-0.5">
-        {QUEUES.map(item => {
+        {queues.map(item => {
           const active = queue === item.key && !personId;
           return (
-            <li key={item.key}>
+            <li
+              key={item.key}
+              className={cn(item.key === 'requested' && 'mt-2 border-t border-rz-line pt-2')}
+            >
               <button
                 type="button"
                 onClick={() => onQueue(item.key)}
@@ -67,13 +77,14 @@ export const SupportSidebar: React.FC<SupportSidebarProps> = ({
         })}
       </ul>
     </div>
-    {workload.length > 0 && (
+    {team.length > 0 && (
       <div>
-        <p className="px-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-rz-muted">
-          Equipa · em curso
+        <p className="px-2 text-[11px] font-bold uppercase tracking-wider text-rz-muted">Equipa</p>
+        <p className="px-2 pb-1.5 text-[11.5px] leading-snug text-rz-muted">
+          Clique num nome para ver só os tickets dele.
         </p>
         <ul className="space-y-0.5">
-          {workload.map(person => {
+          {team.map(person => {
             const name = people.nameOf(person.userId);
             const active = personId === person.userId;
             return (
@@ -81,10 +92,14 @@ export const SupportSidebar: React.FC<SupportSidebarProps> = ({
                 <button
                   type="button"
                   onClick={() => onPerson(active ? null : person.userId)}
+                  disabled={person.count === 0 && !active}
                   aria-pressed={active}
+                  title={name ? `Ver só os tickets abertos de ${name}` : undefined}
                   className={cn(
-                    'flex w-full items-center gap-2.5 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors',
-                    active ? 'bg-rz-primary-soft text-rz-ink' : 'text-rz-ink hover:bg-rz-canvas'
+                    'flex w-full items-center gap-2.5 rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors disabled:cursor-default disabled:opacity-60',
+                    active
+                      ? 'bg-rz-primary-soft text-rz-ink'
+                      : 'text-rz-ink hover:bg-rz-canvas disabled:hover:bg-transparent'
                   )}
                 >
                   <AssigneeAvatar
@@ -94,6 +109,9 @@ export const SupportSidebar: React.FC<SupportSidebarProps> = ({
                   />
                   <span className="min-w-0 flex-1 truncate text-left">
                     {name ? shortName(name) : '…'}
+                    {myIds.includes(person.userId) && (
+                      <span className="font-medium text-rz-muted"> (eu)</span>
+                    )}
                   </span>
                   <span className="text-[12px] font-medium text-rz-muted">{person.count}</span>
                 </button>

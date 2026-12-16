@@ -94,48 +94,52 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                   {ticket.employees?.name}
                   {dept ? ` · ${dept}` : ''}
                 </p>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  {!done &&
-                    (ticket.assignee_user_id ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
-                        {assigneeName ? `${shortName(assigneeName)} responde` : 'Atribuído'}
-                      </span>
-                    ) : (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                        Sem responsável
-                      </span>
-                    ))}
-                  {activity.waitingOn === 'support' && (
+                {/* Um só estado por linha, em texto: de quem é a vez e há quanto tempo. */}
+                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px]">
+                  {done ? (
+                    <span className="font-semibold text-emerald-700">
+                      {statusLabel(ticket.status)}
+                    </span>
+                  ) : (
+                    <>
+                      {ticket.assignee_user_id ? (
+                        <span className="font-semibold text-rz-ink">
+                          {assigneeName ? `${shortName(assigneeName)} responde` : 'Atribuído'}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                          Sem responsável
+                        </span>
+                      )}
+                      {ticket.assignee_user_id && activity.waitingOn === 'employee' && (
+                        <span className="text-rz-muted">
+                          <span aria-hidden="true">· </span>À espera do colaborador
+                        </span>
+                      )}
+                      {activity.waitingOn === 'support' && activity.waitingDays > 0 && (
+                        <span
+                          className={cn(
+                            'font-semibold',
+                            activity.waitingDays >= 7 ? 'text-red-700' : 'text-orange-700'
+                          )}
+                        >
+                          <span aria-hidden="true">· </span>há {activity.waitingDays}{' '}
+                          {activity.waitingDays === 1 ? 'dia' : 'dias'}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {!done && (ticket.priority === 'urgent' || ticket.priority === 'high') && (
                     <span
                       className={cn(
                         'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                        activity.waitingDays >= 7
-                          ? 'bg-red-100 text-red-700'
-                          : 'bg-orange-100 text-orange-700'
+                        PRIORITY_CHIP[ticket.priority]
                       )}
                     >
-                      À espera{activity.waitingDays > 0 ? ` · ${activity.waitingDays} d` : ''}
+                      {PRIORITY_LABELS[ticket.priority] ?? ticket.priority}
                     </span>
                   )}
-                  {activity.waitingOn === 'employee' && (
-                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
-                      À espera do colaborador
-                    </span>
-                  )}
-                  {done && (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                      {statusLabel(ticket.status)}
-                    </span>
-                  )}
-                  <span
-                    className={cn(
-                      'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                      PRIORITY_CHIP[ticket.priority] ?? PRIORITY_CHIP.medium
-                    )}
-                  >
-                    {PRIORITY_LABELS[ticket.priority] ?? ticket.priority}
-                  </span>
-                </div>
+                </p>
               </div>
             </button>
           </li>

@@ -30,6 +30,8 @@ interface TicketConversationProps {
   files: ReturnType<typeof useTicketFiles>;
   onReply: (message: string, files: File[]) => Promise<boolean>;
   disabled?: boolean;
+  /** Só leitura: sem a caixa de resposta. */
+  readOnly?: boolean;
 }
 
 /** Conversa com o colaborador: mensagens, anexos e atribuições por ordem, e a caixa para responder. */
@@ -45,6 +47,7 @@ export const TicketConversation: React.FC<TicketConversationProps> = ({
   files,
   onReply,
   disabled,
+  readOnly = false,
 }) => {
   const entries = conversationEntries(
     conversationBubbles(firstMessage, legacyNote, replies, attachments),
@@ -116,13 +119,15 @@ export const TicketConversation: React.FC<TicketConversationProps> = ({
         );
       })}
 
-      <TicketReplyComposer
-        asName={asName}
-        employeeName={employeeName}
-        files={files}
-        onReply={onReply}
-        disabled={disabled}
-      />
+      {!readOnly && (
+        <TicketReplyComposer
+          asName={asName}
+          employeeName={employeeName}
+          files={files}
+          onReply={onReply}
+          disabled={disabled}
+        />
+      )}
     </div>
   );
 };

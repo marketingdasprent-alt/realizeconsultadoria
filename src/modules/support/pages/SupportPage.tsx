@@ -38,7 +38,8 @@ const SupportPage: React.FC = () => {
           next.delete('novo');
           return next;
         },
-        { replace: true }
+        // ownPage: avisa a «Tickets» (TicketsEntry) de que esta navegação é da própria página
+        { replace: true, state: { ownPage: true } }
       );
     }
   }, [params, setParams]);
@@ -46,12 +47,15 @@ const SupportPage: React.FC = () => {
   const newTicket = () => setIsNewOpen(true);
   // Só muda o ticket aberto (?t=): o resto do endereço fica (ex.: ?v=suporte na Realize Mail)
   const openTicket = (id: string | null) =>
-    setParams(previous => {
-      const next = new URLSearchParams(previous);
-      if (id) next.set('t', id);
-      else next.delete('t');
-      return next;
-    });
+    setParams(
+      previous => {
+        const next = new URLSearchParams(previous);
+        if (id) next.set('t', id);
+        else next.delete('t');
+        return next;
+      },
+      { state: { ownPage: true } }
+    );
 
   return (
     <div className="flex h-full">

@@ -48,7 +48,7 @@ const SupportTicketsPage = lazy(() => import('./modules/admin/pages/SupportTicke
 const AccessesPage = lazy(() => import('./modules/admin/pages/AccessesPage'));
 const LegalPage = lazy(() => import('./modules/admin/pages/LegalPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
-const SupportPage = lazy(() => import('./modules/support/pages/SupportPage'));
+const TicketsEntry = lazy(() => import('./modules/support/pages/TicketsEntry'));
 const SupportDeskPage = lazy(() => import('./modules/support/pages/SupportDeskPage'));
 const MyDocumentsPage = lazy(() => import('./modules/documents/pages/MyDocumentsPage'));
 const PersonalDocumentsPage = lazy(() => import('./modules/documents/pages/PersonalDocumentsPage'));
@@ -192,7 +192,7 @@ const App = () => (
                     <Route path="/colaborador/perfil" element={<ProfilePage />} />
                     {/* Páginas atuais, sem alterações, até serem redesenhadas (Fase 3) */}
                     <Route path="/colaborador/pedidos" element={<AbsencesPage />} />
-                    <Route path="/colaborador/tickets" element={<SupportPage />} />
+                    <Route path="/colaborador/tickets" element={<TicketsEntry />} />
                     <Route path="/colaborador/suporte-equipa" element={<SupportDeskPage />} />
                     <Route path="/colaborador/documentos" element={<MyDocumentsPage />} />
                     <Route

@@ -9,6 +9,8 @@ interface SupportFiltersProps {
   queue: QueueFilter;
   onQueue: (queue: MainQueue) => void;
   counts: Record<MainQueue, number>;
+  /** As filas a mostrar (a dos pedidos próprios só existe quando o ecrã a pede). */
+  queues: typeof QUEUES;
   search: string;
   onSearch: (value: string) => void;
   priority: string;
@@ -38,7 +40,7 @@ export const SupportFilters: React.FC<SupportFiltersProps> = props => (
       />
     </label>
     <div className="scrollbar-hide flex gap-1 overflow-x-auto xl:hidden">
-      {QUEUES.map(queue => (
+      {props.queues.map(queue => (
         <button
           key={queue.key}
           type="button"

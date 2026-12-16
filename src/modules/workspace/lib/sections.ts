@@ -8,6 +8,11 @@ export interface SectionTab {
   path: string;
   /** Permissão de admin que mostra o separador (sem ela: separador de toda a gente). */
   adminModule?: string;
+  /**
+   * Permissão de admin cujo separador já inclui este (o separador esconde-se a quem a tem): a
+   * página de gestão traz lá dentro a parte pessoal, por isso não há dois separadores.
+   */
+  coveredBy?: string;
 }
 
 export interface Section {
@@ -30,7 +35,7 @@ export const SECTIONS: Section[] = [
   {
     module: 'tickets',
     tabs: [
-      { label: 'Os meus tickets', path: '/colaborador/tickets' },
+      { label: 'Os meus tickets', path: '/colaborador/tickets', coveredBy: 'support' },
       { label: 'Todos os tickets', path: ROUTES.ADMIN.SUPPORT, adminModule: 'support' },
     ],
   },

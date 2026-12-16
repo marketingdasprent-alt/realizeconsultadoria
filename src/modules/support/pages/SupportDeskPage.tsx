@@ -17,14 +17,13 @@ const SupportDeskPage: React.FC = () => {
   if (!desk.isAgent) return <Navigate to={`${basePath}/tickets`} replace />;
 
   return (
-    <WorkspacePage width="full">
+    <WorkspacePage width="full" fill>
       <SupportDesk
         tickets={queue.tickets}
         isLoading={queue.isLoading}
         refetch={queue.refetch}
         updateTicketStatus={queue.updateTicketStatus}
         departments={desk.departments}
-        className="h-[calc(100dvh-11rem)]"
         renderHeader={summary => (
           <header className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-[18px] bg-gradient-to-br from-cyan-400 to-sky-600 text-white shadow-rz-soft">

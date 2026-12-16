@@ -35,7 +35,7 @@ test.describe('Suporte (admin)', () => {
     await expect(page.getByRole('button', { name: /^Resolvidos\s*1$/ })).toBeVisible();
     const equipa = page.getByRole('navigation', { name: 'Filas do suporte' });
     await expect(equipa.getByText('Equipa', { exact: true })).toBeVisible();
-    await expect(equipa.getByText(/Quem atende estes departamentos/)).toBeVisible();
+    await expect(equipa.getByText(/Clique num nome para ver só os tickets dele/)).toBeVisible();
     await shot(page, 'depois-admin-lista');
   });
 

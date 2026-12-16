@@ -38,7 +38,8 @@ test.describe('Tickets (colaborador)', () => {
   test('não vê eventos internos nem a lista da equipa', async ({ page }) => {
     await openTicket(page, 'Dúvidas sobre ordenado');
     await expect(page.getByText(/Passar a/)).toHaveCount(0);
-    await expect(page.getByText(/Equipa · em curso/)).toHaveCount(0);
+    await expect(page.getByRole('navigation', { name: 'Filas do suporte' })).toHaveCount(0);
+    await expect(page.getByText('Equipa', { exact: true })).toHaveCount(0);
     await expect(page.getByText(/Sem responsável/)).toHaveCount(0);
     await expect(page.getByText(/Responder como/)).toHaveCount(0);
   });

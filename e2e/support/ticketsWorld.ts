@@ -344,6 +344,19 @@ const handleRoute = async (route: Route, world: World) => {
   if (path.endsWith('/rest/v1/rpc/rz_support_desk_departments')) {
     return fulfillJson(route, world.role === 'team' ? [DEPT_RH] : []);
   }
+  // support_department_people(): a equipa de cada departamento (membros adicionados + ficha)
+  if (path.endsWith('/rest/v1/rpc/support_department_people')) {
+    const rows = [
+      { support_department_id: DEPT_RH, user_id: PEOPLE.ana.id },
+      { support_department_id: DEPT_FIN, user_id: PEOPLE.rui.id },
+    ];
+    return fulfillJson(
+      route,
+      world.role === 'employee'
+        ? []
+        : rows.filter(r => departmentsOf(world.role).includes(r.support_department_id))
+    );
+  }
 
   // Cada papel só recebe o que a RLS deixaria ver
   const visible = (): TicketRow[] => {

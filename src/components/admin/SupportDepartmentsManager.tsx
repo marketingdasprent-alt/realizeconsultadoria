@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import {
+  Users,
   Plus,
   Trash2,
   Loader2,
@@ -24,6 +25,8 @@ import {
 } from '@/components/ui/table';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/contexts/AuthContext';
+import SupportDepartmentMembers from './SupportDepartmentMembers';
 
 interface SupportDepartment {
   id: string;
@@ -35,6 +38,9 @@ interface SupportDepartment {
 
 const SupportDepartmentsManager = () => {
   const { toast } = useToast();
+  // A BD só deixa a equipa da plataforma (papel admin) gerir membros: aos outros não se mostra.
+  const { role } = useAuth();
+  const canManageMembers = role === 'admin';
   const [departments, setDepartments] = useState<SupportDepartment[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAdding, setIsAdding] = useState(false);
@@ -44,6 +50,7 @@ const SupportDepartmentsManager = () => {
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [membersOpenId, setMembersOpenId] = useState<string | null>(null);
 
   const loadDepartments = async () => {
     const { data, error } = await supabase
@@ -270,7 +277,8 @@ const SupportDepartmentsManager = () => {
       <CardHeader>
         <CardTitle className="font-display text-xl">Departamentos de Suporte</CardTitle>
         <CardDescription>
-          Organize os tickets por departamentos para segmentar o acesso
+          Organize os tickets por departamentos. Em «Membros» escolhe quem responde aos tickets de
+          cada departamento, sem precisar de ser administrador.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">
@@ -322,112 +330,149 @@ const SupportDepartmentsManager = () => {
                 <TableHead>Nome</TableHead>
                 <TableHead>Descrição</TableHead>
                 <TableHead className="text-center w-20">Ativo</TableHead>
-                <TableHead className="text-right w-32">Ações</TableHead>
+                <TableHead className="text-right w-44">Ações</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {departments.map((department, index) => (
-                <TableRow key={department.id}>
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-5 w-5"
-                        onClick={() => handleMoveUp(index)}
-                        disabled={index === 0}
-                      >
-                        <ArrowUp className="h-3 w-3" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-5 w-5"
-                        onClick={() => handleMoveDown(index)}
-                        disabled={index === departments.length - 1}
-                      >
-                        <ArrowDown className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {editingId === department.id ? (
-                      <Input
-                        value={editName}
-                        onChange={e => setEditName(e.target.value)}
-                        className="h-8"
-                      />
-                    ) : (
-                      <span className="font-medium">{department.name}</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {editingId === department.id ? (
-                      <Input
-                        value={editDescription}
-                        onChange={e => setEditDescription(e.target.value)}
-                        placeholder="Descrição"
-                        className="h-8"
-                      />
-                    ) : (
-                      <span className="text-muted-foreground text-sm">
-                        {department.description || '—'}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      checked={department.is_active}
-                      onCheckedChange={() => handleToggleActive(department)}
-                    />
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {editingId === department.id ? (
-                      <div className="flex items-center justify-end gap-1">
+                <Fragment key={department.id}>
+                  <TableRow>
+                    <TableCell>
+                      <div className="flex flex-col gap-0.5">
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={handleSaveEdit}
-                          className="h-8 w-8"
+                          className="h-5 w-5"
+                          onClick={() => handleMoveUp(index)}
+                          disabled={index === 0}
                         >
-                          <Check className="h-4 w-4 text-green-600" />
+                          <ArrowUp className="h-3 w-3" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={handleCancelEdit}
-                          className="h-8 w-8"
+                          className="h-5 w-5"
+                          onClick={() => handleMoveDown(index)}
+                          disabled={index === departments.length - 1}
                         >
-                          <X className="h-4 w-4" />
+                          <ArrowDown className="h-3 w-3" />
                         </Button>
                       </div>
-                    ) : (
-                      <div className="flex items-center justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleStartEdit(department)}
-                          className="h-8 w-8"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDelete(department.id)}
-                          disabled={deletingId === department.id}
-                          className="h-8 w-8 text-destructive hover:text-destructive"
-                        >
-                          {deletingId === department.id ? (
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          ) : (
-                            <Trash2 className="h-4 w-4" />
+                    </TableCell>
+                    <TableCell>
+                      {editingId === department.id ? (
+                        <Input
+                          value={editName}
+                          onChange={e => setEditName(e.target.value)}
+                          className="h-8"
+                        />
+                      ) : (
+                        <span className="font-medium">{department.name}</span>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {editingId === department.id ? (
+                        <Input
+                          value={editDescription}
+                          onChange={e => setEditDescription(e.target.value)}
+                          placeholder="Descrição"
+                          className="h-8"
+                        />
+                      ) : (
+                        <span className="text-muted-foreground text-sm">
+                          {department.description || '—'}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch
+                        checked={department.is_active}
+                        onCheckedChange={() => handleToggleActive(department)}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {editingId === department.id ? (
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleSaveEdit}
+                            className="h-8 w-8"
+                          >
+                            <Check className="h-4 w-4 text-green-600" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={handleCancelEdit}
+                            className="h-8 w-8"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-end gap-1">
+                          {canManageMembers && (
+                            <Button
+                              variant={membersOpenId === department.id ? 'secondary' : 'ghost'}
+                              size="sm"
+                              className="h-8"
+                              aria-expanded={membersOpenId === department.id}
+                              aria-controls={`membros-${department.id}`}
+                              aria-label={`Membros de ${department.name}`}
+                              onClick={() =>
+                                setMembersOpenId(
+                                  membersOpenId === department.id ? null : department.id
+                                )
+                              }
+                            >
+                              <Users className="mr-1 h-4 w-4" />
+                              Membros
+                            </Button>
                           )}
-                        </Button>
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleStartEdit(department)}
+                            className="h-8 w-8"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(department.id)}
+                            disabled={deletingId === department.id}
+                            className="h-8 w-8 text-destructive hover:text-destructive"
+                          >
+                            {deletingId === department.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                  {canManageMembers && membersOpenId === department.id && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell />
+                      <TableCell colSpan={4}>
+                        <div
+                          id={`membros-${department.id}`}
+                          role="region"
+                          aria-label={`Gerir membros de ${department.name}`}
+                        >
+                          <SupportDepartmentMembers
+                            departmentId={department.id}
+                            departmentName={department.name}
+                          />
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </Fragment>
               ))}
             </TableBody>
           </Table>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import React from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { ROUTES } from '@/lib/constants';
@@ -16,9 +16,12 @@ const OWN_PAGE_PARAMS = ['t', 'novo', 'meus'];
  */
 const TicketsEntry: React.FC = () => {
   const [params] = useSearchParams();
-  // Decide-se uma vez, à entrada: a página pessoal apaga ?novo= e ?t= do endereço ao usá-los e
-  // isso não pode atirar a pessoa para o Suporte a meio de um pedido.
-  const [opensOwnPage] = useState(() => OWN_PAGE_PARAMS.some(name => params.has(name)));
+  const location = useLocation();
+  // A página pessoal fica quando o endereço a pede (?t, ?novo, ?meus) ou quando foi ela própria a
+  // navegar (marca no estado). Um clique em «Tickets» no menu não tem nenhum dos dois e volta ao Suporte.
+  const opensOwnPage =
+    OWN_PAGE_PARAMS.some(name => params.has(name)) ||
+    (location.state as { ownPage?: boolean } | null)?.ownPage === true;
   const { isAdmin, isLoading: loadingAccess } = useAdminAccess();
   const { canView, isLoading: loadingPermissions } = useAdminPermissions();
 

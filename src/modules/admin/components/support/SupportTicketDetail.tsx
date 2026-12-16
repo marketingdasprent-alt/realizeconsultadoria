@@ -1,8 +1,11 @@
 import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
+import { Link } from 'react-router-dom';
 import { ArrowLeft, ChevronDown, Loader2, Printer, UserRoundCog } from 'lucide-react';
 import type { SupportTicket } from '@/hooks/useAdminTickets';
+import { cn } from '@/lib/utils';
+import { ROUTES } from '@/lib/constants';
 import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { useTicketFiles } from '@/modules/support/hooks/useTicketFiles';
 import { DropOverlay } from '@/modules/workspace/components/DropOverlay';
@@ -27,6 +30,8 @@ interface SupportTicketDetailProps {
   /** Quem tem a sessão iniciada ("Responder como …"). */
   meId: string | null;
   busy: boolean;
+  /** Pedido próprio de um departamento que a pessoa não trata: só leitura, sem controlos de equipa. */
+  readOnly?: boolean;
 }
 
 /** Ticket aberto: quem pediu, estado, conversa (com anexos) e nota interna. */
@@ -40,6 +45,7 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
   onAssign,
   meId,
   busy,
+  readOnly = false,
 }) => {
   const { replies, attachments, events, isLoading } = useTicketDetail(ticket.id);
   const assigneeId = ticket.assignee_user_id ?? null;
@@ -85,7 +91,7 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <TicketStatusMenu status={ticket.status} onChange={onStatus} busy={busy} />
+          {!readOnly && <TicketStatusMenu status={ticket.status} onChange={onStatus} busy={busy} />}
           <button
             type="button"
             onClick={() => onPrint(replies)}
@@ -96,7 +102,22 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
             <Printer className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex basis-full flex-wrap items-center gap-2">
+        {readOnly && (
+          <div className="flex basis-full flex-wrap items-center gap-3 rounded-2xl bg-rz-canvas px-4 py-3 text-[13px]">
+            <p className="min-w-0 flex-1 text-rz-muted">
+              Pedido seu que não trata aqui (outro departamento ou outra empresa). Aqui só pode ler;
+              para responder, abra a sua página de pedidos.
+            </p>
+            <Link
+              to={`${ROUTES.EMPLOYEE.TICKETS}?t=${ticket.id}`}
+              state={{ ownPage: true }}
+              className="inline-flex h-9 items-center rounded-full px-3.5 font-bold text-rz-primary ring-1 ring-rz-primary/30 hover:bg-rz-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rz-primary"
+            >
+              Abrir para responder
+            </Link>
+          </div>
+        )}
+        <div className={cn('flex basis-full flex-wrap items-center gap-2', readOnly && 'hidden')}>
           <TicketAssigneeMenu
             ticketId={ticket.id}
             assigneeId={assigneeId}
@@ -159,10 +180,11 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
             asName={people.nameOf(meId)}
             files={files}
             onReply={onReply}
+            readOnly={readOnly}
           />
         )}
 
-        <TicketInternalNote ticketId={ticket.id} />
+        {!readOnly && <TicketInternalNote ticketId={ticket.id} />}
       </div>
     </div>
   );

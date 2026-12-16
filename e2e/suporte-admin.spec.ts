@@ -33,11 +33,26 @@ test.describe('Suporte (admin)', () => {
     await expect(page.getByRole('button', { name: /^Sem responsável\s*2$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Atribuídos\s*3$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Resolvidos\s*1$/ })).toBeVisible();
-    await expect(page.getByText(/Equipa · em curso/)).toBeVisible();
+    const equipa = page.getByRole('navigation', { name: 'Filas do suporte' });
+    await expect(equipa.getByText('Equipa', { exact: true })).toBeVisible();
+    await expect(equipa.getByText(/Quem atende estes departamentos/)).toBeVisible();
     await shot(page, 'depois-admin-lista');
   });
 
-  test('Tickets abre no Suporte (sem separador «Os meus tickets») e os pedidos próprios ficam a um clique', async ({
+  test('«Equipa» mostra só quem pertence aos departamentos (membros), com os tickets abertos', async ({
+    page,
+  }) => {
+    const world = newWorld('admin');
+    await entrar(page, world);
+
+    const equipa = page.getByRole('navigation', { name: 'Filas do suporte' });
+    await expect(equipa.getByRole('button', { name: /Ana C\.\s*2/ })).toBeVisible();
+    await expect(equipa.getByRole('button', { name: /Rui M\.\s*1/ })).toBeVisible();
+    // Sofia é admin mas não é membro de nenhum departamento: não faz parte da equipa
+    await expect(equipa.getByRole('button', { name: /Sofia/ })).toHaveCount(0);
+  });
+
+  test('tudo numa só aba: Tickets abre no Suporte, com «Novo pedido» e «Pedidos que fiz» dentro do desk', async ({
     page,
   }) => {
     const world = newWorld('admin');
@@ -46,13 +61,33 @@ test.describe('Suporte (admin)', () => {
     await page.goto('/colaborador/tickets');
     await expect(page).toHaveURL(/\/admin\/suporte$/);
     await expect(page.getByRole('tab', { name: 'Os meus tickets' })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Os meus pedidos' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Meus\s*\d/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Pedidos que fiz\s*\d/ })).toBeVisible();
     await shot(page, 'depois-tickets-sem-aba');
 
-    await page.getByRole('link', { name: 'Os meus pedidos' }).click();
-    await expect(page).toHaveURL(/\/colaborador\/tickets\?meus=1$/);
-    await expect(page.getByRole('button', { name: 'Novo pedido' })).toBeVisible();
-    await shot(page, 'depois-meus-pedidos');
+    await page.getByRole('button', { name: 'Novo pedido' }).click();
+    await expect(page.getByRole('dialog').getByText('Novo pedido')).toBeVisible();
+    await shot(page, 'depois-novo-pedido-no-desk');
+  });
+
+  test('o desk cabe na altura do painel: a página não desliza', async ({ page }) => {
+    const world = newWorld('admin');
+    await entrar(page, world);
+
+    const overflow = await page.evaluate(() => {
+      const rows = Array.from(document.querySelectorAll<HTMLElement>('.rz-scroll')).map(el => ({
+        cls: el.className.slice(0, 40),
+        extra: el.scrollHeight - el.clientHeight,
+      }));
+      rows.push({
+        cls: 'documento',
+        extra: document.documentElement.scrollHeight - window.innerHeight,
+      });
+      return rows;
+    });
+    expect(overflow.filter(r => r.extra > 1)).toEqual([]);
+    await shot(page, 'depois-desk-sem-scroll');
   });
 
   test('«Pedir ajuda» (?novo=1) abre o pedido novo e não atira para o Suporte', async ({

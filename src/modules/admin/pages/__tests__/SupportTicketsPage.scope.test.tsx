@@ -11,6 +11,9 @@ const ticket = (id: string, company: string) => ({
 });
 const TICKETS = [ticket('t1', 'c1'), ticket('t2', 'c2'), ticket('t3', 'c3')];
 
+// A página lê o papel (altura do desk) e o contexto do Workspace; aqui é um admin sem ficha.
+vi.mock('@/contexts/AuthContext', () => ({ useAuth: () => ({ role: 'admin' }) }));
+
 vi.mock('@/hooks/useSupportDepartments', () => ({
   useSupportDepartments: () => ({
     departments: [{ id: 'd1', name: 'Geral' }],

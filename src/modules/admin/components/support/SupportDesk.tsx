@@ -10,6 +10,7 @@ import { getLogoBase64, getLogoHeaderHtml } from '@/lib/logo-utils';
 import { openPrintPreview } from '@/lib/print-preview';
 import type { SupportTicket } from '@/hooks/useAdminTickets';
 import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
+import { useSupportTeam } from '@/modules/support/hooks/useSupportTeam';
 import {
   SUPPORT_KEYS,
   useCurrentUserId,
@@ -22,6 +23,7 @@ import {
   filterTickets,
   isDone,
   ticketActivity,
+  teamWorkload,
   ticketPrintHtml,
   workloadByAssignee,
   type QueueFilter,
@@ -41,6 +43,11 @@ interface SupportDeskProps {
   updateTicketStatus: (ticketId: string, status: string) => Promise<void>;
   /** Departamentos para o filtro (o filtro só aparece com mais de um). */
   departments: { id: string; name: string }[];
+  /**
+   * Os tickets que a própria pessoa abriu: com eles aparece a fila "Pedidos que fiz". Os que não
+   * estão em `tickets` (departamentos que não trata) só se leem, sem controlos de equipa.
+   */
+  ownTickets?: SupportTicket[];
   /** Cabeçalho da página, com o resumo ("X à espera · Y sem responsável · Z por resolver"). */
   renderHeader: (summary: string) => React.ReactNode;
   className?: string;
@@ -57,6 +64,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   refetch,
   updateTicketStatus,
   departments,
+  ownTickets,
   renderHeader,
   className,
 }) => {
@@ -90,7 +98,24 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     [repliesByTicket]
   );
 
-  const filters = { search, priority, departmentId, userIds: myIds };
+  const requestedIds = useMemo(
+    () => (ownTickets ? new Set(ownTickets.map(ticket => ticket.id)) : undefined),
+    [ownTickets]
+  );
+  // Os tickets que se tratam mais os pedidos próprios de outros departamentos (só leitura).
+  const requestedTickets = useMemo(() => {
+    if (!ownTickets) return tickets;
+    const handled = new Set(tickets.map(ticket => ticket.id));
+    return [...tickets, ...ownTickets.filter(ticket => !handled.has(ticket.id))];
+  }, [tickets, ownTickets]);
+  const filters = useMemo(
+    () => ({ search, priority, departmentId, userIds: myIds, requestedIds }),
+    [search, priority, departmentId, myIds, requestedIds]
+  );
+  const queues = useMemo(
+    () => (requestedIds ? QUEUES : QUEUES.filter(item => item.key !== 'requested')),
+    [requestedIds]
+  );
   const hasMine = useMemo(
     () =>
       tickets.some(
@@ -98,10 +123,35 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
       ),
     [tickets, myIds]
   );
-  const workload = useMemo(() => workloadByAssignee(tickets), [tickets]);
+  const workload = useMemo(
+    () =>
+      workloadByAssignee(
+        departmentId === 'all' ? tickets : tickets.filter(t => t.department_id === departmentId)
+      ),
+    [tickets, departmentId]
+  );
+  // A equipa dos departamentos em vista (o filtro de departamento, ou todos): quem foi adicionado
+  // ao departamento mais a equipa da ficha. Sem equipa, mostra quem tem tickets atribuídos.
+  const supportTeam = useSupportTeam();
+  const teamIds = useMemo(
+    () =>
+      supportTeam.membersOf(departmentId === 'all' ? departments.map(d => d.id) : [departmentId]),
+    [supportTeam, departmentId, departments]
+  );
+  // Nome e foto de todos os responsáveis e da equipa (também dos tickets resolvidos).
+  const people = useSupportPeople([
+    me,
+    ...myIds,
+    ...tickets.map(t => t.assignee_user_id),
+    ...teamIds,
+  ]);
+  const team = useMemo(
+    () => teamWorkload(teamIds, workload, userId => people.nameOf(userId)),
+    [teamIds, workload, people]
+  );
   // Filtro por pessoa só vale enquanto essa pessoa tiver tickets em curso (senão ficava uma lista vazia presa).
   const activePerson =
-    personId && workload.some(item => item.userId === personId) ? personId : null;
+    personId && team.some(item => item.userId === personId && item.count > 0) ? personId : null;
   const defaultQueue: QueueFilter = hasMine ? 'meus' : 'unassigned';
   // A fila inicial fixa-se quando a lista e a sessão já carregaram: depois não salta sozinha
   // (por exemplo quando se passa o último ticket "meu" a outra pessoa).
@@ -111,36 +161,47 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     if (ready && pinnedQueue === null) setPinnedQueue(defaultQueue);
   }, [ready, pinnedQueue, defaultQueue]);
   const queue: QueueFilter = activePerson ? 'active' : (chosenQueue ?? pinnedQueue ?? defaultQueue);
-  const { search: q, priority: p, departmentId: d } = filters;
+  // Só "Pedidos que fiz" inclui os pedidos de departamentos que a pessoa não trata.
   const visible = useMemo(
-    () => filterTickets(tickets, { ...filters, queue, assigneeId: activePerson }, activityOf),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [tickets, q, p, d, myIds, queue, activePerson, activityOf]
+    () =>
+      filterTickets(
+        queue === 'requested' ? requestedTickets : tickets,
+        { ...filters, queue, assigneeId: activePerson },
+        activityOf
+      ),
+    [tickets, requestedTickets, filters, queue, activePerson, activityOf]
   );
   const counts = useMemo(() => {
-    const result = { meus: 0, unassigned: 0, assigned: 0, done: 0 } as Record<MainQueue, number>;
-    for (const item of QUEUES) {
-      result[item.key] = filterTickets(tickets, { ...filters, queue: item.key }, activityOf).length;
+    const result = { meus: 0, unassigned: 0, assigned: 0, done: 0, requested: 0 } as Record<
+      MainQueue,
+      number
+    >;
+    for (const item of queues) {
+      result[item.key] = filterTickets(
+        item.key === 'requested' ? requestedTickets : tickets,
+        { ...filters, queue: item.key },
+        activityOf
+      ).length;
     }
     return result;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tickets, q, p, d, myIds, activityOf]);
+  }, [tickets, requestedTickets, filters, queues, activityOf]);
   const summary = useMemo(() => deskSummary(tickets, activityOf), [tickets, activityOf]);
-  // Nome e foto de todos os responsáveis (também dos tickets resolvidos).
-  const people = useSupportPeople([me, ...myIds, ...tickets.map(t => t.assignee_user_id)]);
   const chooseQueue = (next: QueueFilter) => {
     setPersonId(null);
     setChosenQueue(next);
   };
 
   const selectedId = params.get('t');
-  const selected = tickets.find(ticket => ticket.id === selectedId) ?? null;
+  const selected = requestedTickets.find(ticket => ticket.id === selectedId) ?? null;
+  // Pedido próprio de um departamento que não se trata: só leitura (sem estado, atribuição, nota
+  // interna nem resposta como equipa).
+  const readOnly = !!selected && !tickets.some(ticket => ticket.id === selected.id);
   const select = (ticket: SupportTicket | null) =>
     setParams(ticket ? { t: ticket.id } : {}, { replace: true });
   const departmentName = (id: string | null) => departments.find(d => d.id === id)?.name ?? null;
 
   const changeStatus = async (status: string) => {
-    if (!selected) return;
+    if (!selected || readOnly) return;
     setBusy(true);
     try {
       await updateTicketStatus(selected.id, status);
@@ -157,7 +218,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   };
 
   const reply = async (message: string, files: File[]) => {
-    if (!selected) return false;
+    if (!selected || readOnly) return false;
     const { error, failed } = await supportAdminService.reply(selected, message, files);
     if (failed.length)
       toast({
@@ -179,7 +240,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   };
 
   const assign = async (userId: string | null) => {
-    if (!selected) return;
+    if (!selected || readOnly) return;
     setBusy(true);
     try {
       const { error } = await supportAdminService.assign(selected.id, userId);
@@ -215,11 +276,11 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex min-h-0 flex-1 flex-col gap-5">
       {renderHeader(summary.text)}
       <section
         className={cn(
-          'flex h-[calc(100vh-13rem)] min-h-[520px] overflow-hidden rounded-[28px] bg-white shadow-rz-soft ring-1 ring-rz-line',
+          'flex min-h-[360px] flex-1 overflow-hidden rounded-[28px] bg-white shadow-rz-soft ring-1 ring-rz-line',
           className
         )}
       >
@@ -227,7 +288,9 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
           queue={queue}
           onQueue={chooseQueue}
           counts={counts}
-          workload={workload}
+          queues={queues}
+          myIds={myIds}
+          team={team}
           people={people}
           personId={activePerson}
           onPerson={setPersonId}
@@ -242,6 +305,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
             queue={queue}
             onQueue={chooseQueue}
             counts={counts}
+            queues={queues}
             search={search}
             onSearch={setSearch}
             priority={priority}
@@ -278,6 +342,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
               onAssign={userId => void assign(userId)}
               meId={me}
               busy={busy}
+              readOnly={readOnly}
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-rz-muted">

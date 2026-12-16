@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import TicketsEntry from '../TicketsEntry';
 
@@ -26,7 +26,9 @@ vi.mock('../SupportPage', async () => {
     default: function SupportPageDouble() {
       const [params, setParams] = useSearchParams();
       useEffect(() => {
-        if (params.has('novo') || params.has('t')) setParams({}, { replace: true });
+        if (params.has('novo') || params.has('t')) {
+          setParams({}, { replace: true, state: { ownPage: true } });
+        }
       }, [params, setParams]);
       return <div>Os meus pedidos (página pessoal)</div>;
     },
@@ -36,6 +38,7 @@ vi.mock('../SupportPage', async () => {
 const renderAt = (url: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
+      <Link to="/colaborador/tickets">Tickets (menu)</Link>
       <Routes>
         <Route path="/colaborador/tickets" element={<TicketsEntry />} />
         <Route path="/admin/suporte" element={<div>Suporte (fila)</div>} />
@@ -71,6 +74,16 @@ describe('TicketsEntry (entrada «Tickets» do menu)', () => {
       await new Promise(resolve => setTimeout(resolve, 20));
       expect(screen.getByText('Os meus pedidos (página pessoal)')).toBeInTheDocument();
       expect(screen.queryByText('Suporte (fila)')).not.toBeInTheDocument();
+    }
+  );
+
+  it.each(['?meus=1', '?novo=1'])(
+    'com %s, clicar em «Tickets» no menu volta ao Suporte',
+    async search => {
+      renderAt(`/colaborador/tickets${search}`);
+      await new Promise(resolve => setTimeout(resolve, 20));
+      fireEvent.click(screen.getByText('Tickets (menu)'));
+      expect(await screen.findByText('Suporte (fila)')).toBeInTheDocument();
     }
   );
 

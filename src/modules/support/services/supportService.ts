@@ -37,11 +37,26 @@ export interface SupportPerson {
   avatar_path: string | null;
 }
 
+/** Uma pessoa que atende um departamento de suporte. */
+export interface SupportDepartmentPerson {
+  support_department_id: string;
+  user_id: string;
+}
+
 export const supportService = {
   people: async (userIds: string[]) => {
     if (!userIds.length) return { data: [] as SupportPerson[], error: null };
     const { data, error } = await supabase.rpc('support_people', { p_users: userIds });
     return { data: (data ?? []) as SupportPerson[], error };
+  },
+
+  /**
+   * Quem atende cada departamento de suporte (pessoas adicionadas ao departamento mais a equipa
+   * ligada pela ficha), só as que o utilizador pode ver; decidido pela BD.
+   */
+  departmentPeople: async () => {
+    const { data, error } = await supabase.rpc('support_department_people');
+    return { data: (data ?? []) as SupportDepartmentPerson[], error };
   },
 
   /** Empresas (só id e nome) para o cliente da Realize Mail escolher a sua. */

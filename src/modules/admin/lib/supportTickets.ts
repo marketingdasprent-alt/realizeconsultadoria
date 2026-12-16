@@ -158,7 +158,8 @@ export const ticketActivity = (
 };
 
 /**
- * Filas do suporte: Meus (comigo), Sem responsável, Atribuídos (a outra pessoa) e Resolvidos.
+ * Filas do suporte: Meus (comigo), Sem responsável, Atribuídos (a outra pessoa), Resolvidos e
+ * Pedidos que fiz (os que a própria pessoa abriu).
  * 'awaiting', 'active' e 'all' são as filas antigas (ainda usadas por ?q= e pela pessoa escolhida).
  */
 export type QueueFilter =
@@ -166,6 +167,7 @@ export type QueueFilter =
   | 'unassigned'
   | 'assigned'
   | 'done'
+  | 'requested'
   | 'awaiting'
   | 'active'
   | 'all';
@@ -177,6 +179,8 @@ export interface TicketFilters {
   departmentId: string;
   /** Ids de quem está a ver a lista, contas unificadas incluídas (para "Meus"). */
   userIds?: readonly string[];
+  /** Tickets que a própria pessoa abriu (fila "Pedidos que fiz"). */
+  requestedIds?: ReadonlySet<string>;
   /** Só os tickets desta pessoa (clicar em "Equipa · em curso"). */
   assigneeId?: string | null;
 }
@@ -185,7 +189,8 @@ const inQueue = (
   queue: QueueFilter,
   ticket: SupportTicket,
   activity: TicketActivity,
-  userIds: readonly string[] | undefined
+  userIds: readonly string[] | undefined,
+  requestedIds: ReadonlySet<string> | undefined
 ): boolean => {
   const open = !isDone(ticket.status);
   const assignee = ticket.assignee_user_id ?? null;
@@ -198,6 +203,8 @@ const inQueue = (
       return open && !!assignee && !!userIds?.length && !userIds.includes(assignee);
     case 'done':
       return !open;
+    case 'requested':
+      return !!requestedIds?.has(ticket.id);
     case 'awaiting':
       return activity.awaiting;
     case 'active':
@@ -215,7 +222,8 @@ export const filterTickets = (
   tickets
     .filter(ticket => {
       const activity = activityOf(ticket);
-      if (!inQueue(filters.queue, ticket, activity, filters.userIds)) return false;
+      if (!inQueue(filters.queue, ticket, activity, filters.userIds, filters.requestedIds))
+        return false;
       if (filters.assigneeId && ticket.assignee_user_id !== filters.assigneeId) return false;
       if (filters.priority !== 'all' && ticket.priority !== filters.priority) return false;
       if (filters.departmentId !== 'all' && ticket.department_id !== filters.departmentId)
@@ -309,7 +317,7 @@ export const deskSummary = (
   };
 };
 
-/** Tickets por resolver de cada pessoa ("Equipa · em curso"), do mais carregado para o menos. */
+/** Tickets por resolver de cada pessoa (carga da equipa), do mais carregado para o menos. */
 export const workloadByAssignee = (
   tickets: SupportTicket[]
 ): { userId: string; count: number }[] => {
@@ -321,6 +329,32 @@ export const workloadByAssignee = (
   return [...counts.entries()]
     .map(([userId, count]) => ({ userId, count }))
     .sort((a, b) => b.count - a.count || a.userId.localeCompare(b.userId));
+};
+
+/**
+ * A "Equipa" da barra lateral: quem pertence aos departamentos em vista, com os tickets abertos de
+ * cada um (também 0). Sem ninguém na equipa (departamentos ainda sem membros) mostra quem tem
+ * tickets atribuídos, como antes de haver equipas.
+ */
+export const teamWorkload = (
+  memberIds: readonly string[],
+  workload: { userId: string; count: number }[],
+  nameOf: (userId: string) => string | null = () => null
+): { userId: string; count: number }[] => {
+  if (memberIds.length === 0) return workload;
+  const counts = new Map(workload.map(item => [item.userId, item.count]));
+  // Quem ainda não tem nome (a lista de nomes chega depois) vai sempre para o fim do empate.
+  const byName = (a: string, b: string): number => {
+    const x = nameOf(a);
+    const y = nameOf(b);
+    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+    return x.localeCompare(y, 'pt');
+  };
+  return [...new Set(memberIds)]
+    .map(userId => ({ userId, count: counts.get(userId) ?? 0 }))
+    .sort(
+      (a, b) => b.count - a.count || byName(a.userId, b.userId) || a.userId.localeCompare(b.userId)
+    );
 };
 
 /** Atribuição ou retirada do responsável (a linha de sistema da conversa). */

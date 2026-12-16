@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Navigate, Outlet, useLocation, useMatch } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { PrintPreviewHost } from '@/components/admin/PrintPreviewHost';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -100,20 +100,29 @@ export const AdminEmployeesRoute: React.FC<{ page: React.ReactElement }> = ({ pa
 };
 
 /**
+ * /admin/suporte (avisos, emails e marcadores antigos): no Workspace os tickets têm uma só página,
+ * com o mesmo ?t= e ?q=; no painel de administração fica a página dele.
+ */
+export const AdminSupportRoute: React.FC<{ page: React.ReactElement }> = ({ page }) => {
+  const { role } = useAuth();
+  const { search } = useLocation();
+  if (role !== 'employee') return page;
+  return <Navigate to={{ pathname: ROUTES.EMPLOYEE.TICKETS, search }} replace />;
+};
+
+/**
  * Moldura das páginas do admin: dentro do Workspace dá-lhes o deslocamento, as margens e os
  * retoques visuais do admin; no painel de administração (que já os tem) não faz nada.
  */
 export const AdminPageFrame: React.FC = () => {
   const { role } = useAuth();
-  const isSupportPage = useMatch({ path: ROUTES.ADMIN.SUPPORT, end: true }) !== null;
   const inWorkspace = role === 'employee';
 
   useAdminTheme(inWorkspace);
 
   if (!inWorkspace) return <Outlet />;
   return (
-    // O Suporte enche o painel até ao fundo, sem a página deslizar por cima da lista.
-    <WorkspacePage width="full" className="max-w-[1600px]" fill={isSupportPage}>
+    <WorkspacePage width="full" className="max-w-[1600px]">
       <Suspense
         fallback={<div className="py-16 text-center text-sm text-rz-muted">A carregar…</div>}
       >

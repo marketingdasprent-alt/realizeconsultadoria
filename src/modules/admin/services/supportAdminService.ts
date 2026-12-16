@@ -1,6 +1,6 @@
 // Suporte (admin): conversa dos tickets, nota interna e anexos.
 import { supabase } from '@/integrations/supabase/client';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import { replyWithFiles } from '@/modules/support/lib/ticketFiles';
 import type { TicketAttachment } from '@/modules/support/lib/ticketRules';
 import { supportService } from '@/modules/support/services/supportService';

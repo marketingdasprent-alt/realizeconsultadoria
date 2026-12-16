@@ -1,118 +1,152 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { TicketsRedirect } from '../../components/TicketsRedirect';
 import TicketsEntry from '../TicketsEntry';
 
 const state = vi.hoisted(() => ({
-  isAdmin: true,
-  accessLoading: false,
-  permissionsLoading: false,
-  modules: new Set<string>(['support']),
+  departments: [] as { id: string; name: string }[],
+  loading: false,
+  tickets: [] as { id: string }[],
+  refetch: vi.fn(),
 }));
-vi.mock('@/modules/workspace/hooks/useIsAdmin', () => ({
-  useAdminAccess: () => ({ isAdmin: state.isAdmin, isLoading: state.accessLoading }),
-}));
-vi.mock('@/hooks/useAdminPermissions', () => ({
-  useAdminPermissions: () => ({
-    canView: (module: string) => state.modules.has(module),
-    isLoading: state.permissionsLoading,
+vi.mock('../../hooks/useSupportDesk', () => ({
+  useSupportDesk: () => ({
+    departments: state.departments,
+    isAgent: state.departments.length > 0,
+    isLoading: state.loading,
   }),
+  useDeskTickets: () => ({
+    tickets: state.tickets,
+    isLoading: false,
+    isError: false,
+    refetch: state.refetch,
+    updateTicketStatus: vi.fn(),
+  }),
+}));
+vi.mock('@/components/admin/PrintPreviewHost', () => ({ PrintPreviewHost: () => null }));
+vi.mock('../../components/DepartmentDesk', () => ({
+  DepartmentDesk: () => <div>Tickets do departamento</div>,
 }));
 vi.mock('../SupportPage', async () => {
   const { useEffect } = await import('react');
   const { useSearchParams } = await import('react-router-dom');
   return {
-    // Como a real: abre o que o endereço pede e apaga ?novo= / ?t= do endereço
+    // Como a real: abre o formulário que o endereço pede e apaga ?novo=
     default: function SupportPageDouble() {
       const [params, setParams] = useSearchParams();
       useEffect(() => {
-        if (params.has('novo') || params.has('t')) {
-          setParams({}, { replace: true, state: { ownPage: true } });
-        }
+        if (!params.has('novo')) return;
+        setParams(
+          previous => {
+            const next = new URLSearchParams(previous);
+            next.delete('novo');
+            return next;
+          },
+          { replace: true }
+        );
       }, [params, setParams]);
-      return <div>Os meus pedidos (página pessoal)</div>;
+      return <div>Os pedidos que abri</div>;
     },
   };
 });
 
+const Where = () => {
+  const { pathname, search } = useLocation();
+  return <output>{`${pathname}${search}`}</output>;
+};
 const renderAt = (url: string) =>
   render(
     <MemoryRouter initialEntries={[url]}>
       <Link to="/colaborador/tickets">Tickets (menu)</Link>
+      <Where />
       <Routes>
         <Route path="/colaborador/tickets" element={<TicketsEntry />} />
-        <Route path="/admin/suporte" element={<div>Suporte (fila)</div>} />
+        <Route path="/colaborador/suporte-equipa" element={<TicketsRedirect />} />
       </Routes>
     </MemoryRouter>
   );
+const DESK = 'Tickets do departamento';
+const OWN = 'Os pedidos que abri';
 
-describe('TicketsEntry (entrada «Tickets» do menu)', () => {
+describe('TicketsEntry (a única entrada dos tickets)', () => {
   beforeEach(() => {
-    state.isAdmin = true;
-    state.accessLoading = false;
-    state.permissionsLoading = false;
-    state.modules = new Set(['support']);
+    state.departments = [{ id: 'd1', name: 'TI' }];
+    state.loading = false;
+    state.tickets = [{ id: 'abc' }];
+    state.refetch = vi.fn().mockImplementation(async () => ({ data: state.tickets }));
   });
 
-  it('quem trata tickets cai direto no Suporte, que já tem a fila «Meus»', () => {
+  it('quem é membro de um departamento abre nos tickets para responder', () => {
     renderAt('/colaborador/tickets');
-    expect(screen.getByText('Suporte (fila)')).toBeInTheDocument();
-  });
-
-  it.each(['?meus=1', '?t=abc', '?novo=1'])(
-    'com %s abre a página dos pedidos da própria pessoa',
-    search => {
-      renderAt(`/colaborador/tickets${search}`);
-      expect(screen.getByText('Os meus pedidos (página pessoal)')).toBeInTheDocument();
-    }
-  );
-
-  it.each(['?novo=1', '?t=abc'])(
-    'com %s não atira para o Suporte quando a página pessoal limpa o endereço',
-    async search => {
-      renderAt(`/colaborador/tickets${search}`);
-      await new Promise(resolve => setTimeout(resolve, 20));
-      expect(screen.getByText('Os meus pedidos (página pessoal)')).toBeInTheDocument();
-      expect(screen.queryByText('Suporte (fila)')).not.toBeInTheDocument();
-    }
-  );
-
-  it.each(['?meus=1', '?novo=1'])(
-    'com %s, clicar em «Tickets» no menu volta ao Suporte',
-    async search => {
-      renderAt(`/colaborador/tickets${search}`);
-      await new Promise(resolve => setTimeout(resolve, 20));
-      fireEvent.click(screen.getByText('Tickets (menu)'));
-      expect(await screen.findByText('Suporte (fila)')).toBeInTheDocument();
-    }
-  );
-
-  it('quem trata tickets e abriu os seus pedidos tem um caminho de volta ao Suporte', () => {
-    renderAt('/colaborador/tickets?meus=1');
-    expect(screen.getByRole('link', { name: 'Voltar ao Suporte' })).toHaveAttribute(
-      'href',
-      '/admin/suporte'
+    expect(screen.getByText(DESK)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Para responder' })).toHaveAttribute(
+      'aria-current',
+      'page'
     );
   });
 
-  it('o colaborador normal vê a página dos seus pedidos', () => {
-    state.isAdmin = false;
-    state.modules = new Set();
+  it('os pedidos que abriu ficam no separador ao lado, e volta-se com um clique', () => {
     renderAt('/colaborador/tickets');
-    expect(screen.getByText('Os meus pedidos (página pessoal)')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Voltar ao Suporte' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Os meus pedidos' }));
+    expect(screen.getByText(OWN)).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Tickets (menu)'));
+    expect(screen.getByText(DESK)).toBeInTheDocument();
   });
 
-  it('o admin sem o módulo Suporte vê a página dos seus pedidos', () => {
-    state.modules = new Set(['calendar']);
-    renderAt('/colaborador/tickets');
-    expect(screen.getByText('Os meus pedidos (página pessoal)')).toBeInTheDocument();
+  it('quem não é de nenhum departamento vê só os seus pedidos, sem separadores', () => {
+    state.departments = [];
+    renderAt('/colaborador/tickets?t=abc');
+    expect(screen.getByText(OWN)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Para responder' })).not.toBeInTheDocument();
   });
 
-  it('não pisca a página errada enquanto as permissões carregam', () => {
-    state.permissionsLoading = true;
+  it('?novo=1 abre o formulário nos pedidos próprios e fica lá', async () => {
+    renderAt('/colaborador/tickets?novo=1');
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('/colaborador/tickets?meus=1')
+    );
+    expect(screen.getByText(OWN)).toBeInTheDocument();
+  });
+
+  it('o aviso de um ticket do departamento abre para responder', () => {
+    renderAt('/colaborador/tickets?t=abc');
+    expect(screen.getByText(DESK)).toBeInTheDocument();
+    expect(state.refetch).not.toHaveBeenCalled();
+  });
+
+  it('o aviso de um pedido meu (nunca está na fila) abre nos meus pedidos', async () => {
+    renderAt('/colaborador/tickets?t=meu');
+    expect(await screen.findByText(OWN)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('/colaborador/tickets?t=meu&meus=1');
+    expect(state.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('um ticket acabado de chegar, que ainda não estava na fila, não vai para os meus pedidos', async () => {
+    state.refetch = vi.fn().mockImplementation(async () => {
+      state.tickets = [{ id: 'abc' }, { id: 'novo-ticket' }];
+      return { data: state.tickets };
+    });
+    renderAt('/colaborador/tickets?t=novo-ticket');
+    expect(await screen.findByText(DESK)).toBeInTheDocument();
+  });
+
+  it('se a fila não carregou fica na fila (que mostra o erro)', async () => {
+    state.refetch = vi.fn().mockResolvedValue({ data: undefined, isError: true });
+    renderAt('/colaborador/tickets?t=xyz');
+    expect(await screen.findByText(DESK)).toBeInTheDocument();
+  });
+
+  it('o endereço antigo «Suporte» leva ao mesmo ticket em Tickets', () => {
+    renderAt('/colaborador/suporte-equipa?t=abc');
+    expect(screen.getByText(DESK)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('/colaborador/tickets?t=abc');
+  });
+
+  it('não pisca a página errada enquanto não sabe os departamentos', () => {
+    state.loading = true;
     renderAt('/colaborador/tickets');
-    expect(screen.queryByText('Os meus pedidos (página pessoal)')).not.toBeInTheDocument();
-    expect(screen.queryByText('Suporte (fila)')).not.toBeInTheDocument();
+    expect(screen.queryByText(DESK)).not.toBeInTheDocument();
+    expect(screen.queryByText(OWN)).not.toBeInTheDocument();
   });
 });

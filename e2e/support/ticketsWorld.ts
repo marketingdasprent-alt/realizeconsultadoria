@@ -43,6 +43,14 @@ export const PEOPLE: Record<string, Person> = {
     department: 'Financeiro',
     avatarPath: null,
   },
+  luis: {
+    id: '10000000-0000-4000-8000-000000000006',
+    employeeId: 'e0000000-0000-4000-8000-000000000006',
+    name: 'Luís Nunes',
+    email: 'luis@empresa-b.pt',
+    department: 'Operações',
+    avatarPath: null,
+  },
   bruno: {
     id: '10000000-0000-4000-8000-000000000004',
     employeeId: 'e0000000-0000-4000-8000-000000000004',
@@ -259,9 +267,9 @@ export const mockUser = (role: Role) => {
   };
 };
 
-/** Quem pode ser responsável: admin ou da equipa do departamento do ticket. */
+/** Quem pode ser responsável: a equipa do departamento do ticket (ser admin não chega). */
 export const eligibleFor = (departmentId: string): string[] =>
-  departmentId === DEPT_RH ? [PEOPLE.sofia.id, PEOPLE.ana.id] : [PEOPLE.sofia.id, PEOPLE.rui.id];
+  departmentId === DEPT_RH ? [PEOPLE.ana.id, PEOPLE.luis.id] : [PEOPLE.rui.id];
 
 /** Departamentos que cada papel atende (admin: todos; equipa: só o seu). */
 export const departmentsOf = (role: Role): string[] =>
@@ -440,6 +448,7 @@ const handleRoute = async (route: Route, world: World) => {
   if (path.endsWith('/rest/v1/rpc/support_department_people')) {
     const rows = [
       { support_department_id: DEPT_RH, user_id: PEOPLE.ana.id },
+      { support_department_id: DEPT_RH, user_id: PEOPLE.luis.id },
       { support_department_id: DEPT_FIN, user_id: PEOPLE.rui.id },
     ];
     return fulfillJson(
@@ -470,7 +479,10 @@ const handleRoute = async (route: Route, world: World) => {
   };
 
   if (path.endsWith('/rest/v1/support_tickets') && !isWrite) {
-    return fulfillJson(route, visible().map(withJoins));
+    // «Os meus pedidos» pede só os da própria ficha
+    const owner = param('employee_id')?.replace('eq.', '');
+    const rows = visible().filter(t => !owner || t.employee_id === owner);
+    return fulfillJson(route, rows.map(withJoins));
   }
   if (path.endsWith('/rest/v1/rpc/support_desk_tickets')) {
     return fulfillJson(route, visible().map(withJoins));
@@ -620,17 +632,15 @@ export const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${dir}/${name}.png` });
 };
 
-/** Filas do desk. O desk abre em "Comigo" (ou "Sem responsável" se não houver nenhum meu), por isso há que escolher a fila do ticket. */
+/** Filas do desk (abre em «Em aberto»: os meus e os sem responsável). */
 export const QUEUE = {
-  meus: /^Comigo\s*\d/,
-  semResponsavel: /^Sem responsável\s*\d/,
-  atribuidos: /^Com outros\s*\d/,
+  aberto: /^Em aberto\s*\d/,
   resolvidos: /^Resolvidos\s*\d/,
 } as const;
 
 export const goQueue = async (page: Page, queue: RegExp) => {
   await page
-    .getByRole('navigation', { name: 'Filas do suporte' })
+    .getByRole('navigation', { name: 'Filas de tickets' })
     .getByRole('button', { name: queue })
     .click();
 };

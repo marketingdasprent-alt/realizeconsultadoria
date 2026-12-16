@@ -99,3 +99,38 @@ describe('/admin/colaboradores* no painel de administração (conta só de admin
     expect(screen.getByTestId('onde')).toHaveTextContent('/admin/colaboradores/e1?tab=documentos');
   });
 });
+
+describe('/admin/suporte', () => {
+  const open = async (url: string) => {
+    const { AdminSupportRoute } = await import('@/components/layout/AdminArea');
+    return render(
+      <MemoryRouter initialEntries={[url]}>
+        <Routes>
+          <Route
+            path="/admin/suporte"
+            element={<AdminSupportRoute page={<div>página do painel</div>} />}
+          />
+          <Route path="/colaborador/tickets" element={<TicketsAddress />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  };
+  const TicketsAddress = () => {
+    const { pathname, search } = useLocation();
+    return <div>{`${pathname}${search}`}</div>;
+  };
+
+  it('no Workspace leva aos Tickets com o mesmo ticket ou pesquisa', async () => {
+    role = 'employee';
+    await open('/admin/suporte?t=abc');
+    expect(screen.getByText('/colaborador/tickets?t=abc')).toBeInTheDocument();
+    await open('/admin/suporte?q=a%40b.pt');
+    expect(screen.getByText('/colaborador/tickets?q=a%40b.pt')).toBeInTheDocument();
+  });
+
+  it('no painel de administração fica a página dele', async () => {
+    role = 'admin';
+    await open('/admin/suporte?t=abc');
+    expect(screen.getByText('página do painel')).toBeInTheDocument();
+  });
+});

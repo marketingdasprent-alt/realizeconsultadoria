@@ -1,19 +1,21 @@
 // Suporte no Workspace: quem é de uma equipa ligada a um departamento de suporte atende
 // esses tickets (ex.: Desenvolvimento → "Marketing | TI"). Tudo filtrado pela BD (RLS).
-import { useCallback } from 'react';
+import { useCallback, useContext } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
-import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
+import { WorkspaceContext } from '@/modules/workspace/context/workspaceContext';
 
+export const DESK_ROOT_KEY = ['support', 'desk'] as const;
 const DESK_KEYS = {
-  departments: ['support', 'desk', 'departments'] as const,
-  tickets: ['support', 'desk', 'tickets'] as const,
+  departments: [...DESK_ROOT_KEY, 'departments'] as const,
+  tickets: [...DESK_ROOT_KEY, 'tickets'] as const,
 };
 
 /** Os departamentos de suporte que o utilizador atende (vazio = não é de nenhuma equipa). */
 export const useSupportDesk = () => {
-  const { isPreview } = useWorkspace();
+  // Também se usa no painel de administração, fora do Workspace.
+  const isPreview = useContext(WorkspaceContext)?.isPreview ?? false;
   const { data, isLoading } = useQuery({
     queryKey: DESK_KEYS.departments,
     queryFn: async () => {
@@ -30,7 +32,8 @@ export const useSupportDesk = () => {
       return rows ?? [];
     },
     enabled: !isPreview,
-    staleTime: 10 * 60_000,
+    // Quem acaba de entrar num departamento (ou sair) não pode ficar minutos com o ecrã antigo.
+    staleTime: 60_000,
   });
   const departments = data ?? [];
   return { departments, isAgent: departments.length > 0, isLoading: !isPreview && isLoading };
@@ -39,7 +42,7 @@ export const useSupportDesk = () => {
 /** A fila da equipa e a mudança de estado (avisa o colaborador por email e na app). */
 export const useDeskTickets = (enabled: boolean) => {
   const qc = useQueryClient();
-  const { data, isLoading, refetch } = useQuery({
+  const { data, isLoading, isError, refetch } = useQuery({
     queryKey: DESK_KEYS.tickets,
     queryFn: async () => {
       const { data: rows, error } = await supabase.rpc('support_desk_tickets');
@@ -82,5 +85,5 @@ export const useDeskTickets = (enabled: boolean) => {
     [tickets, qc]
   );
 
-  return { tickets, isLoading: enabled && isLoading, refetch, updateTicketStatus };
+  return { tickets, isLoading: enabled && isLoading, isError, refetch, updateTicketStatus };
 };

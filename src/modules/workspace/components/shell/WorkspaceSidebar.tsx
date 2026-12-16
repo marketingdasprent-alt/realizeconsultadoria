@@ -7,11 +7,10 @@ import { usePrimaveraPendingCount } from '@/modules/admin/hooks/usePrimaveraPend
 import { useOptionalMessenger } from '@/modules/messenger/context/useMessengerApi';
 import { useFeedUnread } from '@/modules/social/hooks/useFeedUnread';
 import { useNotices } from '@/modules/social/hooks/useNotices';
-import { useSupportDesk } from '@/modules/support/hooks/useSupportDesk';
 import { useMailUnreadTotal } from '@/modules/webmail/hooks/useMailUnreadTotal';
 import { useAdminAccess } from '../../hooks/useIsAdmin';
 import { MANAGEMENT_LABEL, useAdminMenu } from '../../hooks/useManagementGroup';
-import { SETTINGS_MODULE, visibleGroups } from '../../lib/navigation';
+import { SETTINGS_MODULE, WORKSPACE_GROUPS } from '../../lib/navigation';
 import { AdminCompanyScope } from '@/components/layout/AdminCompanyScope';
 import { BrandMark } from '../BrandMark';
 import { SidebarNavItem } from './SidebarNavItem';
@@ -39,12 +38,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   const { count: feedNew } = useFeedUnread();
   // Emails por ler na Entrada de todas as caixas.
   const mailUnread = useMailUnreadTotal();
-  const { isAgent } = useSupportDesk();
   // Administradores: problemas da integração PRIMAVERA por tratar.
   const { isAdmin } = useAdminAccess();
   const primaveraPending = usePrimaveraPendingCount(isAdmin);
   // Administradores: as páginas do admin no mesmo menu (cada uma no seu grupo, resto em Gestão)
-  const groups = useAdminMenu(visibleGroups({ supportDesk: isAgent }));
+  const groups = useAdminMenu(WORKSPACE_GROUPS);
   return (
     <aside
       className={cn(

@@ -1,39 +1,16 @@
-import type { QueueFilter } from '../../lib/supportTickets';
+import type { QueueFilter, TicketOwner } from '../../lib/supportTickets';
 
-/** As filas do suporte, pela ordem em que aparecem. */
-export type MainQueue = Extract<
-  QueueFilter,
-  'meus' | 'unassigned' | 'assigned' | 'done' | 'requested'
->;
+/** As filas do ecrã (a 'all' só existe para procurar um cliente com ?q=). */
+export type MainQueue = Exclude<QueueFilter, 'all'>;
 
-export interface QueueInfo {
-  key: MainQueue;
-  label: string;
-  /** Uma frase que diz que tickets são estes (por cima da lista). */
-  hint: string;
-}
-
-/** Tickets que outras pessoas abriram e que o suporte trata. */
-export const TEAM_QUEUES: QueueInfo[] = [
-  { key: 'meus', label: 'Comigo', hint: 'Em aberto e entregues a si para tratar.' },
-  {
-    key: 'unassigned',
-    label: 'Sem responsável',
-    hint: 'Em aberto e ainda sem ninguém. Quem responder primeiro fica com o ticket.',
-  },
-  {
-    key: 'assigned',
-    label: 'Com outros',
-    hint: 'Em aberto, já com outra pessoa do suporte a tratar.',
-  },
-  { key: 'done', label: 'Resolvidos', hint: 'Já tratados, por si ou por outra pessoa.' },
+export const QUEUES: { key: MainQueue; label: string }[] = [
+  { key: 'inbox', label: 'Em aberto' },
+  { key: 'done', label: 'Resolvidos' },
 ];
 
-/** Os pedidos que a própria pessoa abriu (só aparece quando o ecrã sabe quais são). */
-export const OWN_QUEUE: QueueInfo = {
-  key: 'requested',
-  label: 'Pedidos que fiz',
-  hint: 'Os tickets que abriu como colaborador, em aberto e resolvidos.',
-};
-
-export const QUEUES: QueueInfo[] = [...TEAM_QUEUES, OWN_QUEUE];
+/** Os tickets em aberto numa só lista, por partes: primeiro o que já é meu. */
+export const INBOX_SECTIONS: { owner: TicketOwner; label: string; hint: string }[] = [
+  { owner: 'mine', label: 'Comigo', hint: 'Está a tratar destes.' },
+  { owner: 'left', label: 'De quem saiu da equipa', hint: 'Passe-os a alguém do departamento.' },
+  { owner: 'free', label: 'Sem responsável', hint: 'Quem responder fica com o ticket.' },
+];

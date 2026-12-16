@@ -41,8 +41,8 @@ const EMPTY_IDS: string[] = [];
  * Todos os ids de quem tem a sessão (contas unificadas: conta de admin + de colaborador).
  * "Meus" conta os tickets atribuídos a qualquer um deles, como a base de dados decide.
  */
-export const useMyIdentityIds = (): string[] =>
-  useQuery({
+export const useMyIdentityIds = () => {
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['admin', 'support', 'me-ids'],
     queryFn: async () => {
       const { data } = await supabase.auth.getSession();
@@ -50,7 +50,9 @@ export const useMyIdentityIds = (): string[] =>
       return uid ? await identityIds(uid) : EMPTY_IDS;
     },
     staleTime: Infinity,
-  }).data ?? EMPTY_IDS;
+  });
+  return { myIds: data ?? EMPTY_IDS, isLoading, refetch };
+};
 
 /** Quem pode ficar com o ticket, com a carga de cada um (só carrega quando o menu abre). */
 export const useTicketAssignees = (ticketId: string, enabled: boolean) =>

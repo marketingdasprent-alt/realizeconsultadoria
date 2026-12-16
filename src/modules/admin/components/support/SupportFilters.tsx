@@ -2,15 +2,13 @@ import React from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { QueueFilter } from '../../lib/supportTickets';
-import type { MainQueue, QueueInfo } from './supportQueues';
+import { QUEUES, type MainQueue } from './supportQueues';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
 
 interface SupportFiltersProps {
   queue: QueueFilter;
   onQueue: (queue: MainQueue) => void;
   counts: Record<MainQueue, number>;
-  /** As filas a mostrar (a dos pedidos próprios só existe quando o ecrã a pede). */
-  queues: QueueInfo[];
   search: string;
   onSearch: (value: string) => void;
   priority: string;
@@ -40,7 +38,7 @@ export const SupportFilters: React.FC<SupportFiltersProps> = props => (
       />
     </label>
     <div className="scrollbar-hide flex gap-1 overflow-x-auto xl:hidden">
-      {props.queues.map(queue => (
+      {QUEUES.map(queue => (
         <button
           key={queue.key}
           type="button"

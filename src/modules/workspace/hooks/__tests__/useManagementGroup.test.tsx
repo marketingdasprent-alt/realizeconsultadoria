@@ -2,6 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ROUTES } from '@/lib/constants';
 import { MERGED_ADMIN_PATHS, SECTIONS, sectionFor } from '../../lib/sections';
+import { WORKSPACE_GROUPS } from '../../lib/navigation';
 import { MANAGEMENT_LABEL, useAdminMenu } from '../useManagementGroup';
 
 const access = vi.hoisted(() => ({ isAdmin: true }));
@@ -48,6 +49,12 @@ describe('menu do admin no Workspace', () => {
 
   it('as outras páginas só de admin continuam na Gestão', () => {
     expect(managementPaths()).toContain(ROUTES.ADMIN.COMPANIES);
+  });
+
+  it('Tickets tem uma só entrada no menu e não volta à Gestão', () => {
+    expect(managementPaths()).not.toContain(ROUTES.ADMIN.SUPPORT);
+    const labels = WORKSPACE_GROUPS.flatMap(group => group.modules.map(module => module.label));
+    expect(labels.filter(label => /ticket|suporte/i.test(label))).toEqual(['Tickets']);
   });
 
   it('quem não é administrador não recebe grupo de Gestão', () => {

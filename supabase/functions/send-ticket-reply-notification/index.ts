@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { errorResponse, isRecent } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
-import { loadTicket, ticketParty } from '../_shared/ticket-mail.ts';
+import { loadTicket, ticketParty, ticketRecipients } from '../_shared/ticket-mail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,7 +28,7 @@ const handler = async (req: Request): Promise<Response> => {
     const body: ReplyNotificationRequest | null = await req.json().catch(() => null);
     if (!body || typeof body.ticketId !== 'string')
       return errorResponse(400, 'Pedido inválido.', corsHeaders);
-    let { employeeName, employeeEmail, companyName, subject, message, departmentId } = body;
+    let { employeeName, employeeEmail, companyName, subject, message } = body;
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -55,33 +55,11 @@ const handler = async (req: Request): Promise<Response> => {
       return errorResponse(403, 'Não há uma resposta sua acabada de enviar.', corsHeaders);
     subject = ticket.subject;
     message = (reply.message as string | null) ?? message;
-    departmentId = ticket.department_id;
     employeeName = party.name;
     employeeEmail = party.email ?? employeeEmail;
     companyName = party.companyName || companyName;
 
-    // Get notification emails for the department
-    let recipientEmails: string[] = [];
-
-    if (departmentId) {
-      const { data: emailRecords } = await supabase
-        .from('notification_emails_support')
-        .select('email')
-        .eq('department_id', departmentId)
-        .eq('is_active', true);
-      recipientEmails = emailRecords?.map(r => r.email).filter(Boolean) || [];
-    }
-
-    // Fallback to system_settings
-    if (recipientEmails.length === 0) {
-      const { data: settingsData } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'notification_email')
-        .maybeSingle();
-      const fallbackEmail = settingsData?.value?.trim();
-      if (fallbackEmail) recipientEmails = [fallbackEmail];
-    }
+    const recipientEmails = await ticketRecipients(supabase, ticket);
 
     if (recipientEmails.length === 0) {
       console.log('No notification recipients configured, skipping');

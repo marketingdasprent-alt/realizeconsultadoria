@@ -26,6 +26,8 @@ export interface SupportTicket {
   employees: {
     name: string;
     email: string;
+    /** Conta de quem pediu, para a fotografia (a fila da equipa não a traz). */
+    user_id?: string | null;
   };
   companies: {
     name: string;
@@ -44,7 +46,7 @@ export const useAdminTickets = () => {
         .select(
           `
           *,
-          employees(name, email),
+          employees(name, email, user_id),
           companies(name)
         `
         )

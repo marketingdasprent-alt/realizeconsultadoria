@@ -23,7 +23,8 @@ import {
   filterTickets,
   isDone,
   ticketActivity,
-  teamWorkload,
+  shortName,
+  teamGroups,
   ticketPrintHtml,
   workloadByAssignee,
   type QueueFilter,
@@ -73,7 +74,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   const [params, setParams] = useSearchParams();
   const me = useCurrentUserId();
   const myIds = useMyIdentityIds();
-  // null = ainda sem escolha: abre em "Meus" (ou em "Sem responsável" se não houver nenhum meu).
+  // null = ainda sem escolha: abre em "Comigo" (ou em "Sem responsável" se não houver nenhum meu).
   // Com ?q= (tickets de um cliente) mostra todos, sem fila destacada.
   const [chosenQueue, setChosenQueue] = useState<QueueFilter | null>(() =>
     params.get('q') ? 'all' : null
@@ -145,13 +146,19 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     ...tickets.map(t => t.assignee_user_id),
     ...teamIds,
   ]);
-  const team = useMemo(
-    () => teamWorkload(teamIds, workload, userId => people.nameOf(userId)),
-    [teamIds, workload, people]
+  const teams = useMemo(
+    () =>
+      teamGroups(
+        departmentId === 'all' ? departments : departments.filter(d => d.id === departmentId),
+        supportTeam.membersOf,
+        workload,
+        { myIds, nameOf: people.nameOf }
+      ),
+    [departments, departmentId, supportTeam, workload, myIds, people]
   );
   // Filtro por pessoa só vale enquanto essa pessoa tiver tickets em curso (senão ficava uma lista vazia presa).
   const activePerson =
-    personId && team.some(item => item.userId === personId && item.count > 0) ? personId : null;
+    personId && workload.some(item => item.userId === personId) ? personId : null;
   const defaultQueue: QueueFilter = hasMine ? 'meus' : 'unassigned';
   // A fila inicial fixa-se quando a lista e a sessão já carregaram: depois não salta sozinha
   // (por exemplo quando se passa o último ticket "meu" a outra pessoa).
@@ -185,6 +192,22 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     }
     return result;
   }, [tickets, requestedTickets, filters, queues, activityOf]);
+  // O que se está a ver, por palavras: o nome da fila não chega para saber de quem são os tickets.
+  const heading = useMemo(() => {
+    if (activePerson) {
+      const name = people.nameOf(activePerson);
+      return {
+        label: name ? `Com ${shortName(name)}` : 'Com esta pessoa',
+        hint: 'Tickets em aberto que esta pessoa está a tratar.',
+      };
+    }
+    return (
+      QUEUES.find(item => item.key === queue) ?? {
+        label: 'Todos os tickets',
+        hint: 'Em aberto e resolvidos, de todas as filas.',
+      }
+    );
+  }, [activePerson, people, queue]);
   const summary = useMemo(() => deskSummary(tickets, activityOf), [tickets, activityOf]);
   const chooseQueue = (next: QueueFilter) => {
     setPersonId(null);
@@ -288,9 +311,9 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
           queue={queue}
           onQueue={chooseQueue}
           counts={counts}
-          queues={queues}
+          showOwnQueue={!!requestedIds}
           myIds={myIds}
-          team={team}
+          teams={teams}
           people={people}
           personId={activePerson}
           onPerson={setPersonId}
@@ -314,6 +337,10 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
             onDepartment={setDepartmentId}
             departments={departments}
           />
+          <div className="px-5 pb-1 pt-3" aria-live="polite">
+            <h2 className="text-[15px] font-bold">{heading.label}</h2>
+            <p className="text-[12.5px] leading-snug text-rz-muted">{heading.hint}</p>
+          </div>
           <div className="rz-scroll min-h-0 flex-1 overflow-y-auto">
             {isLoading ? (
               <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-rz-primary" />
@@ -325,6 +352,8 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
                 onSelect={select}
                 departmentName={departmentName}
                 people={people}
+                myIds={myIds}
+                isOwnRequests={queue === 'requested'}
               />
             )}
           </div>

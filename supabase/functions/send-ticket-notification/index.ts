@@ -2,7 +2,7 @@ import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { errorResponse } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
-import { findRecentOwnTicket } from '../_shared/ticket-mail.ts';
+import { findRecentOwnTicket, ticketRecipients } from '../_shared/ticket-mail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -64,46 +64,11 @@ const handler = async (req: Request): Promise<Response> => {
     subject = own.ticket.subject;
     message = own.ticket.message ?? message;
     priority = own.ticket.priority ?? priority;
-    departmentId = own.ticket.department_id ?? departmentId;
     employeeName = own.party.name;
     employeeEmail = own.party.email ?? employeeEmail;
     companyName = own.party.companyName || companyName;
 
-    // Get active notification emails for this department
-    const { data: emailRecords, error: emailsError } = await supabase
-      .from('notification_emails_support')
-      .select('email')
-      .eq('department_id', departmentId)
-      .eq('is_active', true);
-
-    if (emailsError) {
-      console.error('Error fetching notification emails:', emailsError);
-    }
-
-    let recipientEmails: string[] = emailRecords?.map(r => r.email).filter(Boolean) || [];
-
-    // Fallback to system_settings if no emails configured for this department
-    if (recipientEmails.length === 0) {
-      console.log('No department emails found, checking fallback email');
-      const { data: settingsData, error: settingsError } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'notification_email')
-        .maybeSingle();
-
-      if (settingsError) {
-        console.error('Error fetching notification email:', settingsError);
-        return new Response(JSON.stringify({ error: 'Failed to fetch notification email' }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json', ...corsHeaders },
-        });
-      }
-
-      const fallbackEmail = settingsData?.value?.trim();
-      if (fallbackEmail) {
-        recipientEmails = [fallbackEmail];
-      }
-    }
+    const recipientEmails = await ticketRecipients(supabase, own.ticket);
 
     if (recipientEmails.length === 0) {
       console.log('No notification recipients configured');

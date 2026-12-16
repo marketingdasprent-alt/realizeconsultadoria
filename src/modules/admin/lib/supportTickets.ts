@@ -158,7 +158,7 @@ export const ticketActivity = (
 };
 
 /**
- * Filas do suporte: Meus (comigo), Sem responsável, Atribuídos (a outra pessoa), Resolvidos e
+ * Filas do suporte: Comigo (meus), Sem responsável, Com outros (assigned), Resolvidos e
  * Pedidos que fiz (os que a própria pessoa abriu).
  * 'awaiting', 'active' e 'all' são as filas antigas (ainda usadas por ?q= e pela pessoa escolhida).
  */
@@ -355,6 +355,50 @@ export const teamWorkload = (
     .sort(
       (a, b) => b.count - a.count || byName(a.userId, b.userId) || a.userId.localeCompare(b.userId)
     );
+};
+
+export interface TeamGroup {
+  id: string;
+  /** null = não há equipas definidas: só quem tem tickets atribuídos. */
+  name: string | null;
+  people: { userId: string; count: number }[];
+}
+
+/**
+ * A equipa de cada departamento em vista, com os tickets abertos de cada pessoa; os departamentos
+ * de quem está a ver vêm primeiro. Se nenhum departamento tem membros, um só grupo com quem tem
+ * tickets atribuídos, como antes de haver equipas.
+ */
+export const teamGroups = (
+  departments: readonly { id: string; name: string }[],
+  membersOf: (departmentIds: readonly string[]) => string[],
+  workload: { userId: string; count: number }[],
+  options: { myIds: readonly string[]; nameOf: (userId: string) => string | null }
+): TeamGroup[] => {
+  const groups = departments.map(({ id, name }) => {
+    const memberIds = membersOf([id]);
+    return {
+      id,
+      name,
+      people: memberIds.length ? teamWorkload(memberIds, workload, options.nameOf) : [],
+    };
+  });
+  if (groups.every(group => group.people.length === 0))
+    return workload.length ? [{ id: 'todos', name: null, people: workload }] : [];
+  const isMine = (group: TeamGroup) =>
+    group.people.some(person => options.myIds.includes(person.userId));
+  return groups.sort((a, b) => Number(isMine(b)) - Number(isMine(a)));
+};
+
+/** De quem é a vez, dito a quem está a ver a lista. */
+export const turnText = (
+  activity: Pick<TicketActivity, 'waitingOn'>,
+  viewer: { isMine: boolean; isOwnRequest: boolean }
+): string => {
+  if (activity.waitingOn === null) return 'Resolvido';
+  if (activity.waitingOn === 'employee')
+    return viewer.isOwnRequest ? 'Já lhe responderam' : 'À espera do colaborador';
+  return viewer.isMine ? 'À espera da sua resposta' : 'À espera de resposta';
 };
 
 /** Atribuição ou retirada do responsável (a linha de sistema da conversa). */

@@ -207,6 +207,12 @@ export interface World {
   tickets: TicketRow[];
   replies: ReplyRow[];
   events: EventRow[];
+  /** support_department_members: pessoas adicionadas à mão a um departamento de suporte. */
+  members: { support_department_id: string; user_id: string }[];
+  /** support_department_teams: departamentos da ficha ligados a um departamento de suporte. */
+  links: { support_department_id: string; department: string }[];
+  /** support_member_emails: email de notificação de cada pessoa, por departamento. */
+  memberEmails: { support_department_id: string; user_id: string; email: string }[];
   /** Pedidos ao Supabase que o mundo não conhece (para o QA ver o que falta simular). */
   unhandled: string[];
   /** Escritas recebidas, por ordem (ex.: "rpc/rz_assign_ticket"). */
@@ -218,6 +224,9 @@ export const newWorld = (role: Role): World => ({
   tickets: seedTickets(),
   replies: seedReplies(),
   events: seedEvents(),
+  members: [],
+  links: [{ support_department_id: DEPT_FIN, department: 'Financeiro' }],
+  memberEmails: [],
   unhandled: [],
   writes: [],
 });
@@ -313,6 +322,89 @@ const handleRoute = async (route: Route, world: World) => {
   const body = isWrite ? safeJson(request.postData()) : undefined;
   if (isWrite) world.writes.push({ path: path.replace(/^.*v1\//, ''), body });
 
+  // Definições → Departamentos de Suporte → Membros: lista, adicionar e remover
+  const param = (name: string) => url.searchParams.get(name);
+  const inList = (name: string) =>
+    param(name)
+      ?.match(/^in\.\((.*)\)$/)?.[1]
+      .split(',')
+      .map(value => value.replace(/^"|"$/g, ''));
+  const supportDepartment = param('support_department_id')?.replace('eq.', '');
+  if (path.endsWith('/rest/v1/support_department_members')) {
+    if (method === 'POST') {
+      for (const row of [body].flat() as World['members']) {
+        if (
+          !world.members.some(
+            m => m.support_department_id === row.support_department_id && m.user_id === row.user_id
+          )
+        )
+          world.members.push(row);
+      }
+      return fulfillJson(route, [], 201);
+    }
+    const userId = param('user_id')?.replace('eq.', '');
+    const found = world.members.filter(
+      m => m.support_department_id === supportDepartment && (!userId || m.user_id === userId)
+    );
+    if (method === 'DELETE') world.members = world.members.filter(m => !found.includes(m));
+    return fulfillJson(route, found);
+  }
+  if (path.endsWith('/rest/v1/support_member_emails')) {
+    if (method === 'POST') {
+      const row = body as World['memberEmails'][number];
+      world.memberEmails = [...world.memberEmails.filter(m => m.user_id !== row.user_id), row];
+      return fulfillJson(route, [], 201);
+    }
+    return fulfillJson(
+      route,
+      world.memberEmails.filter(m => m.support_department_id === supportDepartment)
+    );
+  }
+  // Acessos de email: a caixa da Ana e uma departamental partilhada com ela
+  if (path.endsWith('/rest/v1/accesses')) {
+    const ana = { name: PEOPLE.ana.name, user_id: PEOPLE.ana.id };
+    return fulfillJson(route, [
+      { username: 'ana.costa@empresa-a.pt', employees: ana, employee_department_emails: [] },
+      {
+        username: 'rh@empresa-a.pt',
+        employees: null,
+        employee_department_emails: [{ employees: { user_id: ana.user_id } }],
+      },
+    ]);
+  }
+  if (path.endsWith('/rest/v1/support_department_teams')) {
+    const names = inList('department');
+    const found = world.links.filter(
+      l => l.support_department_id === supportDepartment && (!names || names.includes(l.department))
+    );
+    if (method === 'DELETE') world.links = world.links.filter(l => !found.includes(l));
+    return fulfillJson(route, found);
+  }
+  const isPeopleQuery =
+    inList('user_id') || param('department') || param('name')?.startsWith('ilike.');
+  if (path.endsWith('/rest/v1/employees') && isPeopleQuery) {
+    const ids = inList('user_id');
+    const departments = inList('department');
+    const name = param('name')
+      ?.replace(/^ilike\.%|%$/g, '')
+      .toLowerCase();
+    return fulfillJson(
+      route,
+      Object.values(PEOPLE)
+        .filter(
+          p =>
+            (!ids || ids.includes(p.id)) &&
+            (!departments || departments.includes(p.department)) &&
+            (!name || p.name.toLowerCase().includes(name))
+        )
+        .map(p => ({
+          user_id: p.id,
+          name: p.name,
+          company_id: COMPANY_ID,
+          department: p.department,
+        }))
+    );
+  }
   if (path.endsWith('/rest/v1/employees')) {
     return asObjectOrList(route, {
       id: me.employeeId,
@@ -528,11 +620,11 @@ export const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${dir}/${name}.png` });
 };
 
-/** Filas do desk. O desk abre em "Meus" (ou "Sem responsável" se não houver nenhum meu), por isso há que escolher a fila do ticket. */
+/** Filas do desk. O desk abre em "Comigo" (ou "Sem responsável" se não houver nenhum meu), por isso há que escolher a fila do ticket. */
 export const QUEUE = {
-  meus: /^Meus\s*\d/,
+  meus: /^Comigo\s*\d/,
   semResponsavel: /^Sem responsável\s*\d/,
-  atribuidos: /^Atribuídos\s*\d/,
+  atribuidos: /^Com outros\s*\d/,
   resolvidos: /^Resolvidos\s*\d/,
 } as const;
 

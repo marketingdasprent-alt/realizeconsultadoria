@@ -4927,6 +4927,39 @@ export type Database = {
           },
         ];
       };
+      support_member_emails: {
+        Row: {
+          email: string;
+          support_department_id: string;
+          updated_at: string;
+          updated_by: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          email: string;
+          support_department_id: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id: string;
+        };
+        Update: {
+          email?: string;
+          support_department_id?: string;
+          updated_at?: string;
+          updated_by?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'support_member_emails_support_department_id_fkey';
+            columns: ['support_department_id'];
+            isOneToOne: false;
+            referencedRelation: 'support_departments';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       support_department_teams: {
         Row: {
           created_at: string;

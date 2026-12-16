@@ -29,13 +29,13 @@ test.describe('Suporte (admin)', () => {
     await entrar(page, world);
 
     await expect(page.getByText('4 à espera · 2 sem responsável · 5 por resolver')).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Meus\s*0$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Comigo\s*0$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Sem responsável\s*2$/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Atribuídos\s*3$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Com outros\s*3$/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Resolvidos\s*1$/ })).toBeVisible();
     const equipa = page.getByRole('navigation', { name: 'Filas do suporte' });
-    await expect(equipa.getByText('Equipa', { exact: true })).toBeVisible();
-    await expect(equipa.getByText(/Clique num nome para ver só os tickets dele/)).toBeVisible();
+    await expect(equipa.getByText('Equipa de Recursos Humanos')).toBeVisible();
+    await expect(equipa.getByText('Equipa de Financeiro')).toBeVisible();
     await shot(page, 'depois-admin-lista');
   });
 
@@ -62,7 +62,7 @@ test.describe('Suporte (admin)', () => {
     await expect(page).toHaveURL(/\/admin\/suporte$/);
     await expect(page.getByRole('tab', { name: 'Os meus tickets' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Os meus pedidos' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Meus\s*\d/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Comigo\s*\d/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Pedidos que fiz\s*\d/ })).toBeVisible();
     await shot(page, 'depois-tickets-sem-aba');
 
@@ -119,7 +119,7 @@ test.describe('Suporte (admin)', () => {
     const world = newWorld('admin');
     await entrar(page, world);
 
-    await page.getByRole('button', { name: /^Atribuídos/ }).click();
+    await page.getByRole('button', { name: /^Com outros/ }).click();
     await expect(page.getByText('Ana C. responde').first()).toBeVisible();
     await expect(page.getByText('Rui M. responde').first()).toBeVisible();
     await goQueue(page, QUEUE.semResponsavel);
@@ -208,7 +208,7 @@ test.describe('Suporte (admin)', () => {
     await expect(page.getByText('Já tratamos das suas férias.')).toBeVisible();
     await expect(page.getByText(/Responsável:?\s*Sofia Pires/)).toBeVisible();
     expect(ticketById(world, T.ferias).assignee_user_id).toBe(PEOPLE.sofia.id);
-    await expect(page.getByRole('button', { name: /^Meus\s*1$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Comigo\s*1$/ })).toBeVisible();
   });
 
   test('responder a um ticket de outra pessoa não lhe tira o responsável', async ({ page }) => {

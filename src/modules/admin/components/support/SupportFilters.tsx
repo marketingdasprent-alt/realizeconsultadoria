@@ -2,7 +2,7 @@ import React from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { QueueFilter } from '../../lib/supportTickets';
-import { QUEUES, type MainQueue } from './supportQueues';
+import type { MainQueue, QueueInfo } from './supportQueues';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
 
 interface SupportFiltersProps {
@@ -10,7 +10,7 @@ interface SupportFiltersProps {
   onQueue: (queue: MainQueue) => void;
   counts: Record<MainQueue, number>;
   /** As filas a mostrar (a dos pedidos próprios só existe quando o ecrã a pede). */
-  queues: typeof QUEUES;
+  queues: QueueInfo[];
   search: string;
   onSearch: (value: string) => void;
   priority: string;

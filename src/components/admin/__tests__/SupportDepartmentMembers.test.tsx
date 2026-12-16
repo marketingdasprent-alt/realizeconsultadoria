@@ -55,6 +55,7 @@ beforeEach(() => {
     companies: { data: [{ id: 'c1', name: 'DASP' }] },
     support_department_members: { data: [] },
     employees: { data: [] },
+    support_department_teams: { data: [] },
   };
 });
 
@@ -144,5 +145,102 @@ describe('SupportDepartmentMembers', () => {
         })
       )
     );
+  });
+
+  it('mostra quem responde pela ficha, sem remoção, e não repete quem já é membro', async () => {
+    db.results.support_department_teams = { data: [{ department: 'Marketing e TI' }] };
+    db.results.support_department_members = { data: [{ user_id: 'u-ju' }] };
+    db.results.employees = {
+      data: [
+        { user_id: 'u-ju', name: 'Juliana Reis', company_id: 'c1', department: 'Marketing e TI' },
+        { user_id: 'u-th', name: 'Thiago Reis', company_id: 'c1', department: 'Marketing e TI' },
+      ],
+    };
+    renderMembers();
+    const list = await screen.findByRole('list', { name: 'Membros de Marketing' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText('pela ficha: Marketing e TI')).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: 'Remover Juliana Reis' })).toBeEnabled();
+    expect(within(list).queryByRole('button', { name: 'Remover Thiago Reis' })).toBeNull();
+  });
+
+  it('departamento da ficha ligado mas sem ninguém diz porquê', async () => {
+    db.results.support_department_teams = { data: [{ department: 'Desenvolvimento' }] };
+    renderMembers();
+    expect(await screen.findByText(/não tem colaboradores ativos com conta/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Desligar Desenvolvimento' })).toBeEnabled();
+  });
+
+  it('liga um departamento da ficha existente', async () => {
+    db.results.employees = {
+      data: [{ user_id: 'u-th', name: 'Thiago', company_id: 'c1', department: 'Marketing e TI' }],
+    };
+    const user = userEvent.setup();
+    renderMembers();
+    const select = await screen.findByLabelText('Ligar departamento da ficha a Marketing');
+    await user.selectOptions(select, 'Marketing e TI');
+    await user.click(screen.getByRole('button', { name: 'Ligar' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        title: 'Departamento «Marketing e TI» ligado a Marketing',
+      })
+    );
+    expect(
+      db.calls.find(c => c.table === 'support_department_teams' && c.method === 'insert')?.args[0]
+    ).toEqual({ support_department_id: 'd1', department: 'Marketing e TI' });
+  });
+
+  it('desliga um departamento da ficha', async () => {
+    db.results.support_department_teams = { data: [{ department: 'Desenvolvimento' }] };
+    const user = userEvent.setup();
+    renderMembers();
+    await user.click(await screen.findByRole('button', { name: 'Desligar Desenvolvimento' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        title: 'Departamento «Desenvolvimento» desligado de Marketing',
+      })
+    );
+    expect(
+      db.calls.some(c => c.table === 'support_department_teams' && c.method === 'delete')
+    ).toBe(true);
+  });
+
+  it('procura a equipa da ficha só dos departamentos ligados, ativos e com conta', async () => {
+    db.results.support_department_teams = { data: [{ department: 'Marketing e TI' }] };
+    renderMembers();
+    await screen.findByText(/Ainda ninguém/);
+    const filters = db.calls.filter(c => c.table === 'employees');
+    expect(
+      filters.some(c => c.method === 'in' && (c.args[1] as string[])[0] === 'Marketing e TI')
+    ).toBe(true);
+    expect(
+      filters.some(c => c.method === 'eq' && c.args[0] === 'is_active' && c.args[1] === true)
+    ).toBe(true);
+  });
+
+  it('desligar sem nenhuma linha apagada (RLS) não anuncia sucesso', async () => {
+    db.results.support_department_teams = { data: [{ department: 'Desenvolvimento' }] };
+    const user = userEvent.setup();
+    renderMembers();
+    const button = await screen.findByRole('button', { name: 'Desligar Desenvolvimento' });
+    db.results.support_department_teams = { data: [] };
+    await user.click(button);
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'Erro', variant: 'destructive' })
+      )
+    );
+    expect(toast).not.toHaveBeenCalledWith({
+      title: 'Departamento «Desenvolvimento» desligado de Marketing',
+    });
+  });
+
+  it('falha a carregar a ficha: avisa em vez de dizer que ninguém lá está', async () => {
+    db.results.support_department_teams = { data: [{ department: 'Marketing e TI' }] };
+    db.results.employees = { error: { code: '42501', message: 'rls' } };
+    renderMembers();
+    // Sem membros à mão a tabela employees só é lida pela ficha, por isso só ela falha.
+    expect(await screen.findByText(/quem vem pela ficha/)).toBeInTheDocument();
+    expect(screen.queryByText(/Ainda ninguém/)).toBeNull();
   });
 });

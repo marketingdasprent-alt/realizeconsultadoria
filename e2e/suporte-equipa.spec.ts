@@ -29,7 +29,7 @@ test.describe('Suporte (equipa)', () => {
   test('só vê tickets do seu departamento e o cabeçalho conta só esses', async ({ page }) => {
     await expect(page.getByText('Erro no recibo de março')).toHaveCount(0); // Financeiro
     await expect(page.getByText(/^3 à espera · 2 sem responsável · 4 por resolver$/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Meus\s*2$/ })).toBeVisible(); // Ana tem 2 em curso
+    await expect(page.getByRole('button', { name: /^Comigo\s*2$/ })).toBeVisible(); // Ana tem 2 em curso
     await shot(page, 'depois-equipa-lista');
   });
 

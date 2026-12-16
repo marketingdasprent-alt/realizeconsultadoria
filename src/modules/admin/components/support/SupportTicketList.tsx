@@ -5,11 +5,12 @@ import { MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SupportTicket } from '@/hooks/useAdminTickets';
 import type { SupportPeople } from '@/modules/support/hooks/useSupportPeople';
+import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import {
   isDone,
   PRIORITY_LABELS,
   shortName,
-  statusLabel,
+  turnText,
   type TicketActivity,
 } from '../../lib/supportTickets';
 import { AssigneeAvatar } from './AssigneeAvatar';
@@ -21,16 +22,18 @@ interface SupportTicketListProps {
   onSelect: (ticket: SupportTicket) => void;
   departmentName: (id: string | null) => string | null;
   people: SupportPeople;
+  /** Ids de quem está a ver a lista, contas unificadas incluídas. */
+  myIds: readonly string[];
+  /** Os pedidos que a própria pessoa abriu: mostra quem responde em vez de quem pediu. */
+  isOwnRequests: boolean;
 }
 
 const PRIORITY_CHIP: Record<string, string> = {
   urgent: 'bg-red-100 text-red-700',
   high: 'bg-orange-100 text-orange-700',
-  medium: 'bg-rz-canvas text-rz-muted',
-  low: 'bg-rz-canvas text-rz-muted',
 };
 
-/** Lista de tickets: quem responde, de quem é a vez e há quanto tempo. */
+/** Lista de tickets: quem pediu, o quê, e de quem é a vez de responder. */
 export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   tickets,
   activityOf,
@@ -38,6 +41,8 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   onSelect,
   departmentName,
   people,
+  myIds,
+  isOwnRequests,
 }) => {
   if (!tickets.length)
     return (
@@ -52,8 +57,17 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
       {tickets.map(ticket => {
         const activity = activityOf(ticket);
         const dept = departmentName(ticket.department_id);
-        const assigneeName = people.nameOf(ticket.assignee_user_id);
+        const assigneeId = ticket.assignee_user_id ?? null;
+        const assigneeName = people.nameOf(assigneeId);
         const done = isDone(ticket.status);
+        const isMine = !!assigneeId && myIds.includes(assigneeId);
+        // Clientes da Realize Mail não têm ficha: o nome vem no próprio ticket.
+        const requester =
+          ticket.employees?.name ??
+          ticket.requester_name ??
+          ticket.requester_email ??
+          'Colaborador';
+        const isLate = activity.awaiting && activity.waitingDays >= 7;
         return (
           <li key={ticket.id}>
             <button
@@ -67,78 +81,81 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                   : 'hover:bg-rz-canvas'
               )}
             >
-              <AssigneeAvatar
-                name={ticket.assignee_user_id ? (assigneeName ?? '·') : null}
-                photo={people.photoOf(ticket.assignee_user_id)}
-                className="mt-0.5"
-                decorative
-              />
+              {isOwnRequests ? (
+                <AssigneeAvatar
+                  name={assigneeId ? (assigneeName ?? '·') : null}
+                  photo={people.photoOf(assigneeId)}
+                  className="mt-0.5"
+                  decorative
+                />
+              ) : (
+                <UserAvatar
+                  name={requester}
+                  userId={ticket.employees?.user_id ?? ticket.requester_user_id}
+                  className="mt-0.5"
+                />
+              )}
               <div className="min-w-0 flex-1">
-                <div className="flex items-start gap-2">
+                <div className="flex items-baseline gap-2">
                   <p
                     className={cn(
-                      'line-clamp-1 flex-1 text-[14px]',
+                      'min-w-0 flex-1 truncate text-[14px]',
                       activity.awaiting ? 'font-bold' : 'font-semibold'
                     )}
                   >
-                    {ticket.subject}
+                    {isOwnRequests ? (dept ?? 'Suporte') : requester}
                   </p>
-                  <time className="shrink-0 text-[11.5px] text-rz-muted">
+                  <time
+                    dateTime={activity.lastActivityAt}
+                    className={cn(
+                      'shrink-0 text-[11.5px]',
+                      isLate ? 'font-semibold text-red-700' : 'text-rz-muted'
+                    )}
+                  >
                     {formatDistanceToNowStrict(new Date(activity.lastActivityAt), {
                       locale: pt,
-                      addSuffix: false,
+                      addSuffix: true,
                     })}
                   </time>
                 </div>
+                {/* O assunto é muitas vezes "Outro": com o início da mensagem já se sabe do que trata. */}
                 <p className="mt-0.5 truncate text-[12.5px] text-rz-muted">
-                  {ticket.employees?.name}
-                  {dept ? ` · ${dept}` : ''}
+                  <span className="font-semibold text-rz-ink">{ticket.subject}</span>{' '}
+                  <span>{ticket.message}</span>
                 </p>
-                {/* Um só estado por linha, em texto: de quem é a vez e há quanto tempo. */}
-                <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px]">
-                  {done ? (
-                    <span className="font-semibold text-emerald-700">
-                      {statusLabel(ticket.status)}
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                  {!done && !assigneeId && (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                      Sem responsável
                     </span>
-                  ) : (
-                    <>
-                      {ticket.assignee_user_id ? (
-                        <span className="font-semibold text-rz-ink">
-                          {assigneeName ? `${shortName(assigneeName)} responde` : 'Atribuído'}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
-                          Sem responsável
-                        </span>
-                      )}
-                      {ticket.assignee_user_id && activity.waitingOn === 'employee' && (
-                        <span className="text-rz-muted">
-                          <span aria-hidden="true">· </span>À espera do colaborador
-                        </span>
-                      )}
-                      {activity.waitingOn === 'support' && activity.waitingDays > 0 && (
-                        <span
-                          className={cn(
-                            'font-semibold',
-                            activity.waitingDays >= 7 ? 'text-red-700' : 'text-orange-700'
-                          )}
-                        >
-                          <span aria-hidden="true">· </span>há {activity.waitingDays}{' '}
-                          {activity.waitingDays === 1 ? 'dia' : 'dias'}
-                        </span>
-                      )}
-                    </>
                   )}
-                  {!done && (ticket.priority === 'urgent' || ticket.priority === 'high') && (
+                  {!done && assigneeId && !isMine && (
+                    <span className="font-semibold text-rz-ink">
+                      {assigneeName ? `${shortName(assigneeName)} responde` : 'Atribuído'}
+                    </span>
+                  )}
+                  <span
+                    className={
+                      done
+                        ? 'font-semibold text-emerald-700'
+                        : isMine && activity.awaiting
+                          ? 'font-semibold text-rz-primary'
+                          : 'text-rz-muted'
+                    }
+                  >
+                    {turnText(activity, { isMine, isOwnRequest: isOwnRequests })}
+                  </span>
+                  {!done && PRIORITY_CHIP[ticket.priority] && (
                     <span
                       className={cn(
                         'rounded-full px-2 py-0.5 text-[11px] font-bold',
                         PRIORITY_CHIP[ticket.priority]
                       )}
                     >
-                      {PRIORITY_LABELS[ticket.priority] ?? ticket.priority}
+                      {PRIORITY_LABELS[ticket.priority]}
                     </span>
                   )}
+                  {dept && !isOwnRequests && <span className="text-rz-muted">{dept}</span>}
                 </p>
               </div>
             </button>

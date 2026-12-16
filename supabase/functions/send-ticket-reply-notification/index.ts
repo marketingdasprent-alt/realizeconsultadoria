@@ -1,8 +1,8 @@
 import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { errorResponse, isRecent } from '../_shared/guard.ts';
+import { errorResponse, escapeHtml, isRecent, oneLine } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
-import { loadTicket, ticketParty } from '../_shared/ticket-mail.ts';
+import { loadTicket, ticketParty, ticketRecipients } from '../_shared/ticket-mail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -28,7 +28,7 @@ const handler = async (req: Request): Promise<Response> => {
     const body: ReplyNotificationRequest | null = await req.json().catch(() => null);
     if (!body || typeof body.ticketId !== 'string')
       return errorResponse(400, 'Pedido inválido.', corsHeaders);
-    let { employeeName, employeeEmail, companyName, subject, message, departmentId } = body;
+    let { employeeName, employeeEmail, companyName, subject, message } = body;
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -55,33 +55,11 @@ const handler = async (req: Request): Promise<Response> => {
       return errorResponse(403, 'Não há uma resposta sua acabada de enviar.', corsHeaders);
     subject = ticket.subject;
     message = (reply.message as string | null) ?? message;
-    departmentId = ticket.department_id;
     employeeName = party.name;
     employeeEmail = party.email ?? employeeEmail;
     companyName = party.companyName || companyName;
 
-    // Get notification emails for the department
-    let recipientEmails: string[] = [];
-
-    if (departmentId) {
-      const { data: emailRecords } = await supabase
-        .from('notification_emails_support')
-        .select('email')
-        .eq('department_id', departmentId)
-        .eq('is_active', true);
-      recipientEmails = emailRecords?.map(r => r.email).filter(Boolean) || [];
-    }
-
-    // Fallback to system_settings
-    if (recipientEmails.length === 0) {
-      const { data: settingsData } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'notification_email')
-        .maybeSingle();
-      const fallbackEmail = settingsData?.value?.trim();
-      if (fallbackEmail) recipientEmails = [fallbackEmail];
-    }
+    const recipientEmails = await ticketRecipients(supabase, ticket);
 
     if (recipientEmails.length === 0) {
       console.log('No notification recipients configured, skipping');
@@ -120,19 +98,19 @@ const handler = async (req: Request): Promise<Response> => {
       <table style="width: 100%; border-collapse: collapse;">
         <tr>
           <td style="padding: 8px 0; color: #666; width: 140px;"><strong>Colaborador:</strong></td>
-          <td style="padding: 8px 0;">${employeeName}</td>
+          <td style="padding: 8px 0;">${escapeHtml(employeeName)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Email:</strong></td>
-          <td style="padding: 8px 0;">${employeeEmail}</td>
+          <td style="padding: 8px 0;">${escapeHtml(employeeEmail)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Empresa:</strong></td>
-          <td style="padding: 8px 0;">${companyName}</td>
+          <td style="padding: 8px 0;">${escapeHtml(companyName)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Assunto:</strong></td>
-          <td style="padding: 8px 0;">${subject}</td>
+          <td style="padding: 8px 0;">${escapeHtml(subject)}</td>
         </tr>
       </table>
     </div>
@@ -142,7 +120,7 @@ const handler = async (req: Request): Promise<Response> => {
         Mensagem do Colaborador
       </h2>
       <div style="background: #f0f9ff; border-left: 4px solid #3b82f6; padding: 15px; border-radius: 0 8px 8px 0;">
-        <p style="color: #333; margin: 0; white-space: pre-wrap; line-height: 1.6;">${message}</p>
+        <p style="color: #333; margin: 0; white-space: pre-wrap; line-height: 1.6;">${escapeHtml(message)}</p>
       </div>
     </div>
     
@@ -171,7 +149,7 @@ const handler = async (req: Request): Promise<Response> => {
         body: JSON.stringify({
           sender: { name: 'Realize Gestão', email: 'noreply@dasprent.pt' },
           to: [{ email }],
-          subject: `💬 Nova Resposta: ${subject} - ${employeeName}`,
+          subject: `💬 Nova Resposta: ${oneLine(subject)} - ${oneLine(employeeName)}`,
           htmlContent,
         }),
       })

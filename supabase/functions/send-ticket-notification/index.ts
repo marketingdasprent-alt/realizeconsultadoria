@@ -1,8 +1,8 @@
 import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { errorResponse } from '../_shared/guard.ts';
+import { errorResponse, escapeHtml, oneLine } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
-import { findRecentOwnTicket } from '../_shared/ticket-mail.ts';
+import { findRecentOwnTicket, ticketRecipients } from '../_shared/ticket-mail.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -64,46 +64,11 @@ const handler = async (req: Request): Promise<Response> => {
     subject = own.ticket.subject;
     message = own.ticket.message ?? message;
     priority = own.ticket.priority ?? priority;
-    departmentId = own.ticket.department_id ?? departmentId;
     employeeName = own.party.name;
     employeeEmail = own.party.email ?? employeeEmail;
     companyName = own.party.companyName || companyName;
 
-    // Get active notification emails for this department
-    const { data: emailRecords, error: emailsError } = await supabase
-      .from('notification_emails_support')
-      .select('email')
-      .eq('department_id', departmentId)
-      .eq('is_active', true);
-
-    if (emailsError) {
-      console.error('Error fetching notification emails:', emailsError);
-    }
-
-    let recipientEmails: string[] = emailRecords?.map(r => r.email).filter(Boolean) || [];
-
-    // Fallback to system_settings if no emails configured for this department
-    if (recipientEmails.length === 0) {
-      console.log('No department emails found, checking fallback email');
-      const { data: settingsData, error: settingsError } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'notification_email')
-        .maybeSingle();
-
-      if (settingsError) {
-        console.error('Error fetching notification email:', settingsError);
-        return new Response(JSON.stringify({ error: 'Failed to fetch notification email' }), {
-          status: 500,
-          headers: { 'Content-Type': 'application/json', ...corsHeaders },
-        });
-      }
-
-      const fallbackEmail = settingsData?.value?.trim();
-      if (fallbackEmail) {
-        recipientEmails = [fallbackEmail];
-      }
-    }
+    const recipientEmails = await ticketRecipients(supabase, own.ticket);
 
     if (recipientEmails.length === 0) {
       console.log('No notification recipients configured');
@@ -148,15 +113,15 @@ const handler = async (req: Request): Promise<Response> => {
       <table style="width: 100%; border-collapse: collapse;">
         <tr>
           <td style="padding: 8px 0; color: #666; width: 140px;"><strong>Nome:</strong></td>
-          <td style="padding: 8px 0;">${employeeName}</td>
+          <td style="padding: 8px 0;">${escapeHtml(employeeName)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Email:</strong></td>
-          <td style="padding: 8px 0;">${employeeEmail}</td>
+          <td style="padding: 8px 0;">${escapeHtml(employeeEmail)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Empresa:</strong></td>
-          <td style="padding: 8px 0;">${companyName}</td>
+          <td style="padding: 8px 0;">${escapeHtml(companyName)}</td>
         </tr>
       </table>
     </div>
@@ -168,13 +133,13 @@ const handler = async (req: Request): Promise<Response> => {
       <table style="width: 100%; border-collapse: collapse;">
         <tr>
           <td style="padding: 8px 0; color: #666; width: 140px;"><strong>Assunto:</strong></td>
-          <td style="padding: 8px 0;">${subject}</td>
+          <td style="padding: 8px 0;">${escapeHtml(subject)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Prioridade:</strong></td>
           <td style="padding: 8px 0;">
             <span style="background: ${priorityColor}; color: white; padding: 4px 12px; border-radius: 12px; font-size: 12px; font-weight: bold;">
-              ${priorityLabel}
+              ${escapeHtml(priorityLabel)}
             </span>
           </td>
         </tr>
@@ -185,7 +150,7 @@ const handler = async (req: Request): Promise<Response> => {
       <h2 style="color: #1a1a2e; margin-top: 0; font-size: 18px; border-bottom: 2px solid #d4af37; padding-bottom: 10px;">
         Mensagem
       </h2>
-      <p style="color: #333; white-space: pre-wrap;">${message}</p>
+      <p style="color: #333; white-space: pre-wrap;">${escapeHtml(message)}</p>
     </div>
     
     <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e9ecef;">
@@ -214,7 +179,7 @@ const handler = async (req: Request): Promise<Response> => {
         body: JSON.stringify({
           sender: { name: 'Realize Gestão', email: 'noreply@dasprent.pt' },
           to: [{ email }],
-          subject: `🎫 Novo Ticket de Suporte: ${subject} [${priorityLabel}]`,
+          subject: `🎫 Novo Ticket de Suporte: ${oneLine(subject)} [${oneLine(priorityLabel)}]`,
           htmlContent,
         }),
       })

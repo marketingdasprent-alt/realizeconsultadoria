@@ -9,7 +9,9 @@ import {
   filterTickets,
   shortName,
   statusLabel,
+  teamGroups,
   teamWorkload,
+  turnText,
   ticketActivity,
   ticketPrintHtml,
   workloadByAssignee,
@@ -267,6 +269,55 @@ describe('responsável do ticket', () => {
       'u-b',
     ]);
     expect(teamWorkload([], workloadByAssignee(tickets))).toEqual(workloadByAssignee(tickets));
+  });
+
+  describe('teamGroups', () => {
+    const departments = [
+      { id: 'rh', name: 'Recursos Humanos' },
+      { id: 'ti', name: 'Marketing | TI' },
+    ];
+    const workload = [{ userId: ana, count: 2 }];
+    const options = { myIds: [ana], nameOf: () => null };
+
+    it('one group per department, mine first, empty ones included', () => {
+      const members: Record<string, string[]> = { rh: [], ti: [bruno, ana] };
+      const groups = teamGroups(
+        departments,
+        ids => ids.flatMap(id => members[id]),
+        workload,
+        options
+      );
+      expect(groups).toEqual([
+        {
+          id: 'ti',
+          name: 'Marketing | TI',
+          people: [
+            { userId: ana, count: 2 },
+            { userId: bruno, count: 0 },
+          ],
+        },
+        { id: 'rh', name: 'Recursos Humanos', people: [] },
+      ]);
+    });
+
+    it('no members anywhere: one group with who has tickets, or none', () => {
+      expect(teamGroups(departments, () => [], workload, options)).toEqual([
+        { id: 'todos', name: null, people: workload },
+      ]);
+      expect(teamGroups(departments, () => [], [], options)).toEqual([]);
+    });
+  });
+
+  it('turnText speaks to whoever is looking', () => {
+    const other = { isMine: false, isOwnRequest: false };
+    const mine = { isMine: true, isOwnRequest: false };
+    const own = { isMine: false, isOwnRequest: true };
+    expect(turnText({ waitingOn: 'support' }, mine)).toBe('À espera da sua resposta');
+    expect(turnText({ waitingOn: 'support' }, other)).toBe('À espera de resposta');
+    expect(turnText({ waitingOn: 'support' }, own)).toBe('À espera de resposta');
+    expect(turnText({ waitingOn: 'employee' }, mine)).toBe('À espera do colaborador');
+    expect(turnText({ waitingOn: 'employee' }, own)).toBe('Já lhe responderam');
+    expect(turnText({ waitingOn: null }, mine)).toBe('Resolvido');
   });
 
   it('knows whose turn it is', () => {

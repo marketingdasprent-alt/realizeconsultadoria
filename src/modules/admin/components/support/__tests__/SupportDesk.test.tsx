@@ -98,15 +98,17 @@ describe('SupportDesk: responsável de cada ticket', () => {
     );
   });
 
-  it('abre em "Meus" quando há tickets meus, com os contadores das quatro filas', () => {
+  it('abre em "Comigo" quando há tickets meus, com os contadores das quatro filas', () => {
     renderDesk(TICKETS);
     const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    expect(within(nav).getByRole('button', { name: /Meus/ }).getAttribute('aria-current')).toBe(
-      'true'
-    );
-    expect(within(nav).getByRole('button', { name: /Meus/ }).textContent).toContain('1');
+    expect(
+      within(nav)
+        .getByRole('button', { name: /Comigo/ })
+        .getAttribute('aria-current')
+    ).toBe('true');
+    expect(within(nav).getByRole('button', { name: /Comigo/ }).textContent).toContain('1');
     expect(within(nav).getByRole('button', { name: /Sem responsável/ }).textContent).toContain('2');
-    expect(within(nav).getByRole('button', { name: /Atribuídos/ }).textContent).toContain('1');
+    expect(within(nav).getByRole('button', { name: /Com outros/ }).textContent).toContain('1');
     expect(within(nav).getByRole('button', { name: /Resolvidos/ }).textContent).toContain('1');
     expect(screen.getByText('Assunto 1')).toBeTruthy();
     expect(screen.queryByText('Assunto 3')).toBeNull();
@@ -118,16 +120,47 @@ describe('SupportDesk: responsável de cada ticket', () => {
     expect(screen.queryByText('Assunto 2')).toBeNull();
   });
 
-  it('conta de colaborador e de admin da mesma pessoa contam como "Meus"', () => {
+  it('conta de colaborador e de admin da mesma pessoa contam como "Comigo"', () => {
     renderDesk([
       ticket('1', { assignee_user_id: ME_WORKER }),
       ticket('2', { assignee_user_id: OTHER }),
       ticket('3'),
     ]);
     const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    expect(within(nav).getByRole('button', { name: /Meus/ }).textContent).toContain('1');
-    expect(within(nav).getByRole('button', { name: /Atribuídos/ }).textContent).toContain('1');
+    expect(within(nav).getByRole('button', { name: /Comigo/ }).textContent).toContain('1');
+    expect(within(nav).getByRole('button', { name: /Com outros/ }).textContent).toContain('1');
     expect(screen.getByText('Assunto 1')).toBeTruthy();
+  });
+
+  it('diz por palavras que tickets se estão a ver, em cada fila e por pessoa', () => {
+    renderDesk(TICKETS);
+    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
+    expect(screen.getByRole('heading', { name: 'Comigo' })).toBeTruthy();
+    fireEvent.click(within(nav).getByRole('button', { name: /Sem responsável/ }));
+    expect(screen.getByRole('heading', { name: 'Sem responsável' })).toBeTruthy();
+    expect(screen.getByText(/ainda sem ninguém/)).toBeTruthy();
+    fireEvent.click(within(nav).getByRole('button', { name: /Bruno M\./ }));
+    expect(screen.getByRole('heading', { name: 'Com Bruno M.' })).toBeTruthy();
+  });
+
+  it('cada linha mostra quem pediu e o início da mensagem; o responsável só quando é outro', () => {
+    renderDesk(TICKETS);
+    const row = screen.getByText('Assunto 1').closest('button') as HTMLElement;
+    expect(within(row).getByText('Carla')).toBeTruthy();
+    expect(within(row).getByText('Olá')).toBeTruthy();
+    expect(within(row).getByText('À espera da sua resposta')).toBeTruthy();
+    expect(within(row).queryByText(/responde$/)).toBeNull();
+    fireEvent.click(screen.getAllByRole('button', { name: /Com outros/ })[0]);
+    const other = screen.getByText('Assunto 2').closest('button') as HTMLElement;
+    expect(within(other).getByText('Bruno M. responde')).toBeTruthy();
+    expect(within(other).getByText('À espera de resposta')).toBeTruthy();
+  });
+
+  it('cliente da Realize Mail (sem ficha) aparece pelo nome que vem no ticket', () => {
+    const semFicha = { employees: null } as unknown as Partial<SupportTicket>;
+    renderDesk([ticket('1', { ...semFicha, requester_name: 'Clínica Sol' })]);
+    const row = screen.getByText('Assunto 1').closest('button') as HTMLElement;
+    expect(within(row).getByText('Clínica Sol')).toBeTruthy();
   });
 
   it('"Equipa" sem membros mostra quem tem tickets e filtra por pessoa', () => {

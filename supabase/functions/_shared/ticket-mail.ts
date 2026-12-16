@@ -100,6 +100,45 @@ export const findRecentOwnTicket = async (
 };
 
 /**
+ * Para onde vai o aviso de um ticket: os emails do departamento e o email escolhido para cada pessoa
+ * da equipa. Sem nenhum dos dois, o email geral das definições. Nunca repete um endereço.
+ */
+export const ticketRecipients = async (
+  db: SupabaseClient,
+  ticket: TicketRow
+): Promise<string[]> => {
+  const [department, members] = await Promise.all([
+    ticket.department_id
+      ? db
+          .from('notification_emails_support')
+          .select('email')
+          .eq('department_id', ticket.department_id)
+          .eq('is_active', true)
+      : Promise.resolve({ data: [], error: null }),
+    db.rpc('support_ticket_member_emails', { p_ticket: ticket.id }),
+  ]);
+  // Uma das listas falhar não pode calar a outra.
+  if (department.error) console.error('Error fetching department emails:', department.error);
+  if (members.error) console.error('Error fetching member emails:', members.error);
+  const emails = [
+    ...((department.data ?? []) as { email: string | null }[]).map(row => row.email),
+    ...((members.data ?? []) as string[]),
+  ]
+    .map(email => email?.trim().toLowerCase())
+    .filter((email): email is string => !!email);
+  if (emails.length > 0) return [...new Set(emails)];
+
+  const { data, error } = await db
+    .from('system_settings')
+    .select('value')
+    .eq('key', 'notification_email')
+    .maybeSingle();
+  if (error) throw error;
+  const fallback = (data as { value: string | null } | null)?.value?.trim();
+  return fallback ? [fallback] : [];
+};
+
+/**
  * Quem pede pode tratar este ticket (administrador ou equipa do departamento)? A pergunta vai à
  * base com a sessão da própria pessoa (a função rz_can_handle_ticket usa auth.uid()).
  */

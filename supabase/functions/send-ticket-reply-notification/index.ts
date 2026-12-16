@@ -1,6 +1,6 @@
 import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { errorResponse, isRecent } from '../_shared/guard.ts';
+import { errorResponse, escapeHtml, isRecent, oneLine } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
 import { loadTicket, ticketParty, ticketRecipients } from '../_shared/ticket-mail.ts';
 
@@ -98,19 +98,19 @@ const handler = async (req: Request): Promise<Response> => {
       <table style="width: 100%; border-collapse: collapse;">
         <tr>
           <td style="padding: 8px 0; color: #666; width: 140px;"><strong>Colaborador:</strong></td>
-          <td style="padding: 8px 0;">${employeeName}</td>
+          <td style="padding: 8px 0;">${escapeHtml(employeeName)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Email:</strong></td>
-          <td style="padding: 8px 0;">${employeeEmail}</td>
+          <td style="padding: 8px 0;">${escapeHtml(employeeEmail)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Empresa:</strong></td>
-          <td style="padding: 8px 0;">${companyName}</td>
+          <td style="padding: 8px 0;">${escapeHtml(companyName)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; color: #666;"><strong>Assunto:</strong></td>
-          <td style="padding: 8px 0;">${subject}</td>
+          <td style="padding: 8px 0;">${escapeHtml(subject)}</td>
         </tr>
       </table>
     </div>
@@ -120,7 +120,7 @@ const handler = async (req: Request): Promise<Response> => {
         Mensagem do Colaborador
       </h2>
       <div style="background: #f0f9ff; border-left: 4px solid #3b82f6; padding: 15px; border-radius: 0 8px 8px 0;">
-        <p style="color: #333; margin: 0; white-space: pre-wrap; line-height: 1.6;">${message}</p>
+        <p style="color: #333; margin: 0; white-space: pre-wrap; line-height: 1.6;">${escapeHtml(message)}</p>
       </div>
     </div>
     
@@ -149,7 +149,7 @@ const handler = async (req: Request): Promise<Response> => {
         body: JSON.stringify({
           sender: { name: 'Realize Gestão', email: 'noreply@dasprent.pt' },
           to: [{ email }],
-          subject: `💬 Nova Resposta: ${subject} - ${employeeName}`,
+          subject: `💬 Nova Resposta: ${oneLine(subject)} - ${oneLine(employeeName)}`,
           htmlContent,
         }),
       })

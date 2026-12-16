@@ -65,6 +65,12 @@ export const escapeHtml = (value: unknown): string =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+/** Texto numa só linha (para o assunto de um email: sem quebras de linha que o partam ou injetem cabeçalhos). */
+export const oneLine = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/[\r\n\u2028\u2029]+/g, ' ')
+    .trim();
+
 /** Janela em que um ticket ou resposta acabado de criar ainda pede o aviso. */
 export const RECENT_MS = 15 * 60_000;
 

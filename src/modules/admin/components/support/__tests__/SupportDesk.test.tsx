@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import { SupportDesk } from '../SupportDesk';
 
 const ME = 'u-me';
@@ -20,7 +20,11 @@ vi.mock('../../../hooks/useSupportConversation', () => ({
   useReplyMarks: () => [],
   useSupportRealtime: () => undefined,
   useCurrentUserId: () => ME,
-  useMyIdentityIds: () => [ME, ME_WORKER],
+  useMyIdentityIds: () => ({
+    myIds: identity.ids,
+    isLoading: false,
+    refetch: identity.refetch,
+  }),
 }));
 vi.mock('@/modules/support/hooks/useSupportPeople', () => ({
   useSupportPeople: () => ({
@@ -35,10 +39,30 @@ vi.mock('@/modules/support/hooks/useSupportTeam', () => ({
   useSupportTeam: () => ({ membersOf: () => team.members }),
 }));
 vi.mock('../SupportTicketDetail', () => ({
-  SupportTicketDetail: ({ readOnly }: { readOnly?: boolean }) => (
-    <div data-testid="detalhe" data-readonly={String(!!readOnly)} />
+  SupportTicketDetail: ({
+    onAssign,
+  }: {
+    onAssign: (person: { id: string; name: string } | null) => void;
+  }) => (
+    <div data-testid="detalhe">
+      <button onClick={() => onAssign({ id: 'u-other', name: 'Bruno Matos' })}>
+        passar ao Bruno
+      </button>
+      <button onClick={() => onAssign({ id: 'u-me', name: 'Ana Costa' })}>ficar comigo</button>
+      <button onClick={() => onAssign(null)}>tirar</button>
+    </div>
   ),
 }));
+const identity = vi.hoisted(() => ({
+  ids: ['u-me', 'u-me-worker'] as string[],
+  refetch: vi.fn(),
+}));
+const { assign, toast } = vi.hoisted(() => ({
+  assign: vi.fn().mockResolvedValue({ error: null }),
+  toast: vi.fn(),
+}));
+vi.mock('../../../services/supportAdminService', () => ({ supportAdminService: { assign } }));
+vi.mock('@/hooks/use-toast', () => ({ toast }));
 
 const ticket = (id: string, over: Partial<SupportTicket> = {}): SupportTicket =>
   ({
@@ -57,22 +81,24 @@ const ticket = (id: string, over: Partial<SupportTicket> = {}): SupportTicket =>
     ...over,
   }) as SupportTicket;
 
+const Where = () => <output data-testid="onde">{useLocation().search}</output>;
 const renderDesk = (
   tickets: SupportTicket[],
-  extra: { ownTickets?: SupportTicket[]; url?: string } = {}
+  extra: { url?: string; isError?: boolean; refetch?: () => void } = {}
 ) =>
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={[extra.url ?? '/']}>
         <SupportDesk
           tickets={tickets}
-          ownTickets={extra.ownTickets}
           isLoading={false}
-          refetch={vi.fn()}
+          isError={extra.isError}
+          refetch={extra.refetch ?? vi.fn()}
           updateTicketStatus={vi.fn()}
           departments={[{ id: 'd1', name: 'Geral' }]}
           renderHeader={summary => <p data-testid="resumo">{summary}</p>}
         />
+        <Where />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -83,77 +109,78 @@ const TICKETS = [
   ticket('3'),
   ticket('4'),
   ticket('5', { status: 'resolved', assignee_user_id: ME }),
+  ticket('6', { status: 'resolved', assignee_user_id: OTHER }),
 ];
+const nav = () => screen.getByRole('navigation', { name: 'Filas de tickets' });
+const queue = (name: RegExp) => within(nav()).getByRole('button', { name });
 
-describe('SupportDesk: responsável de cada ticket', () => {
+describe('SupportDesk: os meus tickets e os que ninguém tem', () => {
   // A equipa não vaza de um teste para o seguinte, mesmo que uma asserção falhe.
   afterEach(() => {
     team.members = [];
+    assign.mockClear();
+    toast.mockClear();
   });
 
-  it('cabeçalho: à espera · sem responsável · por resolver', () => {
+  it('o número da fila, o resumo e a lista dizem o mesmo', () => {
     renderDesk(TICKETS);
-    expect(screen.getByTestId('resumo').textContent).toBe(
-      '4 à espera · 2 sem responsável · 4 por resolver'
-    );
+    expect(screen.getByTestId('resumo').textContent).toBe('1 consigo · 2 sem responsável');
+    expect(queue(/Em aberto/).textContent).toContain('3');
+    expect(screen.getAllByText(/^Assunto/)).toHaveLength(3);
   });
 
-  it('abre em "Comigo" quando há tickets meus, com os contadores das quatro filas', () => {
+  it('em aberto junta os meus e os sem responsável numa só lista, sem os de colegas', () => {
     renderDesk(TICKETS);
-    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    expect(
-      within(nav)
-        .getByRole('button', { name: /Comigo/ })
-        .getAttribute('aria-current')
-    ).toBe('true');
-    expect(within(nav).getByRole('button', { name: /Comigo/ }).textContent).toContain('1');
-    expect(within(nav).getByRole('button', { name: /Sem responsável/ }).textContent).toContain('2');
-    expect(within(nav).getByRole('button', { name: /Com outros/ }).textContent).toContain('1');
-    expect(within(nav).getByRole('button', { name: /Resolvidos/ }).textContent).toContain('1');
-    expect(screen.getByText('Assunto 1')).toBeTruthy();
-    expect(screen.queryByText('Assunto 3')).toBeNull();
-  });
-
-  it('sem tickets meus abre em "Sem responsável"', () => {
-    renderDesk(TICKETS.filter(t => t.assignee_user_id !== ME));
-    expect(screen.getByText('Assunto 3')).toBeTruthy();
+    expect(queue(/Em aberto/).getAttribute('aria-current')).toBe('true');
+    const mine = screen.getByRole('region', { name: 'Comigo' });
+    expect(within(mine).getByText('Assunto 1')).toBeTruthy();
+    const free = screen.getByRole('region', { name: 'Sem responsável' });
+    expect(within(free).getByText('Assunto 3')).toBeTruthy();
+    expect(within(free).getByText(/Quem responder fica com o ticket/)).toBeTruthy();
     expect(screen.queryByText('Assunto 2')).toBeNull();
   });
 
-  it('conta de colaborador e de admin da mesma pessoa contam como "Comigo"', () => {
-    renderDesk([
-      ticket('1', { assignee_user_id: ME_WORKER }),
-      ticket('2', { assignee_user_id: OTHER }),
-      ticket('3'),
-    ]);
-    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    expect(within(nav).getByRole('button', { name: /Comigo/ }).textContent).toContain('1');
-    expect(within(nav).getByRole('button', { name: /Com outros/ }).textContent).toContain('1');
-    expect(screen.getByText('Assunto 1')).toBeTruthy();
-  });
-
-  it('diz por palavras que tickets se estão a ver, em cada fila e por pessoa', () => {
+  it('já não há filas separadas para sem responsável, com outros e pedidos que fiz', () => {
     renderDesk(TICKETS);
-    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    expect(screen.getByRole('heading', { name: 'Comigo' })).toBeTruthy();
-    fireEvent.click(within(nav).getByRole('button', { name: /Sem responsável/ }));
-    expect(screen.getByRole('heading', { name: 'Sem responsável' })).toBeTruthy();
-    expect(screen.getByText(/ainda sem ninguém/)).toBeTruthy();
-    fireEvent.click(within(nav).getByRole('button', { name: /Bruno M\./ }));
-    expect(screen.getByRole('heading', { name: 'Com Bruno M.' })).toBeTruthy();
+    expect(within(nav()).getAllByRole('button')).toHaveLength(2);
   });
 
-  it('cada linha mostra quem pediu e o início da mensagem; o responsável só quando é outro', () => {
+  it('resolvidos: os meus, não os de colegas', () => {
+    renderDesk(TICKETS);
+    fireEvent.click(queue(/Resolvidos/));
+    expect(screen.getByText('Assunto 5')).toBeTruthy();
+    expect(screen.queryByText('Assunto 6')).toBeNull();
+  });
+
+  it('conta de colaborador e de admin da mesma pessoa contam como "Comigo"', () => {
+    renderDesk([ticket('1', { assignee_user_id: ME_WORKER })]);
+    expect(
+      within(screen.getByRole('region', { name: 'Comigo' })).getByText('Assunto 1')
+    ).toBeTruthy();
+  });
+
+  it('o ticket de quem saiu da equipa aparece para alguém lhe pegar', () => {
+    team.members = [ME];
+    renderDesk(TICKETS);
+    const left = screen.getByRole('region', { name: 'De quem saiu da equipa' });
+    expect(within(left).getByText('Assunto 2')).toBeTruthy();
+    expect(within(left).getByText('Bruno M. responde')).toBeTruthy();
+  });
+
+  it('com ?q= (tickets de um cliente) procura em todos; limpar volta à fila', () => {
+    renderDesk(TICKETS, { url: '/?q=assunto' });
+    expect(screen.getByText('Assunto 2')).toBeTruthy();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    expect(screen.queryByText('Assunto 2')).toBeNull();
+    expect(queue(/Em aberto/).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('cada linha mostra quem pediu, o início da mensagem e de quem é a vez', () => {
     renderDesk(TICKETS);
     const row = screen.getByText('Assunto 1').closest('button') as HTMLElement;
     expect(within(row).getByText('Carla')).toBeTruthy();
     expect(within(row).getByText('Olá')).toBeTruthy();
     expect(within(row).getByText('À espera da sua resposta')).toBeTruthy();
-    expect(within(row).queryByText(/responde$/)).toBeNull();
-    fireEvent.click(screen.getAllByRole('button', { name: /Com outros/ })[0]);
-    const other = screen.getByText('Assunto 2').closest('button') as HTMLElement;
-    expect(within(other).getByText('Bruno M. responde')).toBeTruthy();
-    expect(within(other).getByText('À espera de resposta')).toBeTruthy();
   });
 
   it('cliente da Realize Mail (sem ficha) aparece pelo nome que vem no ticket', () => {
@@ -163,60 +190,67 @@ describe('SupportDesk: responsável de cada ticket', () => {
     expect(within(row).getByText('Clínica Sol')).toBeTruthy();
   });
 
-  it('"Equipa" sem membros mostra quem tem tickets e filtra por pessoa', () => {
-    team.members = [];
+  it('a equipa mostra os membros e os tickets de cada um, só para consulta', () => {
+    team.members = [ME, OTHER, 'u-thiago'];
     renderDesk(TICKETS);
-    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    fireEvent.click(within(nav).getByRole('button', { name: /Bruno M\./ }));
-    expect(screen.getByText('Assunto 2')).toBeTruthy();
-    expect(screen.queryByText('Assunto 1')).toBeNull();
+    const group = screen.getByRole('region', { name: 'Equipa de Geral' });
+    const people = within(group).getAllByRole('listitem');
+    expect(people.map(item => item.textContent)).toEqual([
+      expect.stringContaining('Ana C. (eu)1'),
+      expect.stringContaining('Bruno M.1'),
+      expect.stringContaining('…0'),
+    ]);
+    expect(within(group).queryByRole('button')).toBeNull();
   });
 
-  it('"Equipa" com membros mostra só os membros, também sem tickets', () => {
-    team.members = [OTHER, 'u-thiago'];
-    renderDesk(TICKETS);
-    const nav = screen.getByRole('navigation', { name: 'Filas do suporte' });
-    // Ana tem tickets mas não é membro do departamento: não aparece
-    expect(within(nav).queryByRole('button', { name: /Ana C\./ })).toBeNull();
-    expect(within(nav).getByRole('button', { name: /Bruno M\./ }).textContent).toContain('1');
-    // Membro sem tickets abertos: aparece mas não se pode filtrar (lista vazia)
-    const thiago = within(nav).getByText('…').closest('button') as HTMLButtonElement;
-    expect(thiago.disabled).toBe(true);
-    expect(thiago.textContent).toContain('0');
+  it('passar a um colega avisa, fecha o ticket e tira-o de "Comigo"', async () => {
+    renderDesk(TICKETS, { url: '/?t=1' });
+    fireEvent.click(screen.getByRole('button', { name: 'passar ao Bruno' }));
+    await waitFor(() => expect(screen.queryByTestId('detalhe')).toBeNull());
+    expect(assign).toHaveBeenCalledWith('1', OTHER);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Ticket passado a Bruno Matos' })
+    );
   });
 
-  describe('"Pedidos que fiz"', () => {
-    // 3 e 5 são do departamento que trato; "x" é um pedido meu a outro departamento.
-    const own = [ticket('3'), ticket('x', { department_id: 'd9' }), ticket('5')];
-    const nav = () => screen.getByRole('navigation', { name: 'Filas do suporte' });
+  it('ficar eu com o ticket, ou tirar o responsável, deixa-o aberto', async () => {
+    renderDesk(TICKETS, { url: '/?t=3' });
+    fireEvent.click(screen.getByRole('button', { name: 'ficar comigo' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: 'O ticket ficou consigo' })
+      )
+    );
+    expect(screen.getByTestId('detalhe')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'tirar' }));
+    await waitFor(() => expect(assign).toHaveBeenLastCalledWith('3', null));
+    expect(screen.getByTestId('detalhe')).toBeTruthy();
+  });
 
-    it('sem pedidos próprios (fora do Workspace) a fila não existe', () => {
-      renderDesk(TICKETS);
-      expect(within(nav()).queryByRole('button', { name: /Pedidos que fiz/ })).toBeNull();
-    });
+  it('se não carregou diz que falhou e deixa tentar de novo, em vez de "não há tickets"', () => {
+    const refetch = vi.fn();
+    renderDesk([], { isError: true, refetch });
+    expect(screen.getByText('Não foi possível carregar os tickets.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(refetch).toHaveBeenCalled();
+  });
 
-    it('lista os pedidos que fiz, resolvidos e de outros departamentos incluídos', () => {
-      renderDesk(TICKETS, { ownTickets: own });
-      const button = within(nav()).getByRole('button', { name: /Pedidos que fiz/ });
-      expect(button.textContent).toContain('3');
-      // o de outro departamento não aparece nas filas normais...
-      expect(screen.queryByText('Assunto x')).toBeNull();
-      fireEvent.click(button);
-      // ...só aqui, com os meus que trato
-      expect(screen.getByText('Assunto x')).toBeTruthy();
-      expect(screen.getByText('Assunto 3')).toBeTruthy();
-      expect(screen.getByText('Assunto 5')).toBeTruthy();
-      expect(screen.queryByText('Assunto 1')).toBeNull();
-    });
+  it('se não se sabe quem é a pessoa, não fica a carregar para sempre', () => {
+    identity.ids = [];
+    renderDesk(TICKETS);
+    fireEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(identity.refetch).toHaveBeenCalled();
+    identity.ids = [ME, ME_WORKER];
+  });
 
-    it('um pedido que não trato abre só para leitura; os que trato, não', () => {
-      renderDesk(TICKETS, { ownTickets: own, url: '/?t=x' });
-      expect(screen.getByTestId('detalhe').getAttribute('data-readonly')).toBe('true');
-    });
+  it('abrir um ticket não perde a pesquisa do endereço', () => {
+    renderDesk(TICKETS, { url: '/?q=assunto' });
+    fireEvent.click(screen.getByText('Assunto 2'));
+    expect(screen.getByTestId('onde').textContent).toBe('?q=assunto&t=2');
+  });
 
-    it('um ticket que trato nunca fica só para leitura', () => {
-      renderDesk(TICKETS, { ownTickets: own, url: '/?t=3' });
-      expect(screen.getByTestId('detalhe').getAttribute('data-readonly')).toBe('false');
-    });
+  it('sem tickets em aberto diz isso mesmo', () => {
+    renderDesk([]);
+    expect(screen.getByText('Não há tickets em aberto para si.')).toBeTruthy();
   });
 });

@@ -3,9 +3,8 @@ import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useWorkspace } from '../../context/workspaceContext';
-import { useSupportDesk } from '@/modules/support/hooks/useSupportDesk';
 import { MANAGEMENT_LABEL, useAdminMenu } from '../../hooks/useManagementGroup';
-import { SETTINGS_MODULE, modulePath, visibleGroups } from '../../lib/navigation';
+import { SETTINGS_MODULE, WORKSPACE_GROUPS, modulePath } from '../../lib/navigation';
 import { AdminCompanyScope } from '@/components/layout/AdminCompanyScope';
 import { ModuleIcon } from '../ModuleIcon';
 
@@ -17,9 +16,8 @@ interface MobileMenuSheetProps {
 /** Menu completo no telemóvel: todos os módulos em mosaicos, por grupo. */
 export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({ open, onOpenChange }) => {
   const { basePath } = useWorkspace();
-  const { isAgent } = useSupportDesk();
   const groups = [
-    ...useAdminMenu(visibleGroups({ supportDesk: isAgent })),
+    ...useAdminMenu(WORKSPACE_GROUPS),
     { label: 'Conta', modules: [SETTINGS_MODULE] },
   ];
 

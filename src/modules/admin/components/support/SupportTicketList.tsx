@@ -1,9 +1,8 @@
 import React from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
 import { pt } from 'date-fns/locale';
-import { MessageSquare } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import type { SupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import {
@@ -13,7 +12,6 @@ import {
   turnText,
   type TicketActivity,
 } from '../../lib/supportTickets';
-import { AssigneeAvatar } from './AssigneeAvatar';
 
 interface SupportTicketListProps {
   tickets: SupportTicket[];
@@ -24,8 +22,8 @@ interface SupportTicketListProps {
   people: SupportPeople;
   /** Ids de quem está a ver a lista, contas unificadas incluídas. */
   myIds: readonly string[];
-  /** Os pedidos que a própria pessoa abriu: mostra quem responde em vez de quem pediu. */
-  isOwnRequests: boolean;
+  /** Marca os que não têm responsável (desnecessário quando a lista já está separada por isso). */
+  markUnassigned?: boolean;
 }
 
 const PRIORITY_CHIP: Record<string, string> = {
@@ -42,16 +40,8 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   departmentName,
   people,
   myIds,
-  isOwnRequests,
+  markUnassigned = false,
 }) => {
-  if (!tickets.length)
-    return (
-      <div className="flex flex-col items-center px-6 py-16 text-center text-rz-muted">
-        <MessageSquare className="h-10 w-10 opacity-50" />
-        <p className="mt-3 text-[14px]">Nenhum ticket com estes filtros.</p>
-      </div>
-    );
-
   return (
     <ul className="space-y-1 p-2">
       {tickets.map(ticket => {
@@ -81,20 +71,11 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                   : 'hover:bg-rz-canvas'
               )}
             >
-              {isOwnRequests ? (
-                <AssigneeAvatar
-                  name={assigneeId ? (assigneeName ?? '·') : null}
-                  photo={people.photoOf(assigneeId)}
-                  className="mt-0.5"
-                  decorative
-                />
-              ) : (
-                <UserAvatar
-                  name={requester}
-                  userId={ticket.employees?.user_id ?? ticket.requester_user_id}
-                  className="mt-0.5"
-                />
-              )}
+              <UserAvatar
+                name={requester}
+                userId={ticket.employees?.user_id ?? ticket.requester_user_id}
+                className="mt-0.5"
+              />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2">
                   <p
@@ -103,7 +84,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                       activity.awaiting ? 'font-bold' : 'font-semibold'
                     )}
                   >
-                    {isOwnRequests ? (dept ?? 'Suporte') : requester}
+                    {requester}
                   </p>
                   <time
                     dateTime={activity.lastActivityAt}
@@ -124,7 +105,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                   <span>{ticket.message}</span>
                 </p>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-                  {!done && !assigneeId && (
+                  {markUnassigned && !done && !assigneeId && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                       Sem responsável
                     </span>
@@ -143,7 +124,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                           : 'text-rz-muted'
                     }
                   >
-                    {turnText(activity, { isMine, isOwnRequest: isOwnRequests })}
+                    {turnText(activity, { isMine })}
                   </span>
                   {!done && PRIORITY_CHIP[ticket.priority] && (
                     <span
@@ -155,7 +136,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                       {PRIORITY_LABELS[ticket.priority]}
                     </span>
                   )}
-                  {dept && !isOwnRequests && <span className="text-rz-muted">{dept}</span>}
+                  {dept && <span className="text-rz-muted">{dept}</span>}
                 </p>
               </div>
             </button>

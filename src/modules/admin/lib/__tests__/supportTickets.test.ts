@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import {
   assignmentText,
   conversationBubbles,
@@ -11,6 +11,7 @@ import {
   statusLabel,
   teamGroups,
   teamWorkload,
+  ticketOwner,
   turnText,
   ticketActivity,
   ticketPrintHtml,
@@ -85,7 +86,13 @@ describe('filterTickets', () => {
     ticket({ id: 'c', subject: 'Férias', created_at: '2026-09-01T00:00:00Z' }),
   ];
   const activityOf = (t: SupportTicket) => ticketActivity(t, [], now);
-  const base = { queue: 'all' as const, search: '', priority: 'all', departmentId: 'all' };
+  const base = {
+    queue: 'all' as const,
+    search: '',
+    priority: 'all',
+    departmentId: 'all',
+    ownerOf: () => 'free' as const,
+  };
 
   it('awaiting first, by priority then oldest', () => {
     expect(filterTickets(tickets, base, activityOf).map(t => t.id)).toEqual(['b', 'c', 'a']);
@@ -173,56 +180,45 @@ describe('responsável do ticket', () => {
     ticket({ id: 'e', assignee_user_id: ana }),
   ];
   const activityOf = (t: SupportTicket) => ticketActivity(t, [], now);
-  const base = { search: '', priority: 'all', departmentId: 'all', userIds: [ana] };
+  const ownerOf = (t: SupportTicket) => ticketOwner(t, [ana]);
+  const base = { search: '', priority: 'all', departmentId: 'all', ownerOf };
   const ids = (queue: QueueFilter) =>
     filterTickets(tickets, { ...base, queue }, activityOf)
       .map(t => t.id)
       .sort();
 
-  it('queues: Meus, Sem responsável, Atribuídos (a outra pessoa) e Resolvidos', () => {
-    expect(ids('meus')).toEqual(['a', 'e']);
-    expect(ids('unassigned')).toEqual(['c']);
-    expect(ids('assigned')).toEqual(['b']);
+  it('em aberto: os meus e os que não têm ninguém, nunca os de um colega', () => {
+    expect(ids('inbox')).toEqual(['a', 'c', 'e']);
     expect(ids('done')).toEqual(['d']);
+    expect(ids('all')).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 
-  it('nobody is "mine" while the session is unknown', () => {
-    const list = filterTickets(tickets, { ...base, userIds: [], queue: 'meus' }, activityOf);
-    expect(list).toEqual([]);
-    const assigned = filterTickets(
-      tickets,
-      { ...base, userIds: [], queue: 'assigned' },
-      activityOf
-    );
-    expect(assigned).toEqual([]);
-  });
-
-  it('merged accounts: a ticket assigned to any of my ids is mine, not "Atribuídos"', () => {
-    const worker = 'u-ana-worker';
-    const mine = [ana, worker];
-    const list = [
-      ticket({ id: 'w', assignee_user_id: worker }),
-      ticket({ id: 'b', assignee_user_id: bruno }),
+  it('resolvidos: também só os meus e os sem responsável', () => {
+    const done = [
+      ticket({ id: 'x', assignee_user_id: bruno, status: 'resolved' }),
+      ticket({ id: 'y', assignee_user_id: null, status: 'closed' }),
     ];
-    const pick = (queue: QueueFilter) =>
-      filterTickets(list, { ...base, userIds: mine, queue }, activityOf).map(t => t.id);
-    expect(pick('meus')).toEqual(['w']);
-    expect(pick('assigned')).toEqual(['b']);
+    expect(filterTickets(done, { ...base, queue: 'done' }, activityOf).map(t => t.id)).toEqual([
+      'y',
+    ]);
   });
 
-  it('shows one person only when chosen in "Equipa"', () => {
-    const list = filterTickets(
-      tickets,
-      { ...base, queue: 'active', assigneeId: bruno },
-      activityOf
-    );
-    expect(list.map(t => t.id)).toEqual(['b']);
+  it('contas unificadas: atribuído a qualquer uma das minhas contas é meu', () => {
+    const worker = 'u-ana-worker';
+    expect(ticketOwner(ticket({ assignee_user_id: worker }), [ana, worker])).toBe('mine');
+    expect(ticketOwner(ticket({ assignee_user_id: bruno }), [ana, worker])).toBe('colleague');
   });
 
-  it('header summary: à espera · sem responsável · por resolver', () => {
-    expect(deskSummary(tickets, activityOf).text).toBe(
-      '4 à espera · 1 sem responsável · 4 por resolver'
-    );
+  it('um ticket de quem já saiu da equipa volta a aparecer; com a equipa por carregar, não', () => {
+    const team = (members: string[]) => () => members;
+    const left = ticket({ assignee_user_id: bruno });
+    expect(ticketOwner(left, [ana], team([ana]))).toBe('left');
+    expect(ticketOwner(left, [ana], team([ana, bruno]))).toBe('colleague');
+    expect(ticketOwner(left, [ana], team([]))).toBe('colleague');
+  });
+
+  it('header summary: consigo · sem responsável, só em aberto', () => {
+    expect(deskSummary(tickets, ownerOf)).toBe('2 consigo · 1 sem responsável');
   });
 
   it('workload counts only open tickets, busiest first', () => {
@@ -252,14 +248,6 @@ describe('responsável do ticket', () => {
     expect(
       teamWorkload(['u-a', 'u-x'], [{ userId: 'u-x', count: 3 }], id => names[id] ?? null)[0].userId
     ).toBe('u-x');
-  });
-
-  it('"Pedidos que fiz": só os tickets pedidos pela própria pessoa, resolvidos incluídos', () => {
-    const requestedIds = new Set(['a', 'd', 'c']);
-    const list = filterTickets(tickets, { ...base, queue: 'requested', requestedIds }, activityOf);
-    expect(list.map(t => t.id).sort()).toEqual(['a', 'c', 'd']);
-    // sem a lista dos pedidos próprios a fila fica vazia
-    expect(filterTickets(tickets, { ...base, queue: 'requested' }, activityOf)).toEqual([]);
   });
 
   it('team: ties go by name; no members falls back to who has tickets', () => {
@@ -309,15 +297,10 @@ describe('responsável do ticket', () => {
   });
 
   it('turnText speaks to whoever is looking', () => {
-    const other = { isMine: false, isOwnRequest: false };
-    const mine = { isMine: true, isOwnRequest: false };
-    const own = { isMine: false, isOwnRequest: true };
-    expect(turnText({ waitingOn: 'support' }, mine)).toBe('À espera da sua resposta');
-    expect(turnText({ waitingOn: 'support' }, other)).toBe('À espera de resposta');
-    expect(turnText({ waitingOn: 'support' }, own)).toBe('À espera de resposta');
-    expect(turnText({ waitingOn: 'employee' }, mine)).toBe('À espera do colaborador');
-    expect(turnText({ waitingOn: 'employee' }, own)).toBe('Já lhe responderam');
-    expect(turnText({ waitingOn: null }, mine)).toBe('Resolvido');
+    expect(turnText({ waitingOn: 'support' }, { isMine: true })).toBe('À espera da sua resposta');
+    expect(turnText({ waitingOn: 'support' }, { isMine: false })).toBe('À espera de resposta');
+    expect(turnText({ waitingOn: 'employee' }, { isMine: true })).toBe('À espera do colaborador');
+    expect(turnText({ waitingOn: null }, { isMine: true })).toBe('Resolvido');
   });
 
   it('knows whose turn it is', () => {

@@ -7,7 +7,7 @@ import { sectionFor } from '../../lib/sections';
 
 /**
  * Separadores no topo das páginas que juntam a parte do colaborador e a de gestão (Férias,
- * Colaboradores, Tickets, Definições): só aparecem a administradores, com o que cada um pode ver.
+ * Colaboradores, Definições): só aparecem a administradores, com o que cada um pode ver.
  */
 export const SectionTabs: React.FC = () => {
   const { pathname, search } = useLocation();
@@ -18,10 +18,9 @@ export const SectionTabs: React.FC = () => {
 
   const tabs = current.section.tabs.filter(
     tab =>
-      !(tab.coveredBy && canView(tab.coveredBy)) &&
-      (!tab.adminModule ||
-        canView(tab.adminModule) ||
-        (tab.adminModule === 'settings' && isSuperAdmin))
+      !tab.adminModule ||
+      canView(tab.adminModule) ||
+      (tab.adminModule === 'settings' && isSuperAdmin)
   );
   if (tabs.length < 2) return null;
 

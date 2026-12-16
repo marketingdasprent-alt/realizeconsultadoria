@@ -8,11 +8,6 @@ export interface SectionTab {
   path: string;
   /** Permissão de admin que mostra o separador (sem ela: separador de toda a gente). */
   adminModule?: string;
-  /**
-   * Permissão de admin cujo separador já inclui este (o separador esconde-se a quem a tem): a
-   * página de gestão traz lá dentro a parte pessoal, por isso não há dois separadores.
-   */
-  coveredBy?: string;
 }
 
 export interface Section {
@@ -33,13 +28,6 @@ export const SECTIONS: Section[] = [
     tabs: [{ label: 'Diretório', path: '/colaborador/pessoas' }],
   },
   {
-    module: 'tickets',
-    tabs: [
-      { label: 'Os meus tickets', path: '/colaborador/tickets', coveredBy: 'support' },
-      { label: 'Todos os tickets', path: ROUTES.ADMIN.SUPPORT, adminModule: 'support' },
-    ],
-  },
-  {
     module: 'settings',
     tabs: [
       { label: 'A minha conta', path: '/colaborador/definicoes' },
@@ -54,6 +42,8 @@ export const MERGED_ADMIN_PATHS = new Set<string>([
   // Colaboradores vive dentro de «Pessoas» (Diretório, com as fichas e a vista «Tabela»): não
   // volta à Gestão do menu.
   ROUTES.ADMIN.EMPLOYEES,
+  // Os tickets têm uma só entrada no menu, «Tickets»: quem é de um departamento responde aí.
+  ROUTES.ADMIN.SUPPORT,
   ...SECTIONS.flatMap(section => section.tabs.filter(tab => tab.adminModule).map(tab => tab.path)),
 ]);
 

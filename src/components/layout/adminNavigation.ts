@@ -128,7 +128,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       {
         href: ROUTES.ADMIN.SUPPORT,
         icon: Headset,
-        label: 'Suporte',
+        label: 'Tickets',
         moduleKey: 'support',
         tint: 'from-cyan-400 to-sky-600',
       },

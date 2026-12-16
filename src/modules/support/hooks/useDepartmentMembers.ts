@@ -11,6 +11,7 @@ import {
 } from '../services/departmentMembersService';
 import { memberEmailsService } from '../services/memberEmailsService';
 import { memberEmailsKey } from './useMemberEmails';
+import { DESK_ROOT_KEY } from './useSupportDesk';
 import { SUPPORT_TEAM_KEY } from './useSupportTeam';
 
 const ROOT = ['support', 'department-members'] as const;
@@ -76,6 +77,8 @@ export const useDepartmentMembers = (departmentId: string, departmentName: strin
     void queryClient.invalidateQueries({ queryKey: rosterKey(departmentId) });
     void queryClient.invalidateQueries({ queryKey: memberEmailsKey(departmentId) });
     void queryClient.invalidateQueries({ queryKey: SUPPORT_TEAM_KEY });
+    // Quem se adicionou (ou tirou) a si vê logo os tickets do departamento.
+    void queryClient.invalidateQueries({ queryKey: DESK_ROOT_KEY });
   };
   const onError = (error: unknown) => {
     // O erro da BD (PostgrestError) traz `code`, nem sempre é uma instância de Error.

@@ -2,7 +2,7 @@
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { matchesText } from '@/lib/text';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 
 export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 
@@ -158,61 +158,40 @@ export const ticketActivity = (
 };
 
 /**
- * Filas do suporte: Comigo (meus), Sem responsável, Com outros (assigned), Resolvidos e
- * Pedidos que fiz (os que a própria pessoa abriu).
- * 'awaiting', 'active' e 'all' são as filas antigas (ainda usadas por ?q= e pela pessoa escolhida).
+ * Filas dos tickets: em aberto (os meus e os que ainda não têm ninguém), resolvidos, e tudo
+ * ('all', só para procurar os tickets de um cliente com ?q=).
  */
-export type QueueFilter =
-  | 'meus'
-  | 'unassigned'
-  | 'assigned'
-  | 'done'
-  | 'requested'
-  | 'awaiting'
-  | 'active'
-  | 'all';
+export type QueueFilter = 'inbox' | 'done' | 'all';
+
+/** De quem é um ticket, para quem está a ver a lista. */
+export type TicketOwner = 'mine' | 'free' | 'left' | 'colleague';
+
+/**
+ * Meu, sem ninguém, de quem já não está na equipa ('left': alguém tem de lhe pegar) ou de um colega.
+ * `teamOf` vazio (equipa por carregar ou sem membros) não chega para dizer que alguém saiu.
+ */
+export const ticketOwner = (
+  ticket: Pick<SupportTicket, 'assignee_user_id' | 'department_id'>,
+  myIds: readonly string[],
+  teamOf: (departmentIds: readonly string[]) => string[] = () => []
+): TicketOwner => {
+  const assignee = ticket.assignee_user_id ?? null;
+  if (!assignee) return 'free';
+  if (myIds.includes(assignee)) return 'mine';
+  const team = ticket.department_id ? teamOf([ticket.department_id]) : [];
+  return team.length > 0 && !team.includes(assignee) ? 'left' : 'colleague';
+};
 
 export interface TicketFilters {
   queue: QueueFilter;
   search: string;
   priority: string;
   departmentId: string;
-  /** Ids de quem está a ver a lista, contas unificadas incluídas (para "Meus"). */
-  userIds?: readonly string[];
-  /** Tickets que a própria pessoa abriu (fila "Pedidos que fiz"). */
-  requestedIds?: ReadonlySet<string>;
-  /** Só os tickets desta pessoa (clicar em "Equipa · em curso"). */
-  assigneeId?: string | null;
+  ownerOf: (ticket: SupportTicket) => TicketOwner;
 }
 
-const inQueue = (
-  queue: QueueFilter,
-  ticket: SupportTicket,
-  activity: TicketActivity,
-  userIds: readonly string[] | undefined,
-  requestedIds: ReadonlySet<string> | undefined
-): boolean => {
-  const open = !isDone(ticket.status);
-  const assignee = ticket.assignee_user_id ?? null;
-  switch (queue) {
-    case 'meus':
-      return open && !!assignee && !!userIds?.includes(assignee);
-    case 'unassigned':
-      return open && !assignee;
-    case 'assigned':
-      return open && !!assignee && !!userIds?.length && !userIds.includes(assignee);
-    case 'done':
-      return !open;
-    case 'requested':
-      return !!requestedIds?.has(ticket.id);
-    case 'awaiting':
-      return activity.awaiting;
-    case 'active':
-      return open;
-    default:
-      return true;
-  }
-};
+const inQueue = (queue: QueueFilter, ticket: SupportTicket, owner: TicketOwner): boolean =>
+  queue === 'all' || (owner !== 'colleague' && isDone(ticket.status) === (queue === 'done'));
 
 export const filterTickets = (
   tickets: SupportTicket[],
@@ -221,10 +200,7 @@ export const filterTickets = (
 ): SupportTicket[] =>
   tickets
     .filter(ticket => {
-      const activity = activityOf(ticket);
-      if (!inQueue(filters.queue, ticket, activity, filters.userIds, filters.requestedIds))
-        return false;
-      if (filters.assigneeId && ticket.assignee_user_id !== filters.assigneeId) return false;
+      if (!inQueue(filters.queue, ticket, filters.ownerOf(ticket))) return false;
       if (filters.priority !== 'all' && ticket.priority !== filters.priority) return false;
       if (filters.departmentId !== 'all' && ticket.department_id !== filters.departmentId)
         return false;
@@ -301,20 +277,14 @@ export const shortName = (name: string | null | undefined): string => {
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.` : parts[0];
 };
 
-/** Cabeçalho do suporte: "X à espera · Y sem responsável · Z por resolver". */
+/** Cabeçalho da página: "5 consigo · 31 sem responsável" (só os tickets em aberto). */
 export const deskSummary = (
   tickets: SupportTicket[],
-  activityOf: (ticket: SupportTicket) => TicketActivity
-): { awaiting: number; unassigned: number; open: number; text: string } => {
-  const open = tickets.filter(ticket => !isDone(ticket.status));
-  const awaiting = open.filter(ticket => activityOf(ticket).awaiting).length;
-  const unassigned = open.filter(ticket => !ticket.assignee_user_id).length;
-  return {
-    awaiting,
-    unassigned,
-    open: open.length,
-    text: `${awaiting} à espera · ${unassigned} sem responsável · ${open.length} por resolver`,
-  };
+  ownerOf: (ticket: SupportTicket) => TicketOwner
+): string => {
+  const owners = tickets.filter(ticket => !isDone(ticket.status)).map(ownerOf);
+  const count = (owner: TicketOwner) => owners.filter(item => item === owner).length;
+  return `${count('mine')} consigo · ${count('free')} sem responsável`;
 };
 
 /** Tickets por resolver de cada pessoa (carga da equipa), do mais carregado para o menos. */
@@ -393,11 +363,10 @@ export const teamGroups = (
 /** De quem é a vez, dito a quem está a ver a lista. */
 export const turnText = (
   activity: Pick<TicketActivity, 'waitingOn'>,
-  viewer: { isMine: boolean; isOwnRequest: boolean }
+  viewer: { isMine: boolean }
 ): string => {
   if (activity.waitingOn === null) return 'Resolvido';
-  if (activity.waitingOn === 'employee')
-    return viewer.isOwnRequest ? 'Já lhe responderam' : 'À espera do colaborador';
+  if (activity.waitingOn === 'employee') return 'À espera do colaborador';
   return viewer.isMine ? 'À espera da sua resposta' : 'À espera de resposta';
 };
 

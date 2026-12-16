@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -8,7 +8,7 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { getLogoBase64, getLogoHeaderHtml } from '@/lib/logo-utils';
 import { openPrintPreview } from '@/lib/print-preview';
-import type { SupportTicket } from '@/hooks/useAdminTickets';
+import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { useSupportTeam } from '@/modules/support/hooks/useSupportTeam';
 import {
@@ -21,10 +21,9 @@ import {
 import {
   deskSummary,
   filterTickets,
-  isDone,
   ticketActivity,
-  shortName,
   teamGroups,
+  ticketOwner,
   ticketPrintHtml,
   workloadByAssignee,
   type QueueFilter,
@@ -32,40 +31,37 @@ import {
 import { supportAdminService } from '../../services/supportAdminService';
 import { SupportFilters } from './SupportFilters';
 import { SupportSidebar } from './SupportSidebar';
-import { QUEUES, type MainQueue } from './supportQueues';
+import { SupportListMessage } from './SupportListMessage';
+import { INBOX_SECTIONS, QUEUES, type MainQueue } from './supportQueues';
 import { SupportTicketDetail } from './SupportTicketDetail';
 import { SupportTicketList } from './SupportTicketList';
 
 interface SupportDeskProps {
-  /** Só os tickets que esta pessoa pode tratar. */
+  /** Os tickets dos departamentos desta pessoa (os de colegas não aparecem na lista). */
   tickets: SupportTicket[];
   isLoading: boolean;
+  isError?: boolean;
   refetch: () => unknown;
   updateTicketStatus: (ticketId: string, status: string) => Promise<void>;
   /** Departamentos para o filtro (o filtro só aparece com mais de um). */
   departments: { id: string; name: string }[];
-  /**
-   * Os tickets que a própria pessoa abriu: com eles aparece a fila "Pedidos que fiz". Os que não
-   * estão em `tickets` (departamentos que não trata) só se leem, sem controlos de equipa.
-   */
-  ownTickets?: SupportTicket[];
-  /** Cabeçalho da página, com o resumo ("X à espera · Y sem responsável · Z por resolver"). */
+  /** Cabeçalho da página, com o resumo ("X consigo · Y sem responsável"). */
   renderHeader: (summary: string) => React.ReactNode;
   className?: string;
 }
 
 /**
- * Fila de suporte (admin e equipas no Workspace): filas e equipa à esquerda, os tickets no meio
- * (à espera de resposta primeiro) e o ticket aberto com a conversa à direita, cada um com o seu
- * responsável. Atualiza sozinha (tempo real).
+ * Responder aos tickets do departamento: à esquerda as filas e a equipa, no meio os tickets que são
+ * meus e os que ainda não têm ninguém, e à direita a conversa do ticket aberto. Atualiza sozinha
+ * (tempo real).
  */
 export const SupportDesk: React.FC<SupportDeskProps> = ({
   tickets,
   isLoading,
+  isError = false,
   refetch,
   updateTicketStatus,
   departments,
-  ownTickets,
   renderHeader,
   className,
 }) => {
@@ -73,13 +69,10 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   const marks = useReplyMarks();
   const [params, setParams] = useSearchParams();
   const me = useCurrentUserId();
-  const myIds = useMyIdentityIds();
-  // null = ainda sem escolha: abre em "Comigo" (ou em "Sem responsável" se não houver nenhum meu).
-  // Com ?q= (tickets de um cliente) mostra todos, sem fila destacada.
-  const [chosenQueue, setChosenQueue] = useState<QueueFilter | null>(() =>
-    params.get('q') ? 'all' : null
-  );
-  const [personId, setPersonId] = useState<string | null>(null);
+  const { myIds, isLoading: loadingMe, refetch: refetchMe } = useMyIdentityIds();
+  const listRef = useRef<HTMLDivElement>(null);
+  // Com ?q= (os tickets de um cliente) procura em tudo, também no que está com colegas.
+  const [queue, setQueue] = useState<QueueFilter>(() => (params.get('q') ? 'all' : 'inbox'));
   // ?q= (ex.: vindo de Admin → Realize Mail, os tickets de um cliente)
   const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [priority, setPriority] = useState('all');
@@ -99,31 +92,6 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     [repliesByTicket]
   );
 
-  const requestedIds = useMemo(
-    () => (ownTickets ? new Set(ownTickets.map(ticket => ticket.id)) : undefined),
-    [ownTickets]
-  );
-  // Os tickets que se tratam mais os pedidos próprios de outros departamentos (só leitura).
-  const requestedTickets = useMemo(() => {
-    if (!ownTickets) return tickets;
-    const handled = new Set(tickets.map(ticket => ticket.id));
-    return [...tickets, ...ownTickets.filter(ticket => !handled.has(ticket.id))];
-  }, [tickets, ownTickets]);
-  const filters = useMemo(
-    () => ({ search, priority, departmentId, userIds: myIds, requestedIds }),
-    [search, priority, departmentId, myIds, requestedIds]
-  );
-  const queues = useMemo(
-    () => (requestedIds ? QUEUES : QUEUES.filter(item => item.key !== 'requested')),
-    [requestedIds]
-  );
-  const hasMine = useMemo(
-    () =>
-      tickets.some(
-        t => !!t.assignee_user_id && myIds.includes(t.assignee_user_id) && !isDone(t.status)
-      ),
-    [tickets, myIds]
-  );
   const workload = useMemo(
     () =>
       workloadByAssignee(
@@ -156,75 +124,66 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
       ),
     [departments, departmentId, supportTeam, workload, myIds, people]
   );
-  // Filtro por pessoa só vale enquanto essa pessoa tiver tickets em curso (senão ficava uma lista vazia presa).
-  const activePerson =
-    personId && workload.some(item => item.userId === personId) ? personId : null;
-  const defaultQueue: QueueFilter = hasMine ? 'meus' : 'unassigned';
-  // A fila inicial fixa-se quando a lista e a sessão já carregaram: depois não salta sozinha
-  // (por exemplo quando se passa o último ticket "meu" a outra pessoa).
-  const [pinnedQueue, setPinnedQueue] = useState<QueueFilter | null>(null);
-  const ready = !isLoading && myIds.length > 0;
-  useEffect(() => {
-    if (ready && pinnedQueue === null) setPinnedQueue(defaultQueue);
-  }, [ready, pinnedQueue, defaultQueue]);
-  const queue: QueueFilter = activePerson ? 'active' : (chosenQueue ?? pinnedQueue ?? defaultQueue);
-  // Só "Pedidos que fiz" inclui os pedidos de departamentos que a pessoa não trata.
-  const visible = useMemo(
-    () =>
-      filterTickets(
-        queue === 'requested' ? requestedTickets : tickets,
-        { ...filters, queue, assigneeId: activePerson },
-        activityOf
-      ),
-    [tickets, requestedTickets, filters, queue, activePerson, activityOf]
+  const ownerOf = useCallback(
+    (ticket: SupportTicket) => ticketOwner(ticket, myIds, supportTeam.membersOf),
+    [myIds, supportTeam]
   );
-  const counts = useMemo(() => {
-    const result = { meus: 0, unassigned: 0, assigned: 0, done: 0, requested: 0 } as Record<
-      MainQueue,
-      number
-    >;
-    for (const item of queues) {
-      result[item.key] = filterTickets(
-        item.key === 'requested' ? requestedTickets : tickets,
-        { ...filters, queue: item.key },
-        activityOf
-      ).length;
-    }
-    return result;
-  }, [tickets, requestedTickets, filters, queues, activityOf]);
-  // O que se está a ver, por palavras: o nome da fila não chega para saber de quem são os tickets.
-  const heading = useMemo(() => {
-    if (activePerson) {
-      const name = people.nameOf(activePerson);
-      return {
-        label: name ? `Com ${shortName(name)}` : 'Com esta pessoa',
-        hint: 'Tickets em aberto que esta pessoa está a tratar.',
-      };
-    }
-    return (
-      QUEUES.find(item => item.key === queue) ?? {
-        label: 'Todos os tickets',
-        hint: 'Em aberto e resolvidos, de todas as filas.',
-      }
-    );
-  }, [activePerson, people, queue]);
-  const summary = useMemo(() => deskSummary(tickets, activityOf), [tickets, activityOf]);
-  const chooseQueue = (next: QueueFilter) => {
-    setPersonId(null);
-    setChosenQueue(next);
+  const filters = useMemo(
+    () => ({ search, priority, departmentId, ownerOf }),
+    [search, priority, departmentId, ownerOf]
+  );
+  const visible = useMemo(
+    () => filterTickets(tickets, { ...filters, queue }, activityOf),
+    [tickets, filters, queue, activityOf]
+  );
+  const counts = useMemo(
+    () =>
+      Object.fromEntries(
+        QUEUES.map(({ key }) => [
+          key,
+          filterTickets(tickets, { ...filters, queue: key }, activityOf).length,
+        ])
+      ) as Record<MainQueue, number>,
+    [tickets, filters, activityOf]
+  );
+  // Em aberto: os meus, depois os que ninguém tem. As outras filas são uma lista só.
+  const sections =
+    queue === 'inbox'
+      ? INBOX_SECTIONS.map(section => ({
+          ...section,
+          tickets: visible.filter(ticket => ownerOf(ticket) === section.owner),
+        })).filter(section => section.tickets.length > 0)
+      : [];
+  const summary = useMemo(() => deskSummary(tickets, ownerOf), [tickets, ownerOf]);
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    // Limpar a pesquisa de um cliente volta à fila normal.
+    if (!value && queue === 'all') setQueue('inbox');
+  };
+  // Sem saber quem é a pessoa, os tickets dela pareciam de colegas e a lista aparecia incompleta.
+  const loading = isLoading || loadingMe;
+  const failed = (isError && !tickets.length) || !myIds.length;
+  const retry = () => {
+    if (!myIds.length) void refetchMe();
+    refresh();
   };
 
   const selectedId = params.get('t');
-  const selected = requestedTickets.find(ticket => ticket.id === selectedId) ?? null;
-  // Pedido próprio de um departamento que não se trata: só leitura (sem estado, atribuição, nota
-  // interna nem resposta como equipa).
-  const readOnly = !!selected && !tickets.some(ticket => ticket.id === selected.id);
+  const selected = tickets.find(ticket => ticket.id === selectedId) ?? null;
   const select = (ticket: SupportTicket | null) =>
-    setParams(ticket ? { t: ticket.id } : {}, { replace: true });
+    setParams(
+      previous => {
+        const next = new URLSearchParams(previous);
+        if (ticket) next.set('t', ticket.id);
+        else next.delete('t');
+        return next;
+      },
+      { replace: true }
+    );
   const departmentName = (id: string | null) => departments.find(d => d.id === id)?.name ?? null;
 
   const changeStatus = async (status: string) => {
-    if (!selected || readOnly) return;
+    if (!selected) return;
     setBusy(true);
     try {
       await updateTicketStatus(selected.id, status);
@@ -241,7 +200,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   };
 
   const reply = async (message: string, files: File[]) => {
-    if (!selected || readOnly) return false;
+    if (!selected) return false;
     const { error, failed } = await supportAdminService.reply(selected, message, files);
     if (failed.length)
       toast({
@@ -262,19 +221,30 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     return true;
   };
 
-  const assign = async (userId: string | null) => {
-    if (!selected || readOnly) return;
+  const assign = async (person: { id: string; name: string } | null) => {
+    if (!selected) return;
     setBusy(true);
     try {
-      const { error } = await supportAdminService.assign(selected.id, userId);
+      const { error } = await supportAdminService.assign(selected.id, person?.id ?? null);
       if (error) throw error;
+      const isMe = !!person && myIds.includes(person.id);
       toast({
-        title: userId ? 'Ticket atribuído' : 'Responsável retirado',
-        description: userId ? `${people.nameOf(userId) ?? 'A pessoa'} foi avisada.` : undefined,
+        title: !person
+          ? 'Ticket sem responsável'
+          : isMe
+            ? 'O ticket ficou consigo'
+            : `Ticket passado a ${person.name}`,
+        description: person && !isMe ? 'A pessoa foi avisada.' : undefined,
       });
       refresh();
       void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.events(selected.id) });
       void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.assignees(selected.id) });
+      // Já é de outra pessoa: sai da lista de quem o passou e o ticket fecha.
+      if (person && !isMe) {
+        select(null);
+        // O botão que tinha o foco desapareceu com o ticket: o foco volta à lista.
+        listRef.current?.focus();
+      }
     } catch (error: unknown) {
       toast({
         title: 'O ticket não foi atribuído',
@@ -298,9 +268,11 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     );
   };
 
+  const listProps = { activityOf, selectedId, onSelect: select, departmentName, people, myIds };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
-      {renderHeader(summary.text)}
+      {renderHeader(summary)}
       <section
         className={cn(
           'flex min-h-[360px] flex-1 overflow-hidden rounded-[28px] bg-white shadow-rz-soft ring-1 ring-rz-line',
@@ -309,14 +281,11 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
       >
         <SupportSidebar
           queue={queue}
-          onQueue={chooseQueue}
+          onQueue={setQueue}
           counts={counts}
-          showOwnQueue={!!requestedIds}
           myIds={myIds}
           teams={teams}
           people={people}
-          personId={activePerson}
-          onPerson={setPersonId}
         />
         <aside
           className={cn(
@@ -326,35 +295,55 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
         >
           <SupportFilters
             queue={queue}
-            onQueue={chooseQueue}
+            onQueue={setQueue}
             counts={counts}
-            queues={queues}
             search={search}
-            onSearch={setSearch}
+            onSearch={changeSearch}
             priority={priority}
             onPriority={setPriority}
             departmentId={departmentId}
             onDepartment={setDepartmentId}
             departments={departments}
           />
-          <div className="px-5 pb-1 pt-3" aria-live="polite">
-            <h2 className="text-[15px] font-bold">{heading.label}</h2>
-            <p className="text-[12.5px] leading-snug text-rz-muted">{heading.hint}</p>
-          </div>
-          <div className="rz-scroll min-h-0 flex-1 overflow-y-auto">
-            {isLoading ? (
-              <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-rz-primary" />
-            ) : (
-              <SupportTicketList
-                tickets={visible}
-                activityOf={activityOf}
-                selectedId={selectedId}
-                onSelect={select}
-                departmentName={departmentName}
-                people={people}
-                myIds={myIds}
-                isOwnRequests={queue === 'requested'}
+          <div
+            ref={listRef}
+            tabIndex={-1}
+            className="rz-scroll min-h-0 flex-1 overflow-y-auto outline-none"
+          >
+            {loading ? (
+              <div role="status" aria-label="A carregar os tickets">
+                <Loader2
+                  className="mx-auto mt-10 h-6 w-6 animate-spin text-rz-primary"
+                  aria-hidden
+                />
+              </div>
+            ) : failed ? (
+              <SupportListMessage text="Não foi possível carregar os tickets." onRetry={retry} />
+            ) : !visible.length ? (
+              <SupportListMessage
+                text={
+                  search || priority !== 'all' || departmentId !== 'all'
+                    ? 'Nenhum ticket com estes filtros.'
+                    : queue === 'done'
+                      ? 'Ainda não há tickets resolvidos.'
+                      : 'Não há tickets em aberto para si.'
+                }
               />
+            ) : sections.length ? (
+              sections.map(section => (
+                <section key={section.owner} aria-label={section.label}>
+                  <div className="sticky top-0 z-10 border-b border-rz-line bg-white px-5 py-2.5">
+                    <h2 className="text-[14px] font-bold">
+                      {section.label}{' '}
+                      <span className="font-semibold text-rz-muted">{section.tickets.length}</span>
+                    </h2>
+                    <p className="text-[12px] text-rz-muted">{section.hint}</p>
+                  </div>
+                  <SupportTicketList tickets={section.tickets} {...listProps} />
+                </section>
+              ))
+            ) : (
+              <SupportTicketList tickets={visible} markUnassigned {...listProps} />
             )}
           </div>
         </aside>
@@ -368,10 +357,10 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
               onStatus={status => void changeStatus(status)}
               onReply={reply}
               onPrint={replies => void print(replies)}
-              onAssign={userId => void assign(userId)}
+              onAssign={person => void assign(person)}
               meId={me}
+              myIds={myIds}
               busy={busy}
-              readOnly={readOnly}
             />
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 text-rz-muted">

@@ -18,6 +18,7 @@ import {
   AdminGate,
   AdminPageFrame,
   AdminEmployeesRoute,
+  AdminSupportRoute,
   AdminTimeClockRoute,
   AppShell,
 } from './components/layout/AdminArea';
@@ -25,6 +26,7 @@ import { WorkdayProvider } from './modules/timeclock/context/WorkdayProvider';
 import { ALL_MODULES, type ModuleKey } from './modules/workspace/lib/navigation';
 import MessengerPage from './modules/messenger/pages/MessengerPage';
 import RequestsRedirect from './modules/admin/pages/RequestsRedirect';
+import { TicketsRedirect } from './modules/support/components/TicketsRedirect';
 import { EmployeesAdminGate } from './modules/admin/components/EmployeesAdminGate';
 
 const Index = lazy(() => import('./pages/Index'));
@@ -49,7 +51,6 @@ const AccessesPage = lazy(() => import('./modules/admin/pages/AccessesPage'));
 const LegalPage = lazy(() => import('./modules/admin/pages/LegalPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const TicketsEntry = lazy(() => import('./modules/support/pages/TicketsEntry'));
-const SupportDeskPage = lazy(() => import('./modules/support/pages/SupportDeskPage'));
 const MyDocumentsPage = lazy(() => import('./modules/documents/pages/MyDocumentsPage'));
 const PersonalDocumentsPage = lazy(() => import('./modules/documents/pages/PersonalDocumentsPage'));
 const MyTimeClockPage = lazy(() => import('./modules/timeclock/pages/MyTimeClockPage'));
@@ -164,7 +165,10 @@ const App = () => (
                         <Route path="/admin/calendario" element={<CalendarPage />} />
                         {/* Pedidos passou para Férias e Ausências (aba Pedidos) */}
                         <Route path="/admin/pedidos" element={<RequestsRedirect />} />
-                        <Route path="/admin/suporte" element={<SupportTicketsPage />} />
+                        <Route
+                          path="/admin/suporte"
+                          element={<AdminSupportRoute page={<SupportTicketsPage />} />}
+                        />
                         <Route path="/admin/acessos" element={<AccessesPage />} />
                         <Route
                           path="/admin/ponto"
@@ -193,7 +197,8 @@ const App = () => (
                     {/* Páginas atuais, sem alterações, até serem redesenhadas (Fase 3) */}
                     <Route path="/colaborador/pedidos" element={<AbsencesPage />} />
                     <Route path="/colaborador/tickets" element={<TicketsEntry />} />
-                    <Route path="/colaborador/suporte-equipa" element={<SupportDeskPage />} />
+                    {/* O antigo «Suporte» passou para Tickets (os avisos já enviados têm este endereço) */}
+                    <Route path="/colaborador/suporte-equipa" element={<TicketsRedirect />} />
                     <Route path="/colaborador/documentos" element={<MyDocumentsPage />} />
                     <Route
                       path="/colaborador/definicoes/documentos"

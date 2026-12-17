@@ -79,6 +79,15 @@ describe('webmail', () => {
     expect(doc).toContain('<base target="_blank">');
     expect(readerDocument({ html: null, text: '<b>' })).toContain('&lt;b&gt;');
   });
+
+  it('o leitor tira o contenteditable, senão as ligações não abrem', () => {
+    const doc = readerDocument({
+      html: '<body class="x" contenteditable="true"><div contenteditable>a</div><p contentEditable=\'true\'>b</p></body>',
+      text: null,
+    });
+    expect(doc.toLowerCase()).not.toContain('contenteditable');
+    expect(doc).toContain('<body class="x">');
+  });
 });
 
 describe('ligações no email enviado', () => {

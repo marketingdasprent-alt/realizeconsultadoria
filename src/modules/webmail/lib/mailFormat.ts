@@ -193,7 +193,11 @@ export const textToHtml = (text: string) =>
 // medida ao tamanho inicial do quadro e cortava o texto (ex.: email da eSIM da Vodafone).
 export const readerDocument = (message: Pick<MailMessage, 'html' | 'text'>) => {
   const body = message.html
-    ? message.html.replace(/<script[\s\S]*?<\/script>/gi, '')
+    ? message.html
+        .replace(/<script[\s\S]*?<\/script>/gi, '')
+        // Emails que trazem <body contenteditable> (ex.: EDP) deixavam o texto editável no leitor,
+        // e num texto editável o navegador não abre as ligações.
+        .replace(/\scontenteditable(\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/gi, '')
     : `<pre>${escapeHtml(message.text ?? '')}</pre>`;
   return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank">
 <style>html,body{overflow-y:hidden}body{margin:0;padding:4px 2px;overflow-x:auto;font-family:'Plus Jakarta Sans',Arial,sans-serif;font-size:14px;line-height:1.55;color:#1e1b2e;word-wrap:break-word}

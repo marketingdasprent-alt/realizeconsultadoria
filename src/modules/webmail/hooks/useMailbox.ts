@@ -6,6 +6,7 @@ import { useDemoMail } from '../lib/demoStore';
 import { NO_FILTER, filterKey, serverFilters, type ListFilter } from '../lib/listFilter';
 import { readMailboxCache, writeMailboxCache } from '../lib/mailCache';
 import { mailService, type MailError } from '../services/mailService';
+import { isConnectionFailure } from '../lib/connectionError';
 import type { MailAccount, MailFolder, MailSummary } from '../types';
 
 /** Página da caixa unificada: os tokens de cada conta que ainda tem mais emails. */
@@ -190,6 +191,35 @@ export const useMailbox = (
     string,
     MailError
   >;
+  // Caixa cujo servidor não respondeu (ex.: falha da Domínios): de 20 em 20 s pergunta só a essa
+  // caixa; quando ela volta a responder, a lista recarrega e o aviso sai sozinho.
+  const unreachable = Object.keys(errors)
+    .filter(id => isConnectionFailure(errors[id]))
+    .sort()
+    .join(',');
+  useEffect(() => {
+    if (!unreachable || isPreview) return;
+    let stopped = false;
+    const timer = window.setInterval(async () => {
+      const results = await Promise.all(
+        unreachable
+          .split(',')
+          .map(id =>
+            mailService.list(id, folder, search.trim(), null, folderId, labelFilter?.labelId)
+          )
+      );
+      if (!stopped && results.some(result => !result.error)) {
+        freshRef.current = true;
+        void query.refetch();
+      }
+    }, 20_000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a lista de caixas resume-se em unreachable
+  }, [unreachable, isPreview, folder, folderId, search, labelFilter?.labelId]);
+
   return {
     messages: isPreview ? demoList : live,
     isLoading: !isPreview && query.isLoading && ids.length > 0,

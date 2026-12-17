@@ -37,8 +37,10 @@ export const calendarService = {
         supabase
           .from('absences')
           .select(
-            'id, employee_id, start_date, end_date, absence_type, status, employees(name, company_id, companies(name)), absence_periods(id, start_date, end_date, status, period_type, start_time, end_time, business_days)'
+            'id, employee_id, start_date, end_date, absence_type, status, employees!inner(name, company_id, is_active, companies(name)), absence_periods(id, start_date, end_date, status, period_type, start_time, end_time, business_days)'
           )
+          // Colaboradores inativos saem do calendário, também com ausências antigas
+          .eq('employees.is_active', true)
           .gte('end_date', from)
           .lte('start_date', to),
         supabase

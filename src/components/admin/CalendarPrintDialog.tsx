@@ -148,9 +148,11 @@ const CalendarPrintDialog = ({
         .from('absences')
         .select(
           `id, employee_id, start_date, end_date, absence_type, status, company_id,
-           employees!inner ( name, companies ( name ) ),
+           employees!inner ( name, is_active, companies ( name ) ),
            absence_periods ( start_date, end_date, status, period_type, start_time, end_time, business_days )`
         )
+        // Colaboradores inativos não entram no mapa
+        .eq('employees.is_active', true)
         .in('absence_type', typeList)
         .lte('start_date', format(rangeEnd, 'yyyy-MM-dd'))
         .gte('end_date', format(rangeStart, 'yyyy-MM-dd'))

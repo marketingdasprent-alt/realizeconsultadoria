@@ -52,6 +52,8 @@ export const CalendarTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
   const [onlyAbsent, setOnlyAbsent] = useState(true);
   const [openDay, setOpenDay] = useState<Date | null>(null);
   const [printOpen, setPrintOpen] = useState(false);
+  // "Hoje": abre o dia de hoje só depois de o mês atual estar carregado.
+  const [todayPending, setTodayPending] = useState(false);
   const [types, setTypes] = useState<Set<string>>(readTypes);
 
   // Mudar de empresa no menu limpa o filtro próprio do calendário.
@@ -68,6 +70,11 @@ export const CalendarTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
       // Sem armazenamento: a escolha fica só nesta visita.
     }
   };
+  useEffect(() => {
+    if (!todayPending || calendar.isFetching) return;
+    setTodayPending(false);
+    setOpenDay(new Date());
+  }, [todayPending, calendar.isFetching]);
   const report = useVacationReport();
   const { days, entriesByDay, holidays } = calendar;
   const rows = useMemo(
@@ -120,6 +127,10 @@ export const CalendarTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
           <CalendarToolbar
             month={month}
             onMonthChange={setMonth}
+            onToday={() => {
+              setMonth(new Date());
+              setTodayPending(true);
+            }}
             view={view}
             onViewChange={changeView}
             companies={calendar.companies}

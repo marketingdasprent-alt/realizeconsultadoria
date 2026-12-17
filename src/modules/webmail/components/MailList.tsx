@@ -2,6 +2,7 @@ import React from 'react';
 import { MailSearchScope } from './MailSearchScope';
 import type { AllFoldersInfo } from '../hooks/useMailbox';
 import { AlertTriangle, Loader2, Menu, RefreshCw, Search } from 'lucide-react';
+import { connectionErrorText, isConnectionFailure } from '../lib/connectionError';
 import { cn } from '@/lib/utils';
 import type { MailChange } from '../hooks/useMailChanges';
 import { useAutoLoadMore } from '../hooks/useAutoLoadMore';
@@ -221,7 +222,10 @@ export const MailList: React.FC<MailListProps> = props => {
           >
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              <b>{emailOf.get(accountId)}</b>: {mailErrorText(error) || 'Erro ao carregar.'}
+              <b>{emailOf.get(accountId)}</b>:{' '}
+              {isConnectionFailure(error)
+                ? connectionErrorText(error)
+                : mailErrorText(error) || 'Erro ao carregar.'}
             </span>
           </p>
         ))}

@@ -97,6 +97,23 @@ describe('Ponto: os dados seguem o seletor de empresa', () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       expect(result.current.entries).toHaveLength(3);
     });
+
+    it('colaboradores inativos não entram, mesmo com picagens no mês', async () => {
+      const inactive = {
+        ...entry('d', 'c1'),
+        employee: { id: 'emp-d', name: 'Leandro', company_id: 'c1', is_active: false },
+      };
+      const active = {
+        ...entry('e', 'c1'),
+        employee: { id: 'emp-e', name: 'Ana', company_id: 'c1', is_active: true },
+      };
+      svc.getEntries.mockResolvedValueOnce({ data: [...ENTRIES, inactive, active], error: null });
+      const { result } = renderHook(() => useTimesheet(filters), { wrapper });
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(result.current.entries.map(e => e.id)).not.toContain('d');
+      expect(result.current.sheets.map(s => s.employeeId)).not.toContain('emp-d');
+      expect(result.current.sheets.map(s => s.employeeId)).toContain('emp-e');
+    });
   });
 
   describe('Hoje', () => {

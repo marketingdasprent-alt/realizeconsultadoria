@@ -66,7 +66,7 @@ export type TimeClockAttemptWithRelations = TimeClockAttempt & {
 };
 
 const ENTRY_SELECT =
-  '*, employee:employees(id, name, company_id), location:time_clock_locations(name)';
+  '*, employee:employees(id, name, company_id, is_active), location:time_clock_locations(name)';
 
 export interface CurrentEmployee {
   id: string;

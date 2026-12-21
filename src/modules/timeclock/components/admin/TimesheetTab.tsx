@@ -34,8 +34,9 @@ export const TimesheetTab: React.FC<TimesheetTabProps> = ({ canEdit }) => {
     () => allCompanies.filter(c => inScope(scopeIds, c.id)),
     [allCompanies, scopeIds]
   );
+  // Só ativos: nos filtros, ao criar uma picagem e na impressão.
   const employees = useMemo(
-    () => allEmployees.filter(e => inScope(scopeIds, e.company_id)),
+    () => allEmployees.filter(e => e.is_active && inScope(scopeIds, e.company_id)),
     [allEmployees, scopeIds]
   );
   // Uma empresa ou pessoa escolhida aqui que deixou de estar na escolha do menu volta a "todas".
@@ -72,7 +73,6 @@ export const TimesheetTab: React.FC<TimesheetTabProps> = ({ canEdit }) => {
   // Uma folha por colaborador ativo que cumpra os filtros (inativos nunca entram).
   const handleReport = (action: ReportAction) => {
     const toPrint = employees
-      .filter(e => e.is_active)
       .filter(e => !filters.companyId || e.company_id === filters.companyId)
       .filter(e => !filters.employeeId || e.id === filters.employeeId)
       .filter(e => matchesNameSearch(e.name, search))

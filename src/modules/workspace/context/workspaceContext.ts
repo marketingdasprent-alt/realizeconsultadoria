@@ -29,6 +29,11 @@ export interface WorkspaceContextValue {
    * é da Realize (colegas, tarefas, eventos, IA).
    */
   mailOnly?: boolean;
+  /**
+   * Na app de email, quem entra com a conta do Realize também tem o "Usar IA" (o servidor só o
+   * dá a colaboradores e admins). Clientes de fora e postos não.
+   */
+  aiWriting?: boolean;
   /** Posto de email (criado no admin): só tem as caixas que o admin escolheu e não liga outras. */
   posto?: boolean;
   onLogout: () => void;

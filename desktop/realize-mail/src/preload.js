@@ -13,7 +13,10 @@ contextBridge.exposeInMainWorld('realizeDesktop', {
   /** Aviso do Windows de email novo: título (quem enviou) e texto (assunto). */
   notify: notice => {
     if (!notice || typeof notice !== 'object') return;
-    ipcRenderer.send('rm:notify', { title: String(notice.title ?? ''), body: String(notice.body ?? '') });
+    ipcRenderer.send('rm:notify', {
+      title: String(notice.title ?? ''),
+      body: String(notice.body ?? ''),
+    });
   },
   /** Chamado quando a pessoa toca num desses avisos. Devolve a função que deixa de ouvir. */
   onNoticeClick: handler => {

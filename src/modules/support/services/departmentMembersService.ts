@@ -9,6 +9,7 @@ export interface PersonRow {
   name: string;
   company_id: string;
   department: string | null;
+  is_active: boolean;
 }
 
 export interface DepartmentMember {
@@ -35,7 +36,7 @@ export const NOTHING_CHANGED = 'NOTHING_CHANGED';
 /** A lista da ficha veio cortada: desligá-la agora tirava o acesso a quem falta nela. */
 export const ROSTER_INCOMPLETE = 'ROSTER_INCOMPLETE';
 
-const PERSON_COLUMNS = 'user_id, name, company_id, department';
+const PERSON_COLUMNS = 'user_id, name, company_id, department, is_active';
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, match => `\\${match}`);
 
 /** Por nome; contas sem nome no fim. */
@@ -96,25 +97,59 @@ const fetchPeople = async (userIds: string[]): Promise<PersonRow[]> => {
   return (data ?? []) as PersonRow[];
 };
 
+/** Estado das fichas ligadas a contas de admin (admin_user_id): a mesma pessoa que a ficha. */
+const fetchAdminLinks = async (
+  userIds: string[]
+): Promise<{ admin_user_id: string; is_active: boolean }[]> => {
+  if (userIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('employees')
+    .select('admin_user_id, is_active')
+    .in('admin_user_id', userIds);
+  if (error) throw error;
+  return (data ?? []) as { admin_user_id: string; is_active: boolean }[];
+};
+
+/** Como na BD (rz_account_is_active): só tem fichas, e todas inativas. Sem ficha conta como ativa. */
+const inactiveAccounts = (
+  people: PersonRow[],
+  adminLinks: { admin_user_id: string; is_active: boolean }[]
+): Set<string> => {
+  const states = new Map<string, boolean[]>();
+  const add = (id: string, active: boolean) => states.set(id, [...(states.get(id) ?? []), active]);
+  for (const person of people) add(person.user_id, person.is_active);
+  for (const link of adminLinks) add(link.admin_user_id, link.is_active);
+  return new Set([...states].filter(([, list]) => !list.some(Boolean)).map(([id]) => id));
+};
+
 const fetchRoster = async (departmentId: string): Promise<DepartmentRoster> => {
   const [manualIds, links] = await Promise.all([
     fetchManualIds(departmentId),
     fetchLinks(departmentId),
   ]);
-  const [manualPeople, fichas] = await Promise.all([fetchPeople(manualIds), fetchFichas(links)]);
+  const [manualPeople, adminLinks, fichas] = await Promise.all([
+    fetchPeople(manualIds),
+    fetchAdminLinks(manualIds),
+    fetchFichas(links),
+  ]);
 
-  const known = new Map(uniquePeople(manualPeople).map(person => [person.user_id, person]));
+  // Como na BD: quem só tem fichas inativas não atende, mesmo adicionado à mão.
+  const inactiveIds = inactiveAccounts(manualPeople, adminLinks);
+  const active = manualPeople.filter(person => person.is_active);
+  const known = new Map(uniquePeople(active).map(person => [person.user_id, person]));
   const members = new Map<string, DepartmentMember>(
-    manualIds.map(id => [
-      id,
-      {
-        user_id: id,
-        name: known.get(id)?.name ?? null,
-        company_id: known.get(id)?.company_id ?? null,
-        isManual: true,
-        viaDepartments: [],
-      },
-    ])
+    manualIds
+      .filter(id => !inactiveIds.has(id))
+      .map(id => [
+        id,
+        {
+          user_id: id,
+          name: known.get(id)?.name ?? null,
+          company_id: known.get(id)?.company_id ?? null,
+          isManual: true,
+          viaDepartments: [],
+        },
+      ])
   );
   for (const ficha of fichas.rows) {
     const member = members.get(ficha.user_id) ?? {

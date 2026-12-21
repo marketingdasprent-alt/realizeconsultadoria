@@ -54,7 +54,7 @@ export const absentToday = (rows: AbsenceRow[], today: string): AbsentToday[] =>
 };
 
 const ABSENCE_COLUMNS =
-  'employee_id, status, absence_type, end_date, employees(name), absence_periods(start_date, end_date, status)';
+  'employee_id, status, absence_type, end_date, employees!inner(name, is_active), absence_periods(start_date, end_date, status)';
 
 /** Ausências aprovadas que incluem hoje (só das empresas escolhidas, se houver escolha). */
 const absencesToday = (today: string, companyIds: string[] | null) => {
@@ -62,6 +62,8 @@ const absencesToday = (today: string, companyIds: string[] | null) => {
     .from('absences')
     .select(ABSENCE_COLUMNS)
     .in('status', ['approved', 'partially_approved'])
+    // Colaboradores inativos não contam como ausentes (como no calendário).
+    .eq('employees.is_active', true)
     .lte('start_date', today)
     .gte('end_date', today);
   return companyIds ? query.in('company_id', companyIds) : query;

@@ -7,6 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 interface Call {
   table: string;
+  columns?: string;
   filters: [string, string, unknown][];
 }
 
@@ -18,7 +19,7 @@ const mockDb = (absences: unknown[] = []) => {
     calls.push(call);
     const result = { count: 7, data: table === 'absences' ? absences : [], error: null };
     const builder: Record<string, unknown> = {
-      select: vi.fn(() => builder),
+      select: vi.fn((columns: string) => ((call.columns = columns), builder)),
       eq: vi.fn((col: string, val: unknown) => (call.filters.push(['eq', col, val]), builder)),
       in: vi.fn((col: string, val: unknown) => (call.filters.push(['in', col, val]), builder)),
       lte: vi.fn(() => builder),
@@ -71,6 +72,22 @@ describe('dashboardService.getOverview: respeita a empresa ou o grupo escolhido'
       absentToday: [],
     });
     expect(calls).toHaveLength(0);
+  });
+
+  it('"Ausentes hoje" deixa de fora colaboradores inativos', async () => {
+    const calls = mockDb();
+    await dashboardService.getOverview(null);
+    const activeOnly = calls
+      .filter(c => c.table === 'absences')
+      .filter(c =>
+        c.filters.some(
+          ([op, col, val]) => op === 'eq' && col === 'employees.is_active' && val === true
+        )
+      );
+    // !inner: sem ele o filtro só esvazia o colaborador e a ausência continuava na lista
+    expect(activeOnly[0]?.columns).toContain('employees!inner(name, is_active)');
+    // só a consulta dos ausentes de hoje; os pedidos pendentes continuam todos (alguém tem de os decidir)
+    expect(activeOnly).toHaveLength(1);
   });
 
   it('devolve os números que a base deu para a escolha', async () => {

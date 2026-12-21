@@ -1,5 +1,6 @@
 // Tickets de exemplo (só na pré-visualização /dev/realize-2/tickets).
 import type { SupportDepartment, SupportSubject } from '../services/supportService';
+import type { SupportSystem } from '../services/supportSystemsService';
 import type { SupportTicket, TicketAttachment, TicketReply } from './ticketRules';
 
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
@@ -81,4 +82,10 @@ export const DEMO_SUBJECTS: SupportSubject[] = [
   { id: 's3', label: 'Férias e ausências', default_priority: 'medium', department_id: 'rh' },
   { id: 's4', label: 'Reembolso de despesas', default_priority: 'medium', department_id: 'fin' },
   { id: 's5', label: 'Computador ou telemóvel', default_priority: 'high', department_id: 'it' },
+];
+
+export const DEMO_SYSTEMS: SupportSystem[] = [
+  { id: 'sys1', name: 'WeGest', department_id: 'it', is_active: true, sort_order: 1 },
+  { id: 'sys2', name: 'UseAuto', department_id: 'it', is_active: true, sort_order: 2 },
+  { id: 'sys3', name: 'Realize', department_id: 'it', is_active: true, sort_order: 3 },
 ];

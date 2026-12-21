@@ -26,6 +26,8 @@ export interface NewTicketInput {
   requester?: { userId: string; name: string; email: string } | null;
   departmentId: string;
   subject: string;
+  /** Sistema do problema (support_systems), nas equipas que têm sistemas. */
+  systemId?: string | null;
   message: string;
   priority: string;
 }
@@ -105,6 +107,7 @@ export const supportService = {
         message: input.message,
         priority: input.priority,
         department_id: input.departmentId,
+        system_id: input.systemId ?? null,
       })
       .select('id')
       .single();

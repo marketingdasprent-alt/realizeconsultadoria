@@ -187,8 +187,30 @@ export interface TicketFilters {
   search: string;
   priority: string;
   departmentId: string;
+  /** Empresa de quem pediu ('all' = todas). */
+  companyId?: string;
+  /** Sistema do ticket ('all' = todos, 'none' = sem sistema). */
+  systemId?: string;
   ownerOf: (ticket: SupportTicket) => TicketOwner;
 }
+
+/** 'none' no filtro de sistema: os tickets sem sistema escolhido. */
+export const NO_SYSTEM = 'none';
+
+const inSystem = (systemId: string, ticket: SupportTicket): boolean =>
+  systemId === 'all' ||
+  (systemId === NO_SYSTEM ? !ticket.system_id : ticket.system_id === systemId);
+
+/** As empresas que têm tickets (para o filtro), por nome. */
+export const ticketCompanies = (tickets: SupportTicket[]): { id: string; name: string }[] => {
+  const byId = new Map<string, string>();
+  for (const ticket of tickets)
+    if (ticket.company_id && !byId.has(ticket.company_id))
+      byId.set(ticket.company_id, ticket.companies?.name || 'Sem nome');
+  return [...byId]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'pt'));
+};
 
 const inQueue = (queue: QueueFilter, ticket: SupportTicket, owner: TicketOwner): boolean =>
   queue === 'all' || (owner !== 'colleague' && isDone(ticket.status) === (queue === 'done'));
@@ -204,6 +226,9 @@ export const filterTickets = (
       if (filters.priority !== 'all' && ticket.priority !== filters.priority) return false;
       if (filters.departmentId !== 'all' && ticket.department_id !== filters.departmentId)
         return false;
+      const companyId = filters.companyId ?? 'all';
+      if (companyId !== 'all' && ticket.company_id !== companyId) return false;
+      if (!inSystem(filters.systemId ?? 'all', ticket)) return false;
       return matchesText(
         filters.search.trim(),
         ticket.subject,
@@ -243,7 +268,8 @@ interface PrintReply {
 export const ticketPrintHtml = (
   ticket: SupportTicket,
   replies: PrintReply[],
-  departmentName: string | null
+  departmentName: string | null,
+  systemName: string | null = null
 ): string => {
   const row = (label: string, value: string) =>
     `<tr><td style="padding:4px 8px;font-weight:600;width:140px;border:1px solid #ddd;background:#f5f5f5;">${label}</td><td style="padding:4px 8px;border:1px solid #ddd;">${escapeHtml(value)}</td></tr>`;
@@ -260,6 +286,7 @@ export const ticketPrintHtml = (
     ${row('Colaborador', ticket.employees?.name ?? '-')}
     ${row('Empresa', ticket.companies?.name ?? '-')}
     ${departmentName ? row('Departamento', departmentName) : ''}
+    ${systemName ? row('Sistema', systemName) : ''}
     ${row('Prioridade', PRIORITY_LABELS[ticket.priority] ?? ticket.priority)}
     ${row('Estado', statusLabel(ticket.status))}
     ${row('Data', when(ticket.created_at))}

@@ -18,6 +18,8 @@ import { TicketStatusMenu } from './TicketStatusMenu';
 interface SupportTicketDetailProps {
   ticket: SupportTicket;
   departmentName: string | null;
+  /** Sistema do ticket (ex.: WeGest), se a equipa tiver sistemas. */
+  systemName: string | null;
   onBack: () => void;
   onStatus: (status: string) => void;
   onReply: (message: string, files: File[]) => Promise<boolean>;
@@ -35,6 +37,7 @@ interface SupportTicketDetailProps {
 export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
   ticket,
   departmentName,
+  systemName,
   onBack,
   onStatus,
   onReply,
@@ -85,7 +88,8 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
             {requester} · {ticket.employees?.email ?? ticket.requester_email}
             <br />
             {ticket.companies?.name}
-            {departmentName ? ` · ${departmentName}` : ''} ·{' '}
+            {departmentName ? ` · ${departmentName}` : ''}
+            {systemName ? ` · Sistema ${systemName}` : ''} ·{' '}
             {format(new Date(ticket.created_at), "d MMM yyyy 'às' HH:mm", { locale: pt })} ·
             Prioridade {PRIORITY_LABELS[ticket.priority]?.toLowerCase() ?? ticket.priority}
           </p>

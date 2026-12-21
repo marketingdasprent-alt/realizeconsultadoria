@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import type { QueueFilter } from '../../lib/supportTickets';
 import { QUEUES, type MainQueue } from './supportQueues';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
+import { NO_SYSTEM } from '../../lib/supportTickets';
 
 interface SupportFiltersProps {
   queue: QueueFilter;
@@ -16,10 +17,18 @@ interface SupportFiltersProps {
   departmentId: string;
   onDepartment: (value: string) => void;
   departments: { id: string; name: string }[];
+  companyId: string;
+  onCompany: (value: string) => void;
+  /** Empresas com tickets (o filtro só aparece com mais de uma). */
+  companies: { id: string; name: string }[];
+  systemId: string;
+  onSystem: (value: string) => void;
+  /** Sistemas das equipas em vista (o filtro só aparece se houver). */
+  systems: { id: string; name: string; is_active: boolean }[];
 }
 
 const SELECT =
-  'h-9 rounded-full bg-rz-canvas px-3 text-[12.5px] font-semibold text-rz-ink outline-none ring-1 ring-transparent focus:ring-rz-primary/40';
+  'h-9 w-full min-w-0 rounded-full last:odd:col-span-2 bg-rz-canvas px-3 text-[12.5px] font-semibold text-rz-ink outline-none ring-1 ring-transparent focus:ring-rz-primary/40';
 
 /**
  * Pesquisa, filas e filtros da lista de tickets. As filas aqui só aparecem em ecrãs estreitos:
@@ -55,7 +64,7 @@ export const SupportFilters: React.FC<SupportFiltersProps> = props => (
         </button>
       ))}
     </div>
-    <div className="flex gap-2">
+    <div className="grid grid-cols-2 gap-2">
       <RzSelect
         value={props.priority}
         onChange={props.onPriority}
@@ -74,10 +83,38 @@ export const SupportFilters: React.FC<SupportFiltersProps> = props => (
           value={props.departmentId}
           onChange={props.onDepartment}
           ariaLabel="Departamento"
-          className={cn(SELECT, 'min-w-0 flex-1')}
+          className={SELECT}
           options={[
             { value: 'all', label: 'Todos os departamentos' },
             ...props.departments.map(dept => ({ value: dept.id, label: dept.name })),
+          ]}
+        />
+      )}
+      {props.companies.length > 1 && (
+        <RzSelect
+          value={props.companyId}
+          onChange={props.onCompany}
+          ariaLabel="Empresa"
+          className={SELECT}
+          options={[
+            { value: 'all', label: 'Todas as empresas' },
+            ...props.companies.map(company => ({ value: company.id, label: company.name })),
+          ]}
+        />
+      )}
+      {props.systems.length > 0 && (
+        <RzSelect
+          value={props.systemId}
+          onChange={props.onSystem}
+          ariaLabel="Sistema"
+          className={SELECT}
+          options={[
+            { value: 'all', label: 'Todos os sistemas' },
+            ...props.systems.map(system => ({
+              value: system.id,
+              label: system.is_active ? system.name : `${system.name} (desativado)`,
+            })),
+            { value: NO_SYSTEM, label: 'Sem sistema' },
           ]}
         />
       )}

@@ -14,6 +14,7 @@ import {
 import type { SupportTicket, TicketReply } from '../lib/ticketRules';
 import { replyWithFiles } from '../lib/ticketFiles';
 import { supportService, type SupportSubject } from '../services/supportService';
+import { useSupportOptions } from './useSupportOptions';
 
 export const TICKETS_KEY = ['support', 'tickets'] as const;
 
@@ -152,20 +153,13 @@ export const useTicketThread = (ticket: SupportTicket | null) => {
 export const useNewTicket = (enabled: boolean) => {
   const { isPreview, user, mailOnly } = useWorkspace();
   const qc = useQueryClient();
-  const options = useQuery({
-    queryKey: ['support', 'options'],
-    queryFn: async () => {
-      const { data, error } = await supportService.listOptions();
-      if (error) throw error;
-      return data;
-    },
-    enabled: enabled && !isPreview,
-    staleTime: 10 * 60_000,
-  });
+  const options = useSupportOptions(enabled && !isPreview);
 
   const create = async (input: {
     departmentId: string;
     subject: SupportSubject;
+    /** Sistema do problema (ex.: WeGest), nas equipas que têm sistemas. */
+    systemId?: string | null;
     message: string;
     files: File[];
     /** Realize Mail: a empresa do cliente (escolhida no formulário). */
@@ -183,6 +177,7 @@ export const useNewTicket = (enabled: boolean) => {
         requester: mailOnly ? { userId: user.userId, name: user.name, email: user.email } : null,
         departmentId: input.departmentId,
         subject: input.subject.label.trim(),
+        systemId: input.systemId ?? null,
         message: input.message.trim(),
         priority: input.subject.default_priority || 'medium',
       },

@@ -42,6 +42,7 @@ import { AutoTextarea } from './AutoTextarea';
 import { RecipientField } from './RecipientField';
 import { SendCheckDialog } from './SendCheckDialog';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
+import { isDesktopApp } from '@/lib/nativeApp';
 
 /** Anexos novos: 14 MB (ficam ~19 MB no email); mais do que isto passa o que a função de envio aguenta. */
 const MAX_BYTES = 14 * 1024 * 1024;
@@ -536,6 +537,17 @@ export const MailComposer: React.FC<MailComposerProps> = ({
         variant: 'destructive',
       });
   };
+
+  // Na app de Windows cada mensagem nova abre já numa janela própria do Windows, que se arrasta
+  // para qualquer ecrã (como no Outlook). "Trazer de volta" deixa-a na janela principal. As que
+  // voltam minimizadas (ficaram a meio ao sair do Email) não abrem janelas sozinhas.
+  const autoPopped = useRef<object | null>(null);
+  useEffect(() => {
+    if (!draft || minimized || popped || autoPopped.current === draft || !isDesktopApp()) return;
+    autoPopped.current = draft;
+    openPopout();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando abre uma mensagem nova
+  }, [draft]);
 
   const content = (
     <>

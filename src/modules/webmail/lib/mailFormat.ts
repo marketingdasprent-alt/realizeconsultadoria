@@ -30,13 +30,31 @@ export const ACCOUNT_DOTS: Record<string, string> = {
   slate: 'bg-slate-500',
 };
 
-/** Linha da barra lateral (caixas e pastas). */
+/** Pastas próprias de cada caixa, pela ordem da barra lateral (como no Outlook). "Não lidos" e
+ * "Com estrela" são vistas: ficam em "Todas as caixas" (ou na caixa, quando só há uma). */
+export const ACCOUNT_FOLDERS: readonly MailFolder[] = [
+  'inbox',
+  'drafts',
+  'sent',
+  'archive',
+  'spam',
+  'trash',
+];
+export const VIEW_FOLDERS: readonly MailFolder[] = ['unread', 'starred'];
+
 /** Como se chama a caixa para quem a vê: o nome que lhe deu, ou o endereço. */
 export const accountName = (account: { label?: string | null; email: string }): string =>
   account.label?.trim() || account.email;
 
+/** Linha da barra lateral (caixas e pastas). */
 export const SIDEBAR_ROW =
   'flex w-full items-center gap-2.5 rounded-2xl px-3 py-2 text-left text-[13.5px] font-semibold transition-colors';
+/** Pasta dentro do grupo de uma caixa: um pouco mais baixa, recuada debaixo do nome da caixa. */
+export const SIDEBAR_TREE_ROW =
+  'flex w-full items-center gap-2.5 rounded-2xl py-2 pr-3 text-left text-[13.5px] font-medium transition-colors lg:py-1.5';
+/** Recuo das pastas debaixo do nome da caixa e de cada nível de subpasta (px). */
+export const TREE_INDENT = 32;
+export const TREE_STEP = 14;
 
 /** Chave única de um email (os ids só são únicos dentro da caixa). */
 export const mailKey = (mail: Pick<MailSummary, 'accountId' | 'id'>) =>

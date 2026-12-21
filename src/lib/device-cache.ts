@@ -1,5 +1,6 @@
 // Cache no aparelho, por utilizador: o que a app já mostrou da última vez aparece logo ao abrir
 // e a versão nova chega em segundo plano. Tudo é apagado ao terminar a sessão.
+import { wipeDeviceVault } from './encryptedDeviceStore';
 
 const PREFIX = 'rz-cache:';
 
@@ -80,6 +81,8 @@ const isKeptKey = (key: string, keepUserId: string) =>
  * `keepUserId` poupa as chaves exatas do utilizador que acabou de entrar.
  */
 export const clearAllDeviceData = (keepUserId?: string | null) => {
+  // A cópia cifrada dos emails (app de Windows) da conta anterior também sai.
+  void wipeDeviceVault(keepUserId);
   try {
     Object.keys(localStorage)
       .filter(

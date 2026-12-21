@@ -20,7 +20,7 @@ import { mailErrorText, type MailError } from '../services/mailService';
 import type { MailAccount, MailSummary } from '../types';
 import { MailBulkBar } from './MailBulkBar';
 import { MailContextMenu, type ListMailAction } from './MailContextMenu';
-import { MailFilterBar } from './MailFilterBar';
+import { MailFilterBar, type FilterBarLabels } from './MailFilterBar';
 import { findDoneLabel } from '../lib/doneLabel';
 import { LabelChips } from './LabelChips';
 import { LabelPicker } from './LabelPicker';
@@ -75,6 +75,8 @@ interface MailListProps {
   onClearFilter: () => void;
   /** Filtros que não se podem ligar nesta pasta. */
   filterDisabled?: readonly ListFilterKey[];
+  /** Filtro por marcador (sem ele não aparece o botão "Marcador"). */
+  labelFilter?: FilterBarLabels;
   errors: Record<string, MailError>;
   /** Pesquisa em todas as pastas: a escolha, o que o servidor disse e o texto a mostrar. */
   searchScope?: {
@@ -214,6 +216,7 @@ export const MailList: React.FC<MailListProps> = props => {
           onToggle={props.onToggleFilter}
           onClear={props.onClearFilter}
           disabled={props.filterDisabled}
+          labels={props.labelFilter}
         />
         {Object.entries(props.errors).map(([accountId, error]) => (
           <p
@@ -247,7 +250,9 @@ export const MailList: React.FC<MailListProps> = props => {
               ? filterEmptyText(props.filter, props.search.trim().length > 0)
               : inAllFolders
                 ? 'Nenhum email encontrado nas pastas (o Lixo e o Spam não entram).'
-                : 'Nenhum email aqui.'}
+                : props.labelFilter?.selected
+                  ? 'Nenhum email com este marcador aqui.'
+                  : 'Nenhum email aqui.'}
             {filtering && props.hasMore && (
               <span className="mt-1 block text-[12.5px]">Ainda há emails por procurar.</span>
             )}

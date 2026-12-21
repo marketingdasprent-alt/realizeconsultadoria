@@ -24,6 +24,8 @@ import {
 import { useRzTheme } from '@/modules/workspace/hooks/useRzTheme';
 import { MfaGate } from '@/modules/auth/components/MfaGate';
 import { MailLoginPage } from './MailLoginPage';
+import { DesktopMailNotices } from './DesktopMailNotices';
+import { OfflineMailSync } from './OfflineMailSync';
 import { UnreadTitle } from './UnreadTitle';
 
 const WebmailPage = lazy(() => import('@/modules/webmail/pages/WebmailPage'));
@@ -154,6 +156,10 @@ const MailShell: React.FC<{ session: Session }> = ({ session }) => {
         <PushPrompt installHref={null} className="mx-3 mt-3" />
         <NewMailPopup />
         <UnreadTitle />
+        {/* App de Windows: aviso do Windows por email novo, com quem enviou e o assunto */}
+        <DesktopMailNotices />
+        {/* Cópia dos emails no computador (só a app de Windows; nunca num posto partilhado) */}
+        <OfflineMailSync enabled={!posto} />
         <main className="min-h-0 flex-1">
           <Suspense fallback={<Spinner />}>
             {view === 'support' ? <SupportPage /> : <WebmailPage />}

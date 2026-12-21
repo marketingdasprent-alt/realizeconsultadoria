@@ -5,6 +5,15 @@ import { matchesTerm } from '@/modules/workspace/search/searchRules';
 import { useDemoMail } from '../lib/demoStore';
 import { NO_FILTER, filterKey, serverFilters, type ListFilter } from '../lib/listFilter';
 import { readMailboxCache, writeMailboxCache } from '../lib/mailCache';
+import {
+  isKnownDraft,
+  keepOfflineMessage,
+  noteDrafts,
+  offlineMailActive,
+  readOfflineMessage,
+  searchOffline,
+} from '../lib/offlineMail';
+import { noteListPage, noteOfflineStored } from '../lib/offlineSync';
 import { mailService, type MailError } from '../services/mailService';
 import { isConnectionFailure } from '../lib/connectionError';
 import type { MailAccount, MailFolder, MailSummary } from '../types';
@@ -75,6 +84,9 @@ export const useMailbox = (
         : null,
     [useCache, user.userId, idsKey, cacheFolder]
   );
+  // A lista guardada aparece antes da do servidor (e o pré-carregamento dos primeiros arranca
+  // com ela): os rascunhos dela ficam já marcados, para nunca entrarem na cópia do computador.
+  if (folder === 'drafts' && !folderId && cached) noteDrafts(cached.page.messages);
 
   // Atualizar (botão, ou chegou email novo): o servidor não pode responder com a lista guardada
   const freshRef = useRef(false);
@@ -127,6 +139,18 @@ export const useMailbox = (
         page.messages.push(...result.data.messages);
         if (result.data.nextPageToken) page.next[id] = result.data.nextPageToken;
       });
+      // Cópia no computador (app de Windows): a lista da pasta e os emails que ainda não têm
+      // cópia. Rascunhos nunca; pesquisas e filtros só põem os emails na fila.
+      if (folder === 'drafts' && !folderId) noteDrafts(page.messages);
+      else if (!allFolders && !labelFilter && offlineMailActive())
+        void noteListPage(
+          user.userId,
+          cacheFolder,
+          page.messages,
+          !pageParam,
+          !!search.trim() || !!filtersKey,
+          targets.filter((_, i) => !results[i].error && !!results[i].data)
+        ).catch(() => undefined);
       return page;
     },
     getNextPageParam: last => (Object.keys(last.next).length ? last.next : undefined),
@@ -138,6 +162,16 @@ export const useMailbox = (
     refetchOnWindowFocus: true,
     initialData: cached ? { pages: [cached.page], pageParams: [null] } : undefined,
     initialDataUpdatedAt: cached?.savedAt,
+  });
+
+  // Pesquisa: o que há na cópia do computador aparece logo, enquanto o servidor procura (ou se
+  // ele não responder).
+  const term = search.trim();
+  const local = useQuery({
+    queryKey: ['mail', 'offline-search', user.userId, idsKey, allFolders ? '*' : cacheFolder, term],
+    queryFn: () => searchOffline(user.userId, ids, allFolders ? null : cacheFolder, term),
+    enabled: !!term && !isPreview && !labelFilter && offlineMailActive(),
+    staleTime: 30_000,
   });
 
   const firstPage = query.data?.pages[0];
@@ -191,6 +225,9 @@ export const useMailbox = (
     string,
     MailError
   >;
+  const localHits = term && !isPreview ? (local.data ?? []) : [];
+  const showLocal =
+    localHits.length > 0 && (query.isLoading || (!live.length && Object.keys(errors).length > 0));
   // Caixa cujo servidor não respondeu (ex.: falha da Domínios): de 20 em 20 s pergunta só a essa
   // caixa; quando ela volta a responder, a lista recarrega e o aviso sai sozinho.
   const unreachable = Object.keys(errors)
@@ -221,9 +258,9 @@ export const useMailbox = (
   }, [unreachable, isPreview, folder, folderId, search, labelFilter?.labelId]);
 
   return {
-    messages: isPreview ? demoList : live,
-    isLoading: !isPreview && query.isLoading && ids.length > 0,
-    isRefreshing: !isPreview && query.isRefetching,
+    messages: isPreview ? demoList : showLocal ? localHits : live,
+    isLoading: !isPreview && query.isLoading && ids.length > 0 && !showLocal,
+    isRefreshing: !isPreview && (query.isRefetching || (showLocal && query.isLoading)),
     hasMore: !isPreview && !!query.hasNextPage,
     loadMore: () => query.fetchNextPage(),
     isLoadingMore: query.isFetchingNextPage,
@@ -244,10 +281,20 @@ export const useMailbox = (
 const messageKey = (mail: Pick<MailSummary, 'accountId' | 'id'> | null) =>
   ['mail', 'message', mail?.accountId, mail?.id] as const;
 
-const fetchMessage = async (mail: MailSummary) => {
+/** Da cópia no computador, se houver (app de Windows); senão do servidor, e fica guardado. */
+const fetchMessage = async (mail: MailSummary, userId: string | undefined) => {
+  // Sem cópia ligada (browser, posto) o pedido sai já, sem passos a mais
+  const offline = !!userId && offlineMailActive();
+  const local = offline ? await readOfflineMessage(userId, mail).catch(() => null) : null;
+  if (local) return local;
   const { data, error } = await mailService.get(mail.accountId, mail.id);
   if (error) throw error;
   if (!data) throw new Error('O servidor não devolveu o email.');
+  // Rascunhos (vistos na pasta ou na pesquisa em todas as pastas) nunca vão para a cópia
+  if (offline && !isKnownDraft(mail))
+    void keepOfflineMessage(userId, data)
+      .then(kept => kept && noteOfflineStored(userId, data.accountId, data.id))
+      .catch(() => undefined);
   return data;
 };
 
@@ -256,7 +303,7 @@ const fetchMessage = async (mail: MailSummary) => {
  * Um de cada vez, para não atrasar o email que se abrir a seguir.
  */
 export const usePrefetchMessage = () => {
-  const { isPreview } = useWorkspace();
+  const { isPreview, user } = useWorkspace();
   const qc = useQueryClient();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const busy = useRef(false);
@@ -270,7 +317,7 @@ export const usePrefetchMessage = () => {
         void qc
           .prefetchQuery({
             queryKey: messageKey(mail),
-            queryFn: () => fetchMessage(mail),
+            queryFn: () => fetchMessage(mail, user?.userId),
             staleTime: 5 * 60_000,
             retry: false,
           })
@@ -279,17 +326,17 @@ export const usePrefetchMessage = () => {
           });
       }, 250);
     },
-    [isPreview, qc]
+    [isPreview, qc, user?.userId]
   );
 };
 
 /** Email completo (corpo e anexos). */
 export const useMailMessage = (summary: MailSummary | null) => {
-  const { isPreview } = useWorkspace();
+  const { isPreview, user } = useWorkspace();
   const demo = useDemoMail();
   const query = useQuery({
     queryKey: messageKey(summary),
-    queryFn: () => fetchMessage(summary!),
+    queryFn: () => fetchMessage(summary!, user?.userId),
     enabled: !isPreview && !!summary,
     staleTime: 5 * 60_000,
     // O pedido já tem limite de 30 s. Sem repetições automáticas que prolonguem a espera.
@@ -315,7 +362,7 @@ export const useMailMessage = (summary: MailSummary | null) => {
  * quase sempre se abrem, e assim abrem sem espera (também no telemóvel, onde não há rato).
  */
 export const usePrefetchTop = (messages: MailSummary[], count = 4) => {
-  const { isPreview } = useWorkspace();
+  const { isPreview, user } = useWorkspace();
   const qc = useQueryClient();
   const top = messages.slice(0, count);
   const signature = top.map(m => `${m.accountId}:${m.id}`).join('|');
@@ -330,7 +377,7 @@ export const usePrefetchTop = (messages: MailSummary[], count = 4) => {
         await qc
           .prefetchQuery({
             queryKey: messageKey(mail),
-            queryFn: () => fetchMessage(mail),
+            queryFn: () => fetchMessage(mail, user?.userId),
             staleTime: 5 * 60_000,
             retry: false,
           })
@@ -342,7 +389,7 @@ export const usePrefetchTop = (messages: MailSummary[], count = 4) => {
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a assinatura resume a lista
-  }, [signature, isPreview, qc]);
+  }, [signature, isPreview, qc, user?.userId]);
 };
 
 /** As outras mensagens da conversa do email aberto (Gmail e Microsoft 365). */

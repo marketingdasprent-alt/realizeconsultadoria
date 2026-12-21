@@ -11,10 +11,8 @@ import { FolderManageDialogs, type FolderEdit } from '../components/FolderManage
 import { NewMailFolderDialog } from '../components/NewMailFolderDialog';
 import { ContactListsDialog } from '../components/ContactListsDialog';
 import { AttachmentPreview, type PreviewTarget } from '../components/AttachmentPreview';
-import { MailAccountDialog } from '../components/MailAccountDialog';
+import { MailAccountDialog, type AccountTab } from '../components/MailAccountDialog';
 import { MailRulesDialog } from '../components/MailRulesDialog';
-import { ManageLabelsDialog } from '../components/ManageLabelsDialog';
-import type { LabelFilter } from '../components/MailLabelsSection';
 import { useLabelActions } from '../hooks/useLabelActions';
 import { useLabelCounts } from '../hooks/useLabelCounts';
 import { useAllMailLabels } from '../hooks/useMailLabels';
@@ -24,7 +22,6 @@ import type { RuleDraft } from '../components/MailRuleForm';
 import { MailComposer } from '../components/MailComposer';
 import { MailList } from '../components/MailList';
 import { MailReader, type ReaderAction } from '../components/MailReader';
-import type { CustomFolderRef } from '../components/MailCustomFolders';
 import { MailSidebar } from '../components/MailSidebar';
 import { SidebarResizer } from '../components/SidebarResizer';
 import { MailToTaskOrEvent, type MailConversion } from '../components/MailToTaskOrEvent';
@@ -61,7 +58,14 @@ import { MAIL_REFRESH_EVENT } from '../lib/pushMessage';
 import { draftMetaService } from '../services/draftMetaService';
 import { readSidebarWidth, saveSidebarWidth } from '../lib/sidebarWidth';
 import { providerOf, type MailProvider } from '../lib/providers';
-import type { ComposeDraft, MailAccount, MailFolder, MailSummary } from '../types';
+import type {
+  ComposeDraft,
+  CustomFolderRef,
+  LabelFilter,
+  MailAccount,
+  MailFolder,
+  MailSummary,
+} from '../types';
 
 /** Webmail (briefing §9): caixas ligadas, caixa unificada, ler, escrever e organizar. */
 /** Mais do que isto, as barras em baixo já não cabem num ecrã normal. */
@@ -153,6 +157,8 @@ const WebmailPage: React.FC = () => {
   };
   const [connect, setConnect] = useState<MailProvider | null>(null);
   const [settings, setSettings] = useState<MailAccount | null>(null);
+  // Separador com que abrem as definições da caixa ("Marcadores" a partir de um email ou da lista).
+  const [settingsTab, setSettingsTab] = useState<AccountTab>('general');
   const [conversion, setConversion] = useState<MailConversion | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [listsOpen, setListsOpen] = useState(false);
@@ -164,7 +170,6 @@ const WebmailPage: React.FC = () => {
   const labels = useAllMailLabels(accounts);
   const labelCounts = useLabelCounts(accounts);
   const [labelFilter, setLabelFilter] = useState<LabelFilter | null>(null);
-  const [manageLabels, setManageLabels] = useState<{ accountId: string | null } | null>(null);
   const people = useContacts(accounts);
   const unread = useUnreadCounts(accounts);
   // Caixa escolhida que deixou de existir (ex.: acabou de ser desligada): volta ao normal.
@@ -191,6 +196,10 @@ const WebmailPage: React.FC = () => {
   // Emails abertos com "Não lidos" ligado: ficam na lista, já como lidos, até se mudar o filtro.
   const [openedUnread, setOpenedUnread] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => setListFilter(NO_FILTER), [current, folder, customOpen?.id]);
+  // O marcador é de uma caixa: ao passar para outra caixa deixa de valer.
+  useEffect(() => {
+    if (labelFilter && current !== 'all' && labelFilter.accountId !== current) setLabelFilter(null);
+  }, [current, labelFilter]);
   const box = useMailbox(
     accounts,
     current,
@@ -418,6 +427,21 @@ const WebmailPage: React.FC = () => {
     setActive(null);
     setMenuOpen(false);
   };
+  /** Definições de uma caixa, no separador pedido (os marcadores vivem lá). */
+  const openSettings = (account: MailAccount, tab: AccountTab = 'general') => {
+    setMenuOpen(false);
+    setSettingsTab(tab);
+    setSettings(account);
+  };
+  const openLabels = (accountId: string) => {
+    const account = accounts.find(a => a.id === accountId) ?? accounts[0];
+    if (account) openSettings(account, 'labels');
+  };
+  // Marcadores que se podem escolher no filtro da lista: os das caixas à vista.
+  const labelGroups = accounts
+    .filter(a => current === 'all' || a.id === current)
+    .map(account => ({ account, labels: labels.byAccount[account.id] ?? [] }))
+    .filter(group => group.labels.length > 0);
   const onAction = (action: ReaderAction) => {
     if (!selected) return;
     const email = accounts.find(a => a.id === selected.accountId)?.email ?? '';
@@ -490,14 +514,9 @@ const WebmailPage: React.FC = () => {
       unread={unread.counts}
       unreadTotal={unread.total}
       onReorder={ids => void mail.reorder(ids)}
-      onScope={id =>
+      onFolder={(id, key) =>
         choose(() => {
           setScope(id);
-          setCustom(null);
-        })
-      }
-      onFolder={key =>
-        choose(() => {
           setFolder(key);
           setCustom(null);
         })
@@ -519,14 +538,6 @@ const WebmailPage: React.FC = () => {
         isPreview
           ? undefined
           : (mails, folder) => moveMails(mails, { id: folder.id, name: folder.name })
-      }
-      onDropToLabel={
-        isPreview
-          ? undefined
-          : (mails, label) => {
-              const missing = mails.filter(mail => !mail.labelIds?.includes(label.id));
-              if (missing.length) void labelActions.toggle(missing, label);
-            }
       }
       onRenameFolder={
         isPreview
@@ -550,11 +561,7 @@ const WebmailPage: React.FC = () => {
                 name: folder.name,
               })
       }
-      labels={isPreview ? undefined : labels.byAccount}
-      labelFilter={labelFilter}
-      labelCounts={labelCounts}
-      onLabelFilter={isPreview ? undefined : setLabelFilter}
-      onManageLabels={isPreview ? undefined : accountId => setManageLabels({ accountId })}
+      onLabels={isPreview ? undefined : openLabels}
       onNewFolder={
         isPreview ? undefined : (accountId, parentId) => setNewFolder({ accountId, parentId })
       }
@@ -570,7 +577,7 @@ const WebmailPage: React.FC = () => {
         setDraft({ accountId: current === 'all' ? undefined : current });
       }}
       onConnect={posto ? undefined : () => setParams({ ligar: '1' })}
-      onSettings={setSettings}
+      onSettings={account => openSettings(account)}
       onLists={() => {
         setMenuOpen(false);
         setListsOpen(true);
@@ -615,7 +622,7 @@ const WebmailPage: React.FC = () => {
           labelsById={isPreview ? undefined : labels.byId}
           labelsByAccount={isPreview ? undefined : labels.byAccount}
           onLabel={isPreview ? undefined : (mails, label) => void labelActions.toggle(mails, label)}
-          onManageLabels={accountId => setManageLabels({ accountId })}
+          onManageLabels={isPreview ? undefined : openLabels}
           accounts={accounts}
           activeKey={active ? mailKey(active) : null}
           showAccount={current === 'all'}
@@ -659,8 +666,22 @@ const WebmailPage: React.FC = () => {
           onLoadMore={() => void box.loadMore()}
           filter={listFilter}
           onToggleFilter={key => setListFilter(current => toggleFilter(current, key))}
-          onClearFilter={() => setListFilter(NO_FILTER)}
+          onClearFilter={() => {
+            setListFilter(NO_FILTER);
+            setLabelFilter(null);
+          }}
           filterDisabled={folder === 'unread' && !customOpen ? ['read'] : undefined}
+          labelFilter={
+            isPreview
+              ? undefined
+              : {
+                  groups: labelGroups,
+                  selected: labelFilter,
+                  counts: labelCounts,
+                  onPick: setLabelFilter,
+                  onManage: openLabels,
+                }
+          }
           errors={box.errors}
           className={cn(
             'w-full border-r border-rz-line md:w-[340px] xl:w-[400px]',
@@ -690,7 +711,7 @@ const WebmailPage: React.FC = () => {
             onLabel={
               isPreview ? undefined : (mails, label) => void labelActions.toggle(mails, label)
             }
-            onManageLabels={accountId => setManageLabels({ accountId })}
+            onManageLabels={isPreview ? undefined : openLabels}
           />
         ) : solo && !soloTried ? (
           <div
@@ -730,12 +751,6 @@ const WebmailPage: React.FC = () => {
           {sidebar('h-full pt-12')}
         </SheetContent>
       </Sheet>
-      <ManageLabelsDialog
-        open={!!manageLabels}
-        onClose={() => setManageLabels(null)}
-        accounts={accounts}
-        accountId={manageLabels?.accountId ?? (current === 'all' ? null : current)}
-      />
       <MailRulesDialog
         open={!!rulesDialog}
         onClose={() => setRulesDialog(null)}
@@ -825,6 +840,8 @@ const WebmailPage: React.FC = () => {
       />
       <MailAccountDialog
         account={settings}
+        initialTab={settingsTab}
+        withLabels={!isPreview}
         onClose={() => setSettings(null)}
         onSave={mail.update}
         onSaveSignatures={mail.saveSignatures}

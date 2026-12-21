@@ -56,6 +56,7 @@ import {
   type ListFilter,
 } from '../lib/listFilter';
 import { isReaderWindow, openReaderWindow } from '../lib/readerWindow';
+import { parseMailto } from '../lib/mailto';
 import { MAIL_REFRESH_EVENT } from '../lib/pushMessage';
 import { draftMetaService } from '../services/draftMetaService';
 import { readSidebarWidth, saveSidebarWidth } from '../lib/sidebarWidth';
@@ -297,6 +298,26 @@ const WebmailPage: React.FC = () => {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao chegar com ?conta=&email=
   }, [viewAccount, viewMail, mail.isLoading]);
+
+  // Ligação de email de fora (?mailto=<mailto:…>, ex.: a app Realize Mail no Windows como app de
+  // email padrão): abre uma mensagem nova com os campos dela, na caixa à vista.
+  const mailtoLink = params.get('mailto');
+  useEffect(() => {
+    if (!mailtoLink || solo || mail.isLoading) return;
+    setParams({}, { replace: true });
+    const fields = parseMailto(mailtoLink);
+    if (!fields) return;
+    if (!accounts.length) {
+      toast({
+        title: 'Não há nenhuma caixa ligada',
+        description: 'Ligue uma caixa de email para escrever a mensagem.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    openComposer({ ...fields, accountId: current === 'all' ? undefined : current });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só ao chegar com ?mailto=
+  }, [mailtoLink, mail.isLoading]);
 
   // Regresso da autorização do Google/Microsoft (?mail=ligada | erro).
   const result = params.get('mail');

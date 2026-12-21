@@ -1,0 +1,69 @@
+{
+  "name": "realize-mail-desktop",
+  "productName": "Realize Mail",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Realize Mail para Windows: abre email.realizeconsultadoria.pt numa app própria.",
+  "author": "Realize Consultadoria, Lda",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "node build/build-win.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "resedit": "3.1.1",
+    "pe-library": "2.0.3"
+  },
+  "build": {
+    "appId": "pt.realizeconsultadoria.mail",
+    "productName": "Realize Mail",
+    "copyright": "Realize Consultadoria, Lda",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "afterPack": "./build/after-pack.js",
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
+      "artifactName": "RealizeMail-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Realize Mail",
+      "uninstallDisplayName": "Realize Mail",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerLanguages": [
+        "pt_PT"
+      ],
+      "language": "2070",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "extraResources": [
+      {
+        "from": "build/icon.ico",
+        "to": "icon.ico"
+      }
+    ],
+    "electronLanguages": [
+      "pt-PT",
+      "pt-BR",
+      "en-US"
+    ],
+    "compression": "maximum"
+  }
+}

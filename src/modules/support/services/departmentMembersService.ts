@@ -117,8 +117,9 @@ const inactiveAccounts = (
 ): Set<string> => {
   const states = new Map<string, boolean[]>();
   const add = (id: string, active: boolean) => states.set(id, [...(states.get(id) ?? []), active]);
-  for (const person of people) add(person.user_id, person.is_active);
-  for (const link of adminLinks) add(link.admin_user_id, link.is_active);
+  // Só `false` conta como inativo (como nas regras da BD: coalesce(is_active, true)).
+  for (const person of people) add(person.user_id, person.is_active !== false);
+  for (const link of adminLinks) add(link.admin_user_id, link.is_active !== false);
   return new Set([...states].filter(([, list]) => !list.some(Boolean)).map(([id]) => id));
 };
 
@@ -135,7 +136,7 @@ const fetchRoster = async (departmentId: string): Promise<DepartmentRoster> => {
 
   // Como na BD: quem só tem fichas inativas não atende, mesmo adicionado à mão.
   const inactiveIds = inactiveAccounts(manualPeople, adminLinks);
-  const active = manualPeople.filter(person => person.is_active);
+  const active = manualPeople.filter(person => person.is_active !== false);
   const known = new Map(uniquePeople(active).map(person => [person.user_id, person]));
   const members = new Map<string, DepartmentMember>(
     manualIds

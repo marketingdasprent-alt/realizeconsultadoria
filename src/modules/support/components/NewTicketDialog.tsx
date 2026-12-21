@@ -9,6 +9,8 @@ import { useTicketFiles } from '../hooks/useTicketFiles';
 import { TICKET_FILE_ACCEPT, TICKET_MAX_FILES } from '../lib/ticketFiles';
 import { TicketFileChips } from './TicketFileChips';
 import { CompanyPicker } from './CompanyPicker';
+import { TicketChoiceChips } from './TicketChoiceChips';
+import { useSupportSystems } from '../hooks/useSupportSystems';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 
 const LABEL = 'mb-2 block text-[13px] font-bold';
@@ -20,7 +22,10 @@ interface NewTicketDialogProps {
   onCreated: (ticketId: string) => void;
 }
 
-/** Novo pedido aos RH: equipa, assunto (da lista), descrição e anexos (arrastar ou escolher). */
+/**
+ * Novo pedido: equipa, assunto (da lista), sistema (nas equipas que têm sistemas, ex.: TI),
+ * descrição e anexos (arrastar ou escolher).
+ */
 export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
   open,
   onOpenChange,
@@ -29,6 +34,9 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
   const { departments, subjects, isLoading, create } = useNewTicket(open);
   const [departmentId, setDepartmentId] = useState('');
   const [subjectId, setSubjectId] = useState('');
+  // Sistema do problema (ex.: WeGest, UseAuto): só nas equipas que têm sistemas; opcional.
+  const [systemId, setSystemId] = useState('');
+  const { activeOf } = useSupportSystems(open);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   // Realize Mail (clientes de fora): escolhem a empresa
@@ -42,6 +50,7 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
     if (open) return;
     setDepartmentId('');
     setSubjectId('');
+    setSystemId('');
     setMessage('');
     files.clear();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- limpa só ao fechar
@@ -49,6 +58,8 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
 
   const options = subjects.filter(s => s.department_id === departmentId);
   const subject = options.find(s => s.id === subjectId);
+  const systemOptions = departmentId ? activeOf(departmentId) : [];
+  const system = systemOptions.find(s => s.id === systemId);
   const ready =
     !!departmentId && !!subject && message.trim().length > 0 && !busy && (!mailOnly || !!company);
 
@@ -58,6 +69,7 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
     const id = await create({
       departmentId,
       subject,
+      systemId: system?.id ?? null,
       message,
       files: files.files,
       companyId: company?.id,
@@ -112,6 +124,7 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
                     onClick={() => {
                       setDepartmentId(d.id);
                       setSubjectId('');
+                      setSystemId('');
                     }}
                     className={cn(
                       CHIP,
@@ -130,29 +143,24 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
             </div>
 
             {departmentId && (
-              <div>
-                <span className={LABEL}>Assunto</span>
-                <div className="flex flex-wrap gap-2">
-                  {options.map(s => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => setSubjectId(s.id)}
-                      className={cn(
-                        CHIP,
-                        subjectId === s.id
-                          ? 'bg-rz-primary text-white'
-                          : 'bg-rz-canvas hover:bg-rz-primary-soft'
-                      )}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                  {!options.length && (
-                    <p className="text-sm text-rz-muted">Esta equipa ainda não tem assuntos.</p>
-                  )}
-                </div>
-              </div>
+              <TicketChoiceChips
+                label="Assunto"
+                options={options.map(o => ({ id: o.id, label: o.label }))}
+                value={subjectId}
+                onChange={setSubjectId}
+                emptyText="Esta equipa ainda não tem assuntos."
+              />
+            )}
+
+            {systemOptions.length > 0 && (
+              <TicketChoiceChips
+                label="Sistema"
+                hint="se o pedido for de um sistema"
+                options={systemOptions.map(o => ({ id: o.id, label: o.name }))}
+                value={systemId}
+                onChange={id => setSystemId(current => (current === id ? '' : id))}
+                emptyText=""
+              />
             )}
 
             <label className="block">

@@ -5165,6 +5165,45 @@ export type Database = {
           },
         ];
       };
+      support_systems: {
+        Row: {
+          created_at: string;
+          department_id: string;
+          id: string;
+          is_active: boolean;
+          name: string;
+          sort_order: number;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          department_id: string;
+          id?: string;
+          is_active?: boolean;
+          name: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          department_id?: string;
+          id?: string;
+          is_active?: boolean;
+          name?: string;
+          sort_order?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'support_systems_department_id_fkey';
+            columns: ['department_id'];
+            isOneToOne: false;
+            referencedRelation: 'support_departments';
+            referencedColumns: ['id'];
+          },
+        ];
+      };
       support_ticket_subjects: {
         Row: {
           created_at: string;
@@ -5227,6 +5266,7 @@ export type Database = {
           resolved_by: string | null;
           status: string;
           subject: string;
+          system_id: string | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -5249,6 +5289,7 @@ export type Database = {
           resolved_by?: string | null;
           status?: string;
           subject: string;
+          system_id?: string | null;
           updated_at?: string;
         };
         Update: {
@@ -5270,6 +5311,7 @@ export type Database = {
           resolved_by?: string | null;
           status?: string;
           subject?: string;
+          system_id?: string | null;
           updated_at?: string;
         };
         Relationships: [

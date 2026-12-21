@@ -20,6 +20,8 @@ export interface SupportTicket {
   requester_email?: string | null;
   company_id: string;
   department_id: string | null;
+  /** Sistema do problema (support_systems), nas equipas que têm sistemas. */
+  system_id?: string | null;
   employees: {
     name: string;
     email: string;

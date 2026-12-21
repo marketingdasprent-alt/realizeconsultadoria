@@ -15,6 +15,8 @@ import {
   turnText,
   ticketActivity,
   ticketPrintHtml,
+  ticketCompanies,
+  NO_SYSTEM,
   workloadByAssignee,
   type QueueFilter,
   type ReplyMark,
@@ -105,6 +107,37 @@ describe('filterTickets', () => {
     expect(
       filterTickets(tickets, { ...base, search: 'ferias' }, activityOf).map(t => t.id)
     ).toEqual(['c']);
+  });
+
+  it('filtra por empresa e por sistema (também os sem sistema)', () => {
+    const mixed = [
+      ticket({ id: 'w', company_id: 'useauto', system_id: 'wegest' }),
+      ticket({ id: 'u', company_id: 'useauto', system_id: 'useauto-sys' }),
+      ticket({ id: 'x', company_id: 'realize', system_id: null }),
+    ];
+    const ids = (filters: { companyId?: string; systemId?: string }) =>
+      filterTickets(mixed, { ...base, ...filters }, activityOf)
+        .map(t => t.id)
+        .sort();
+    expect(ids({ companyId: 'useauto' })).toEqual(['u', 'w']);
+    expect(ids({ systemId: 'wegest' })).toEqual(['w']);
+    expect(ids({ systemId: NO_SYSTEM })).toEqual(['x']);
+    expect(ids({ companyId: 'realize', systemId: 'wegest' })).toEqual([]);
+    expect(ids({ companyId: 'all', systemId: 'all' })).toEqual(['u', 'w', 'x']);
+  });
+});
+
+describe('ticketCompanies', () => {
+  it('uma vez cada empresa, por nome', () => {
+    const list = ticketCompanies([
+      ticket({ id: '1', company_id: 'b', companies: { name: 'UseAuto' } }),
+      ticket({ id: '2', company_id: 'a', companies: { name: 'Dasprent' } }),
+      ticket({ id: '3', company_id: 'b', companies: { name: 'UseAuto' } }),
+    ]);
+    expect(list).toEqual([
+      { id: 'a', name: 'Dasprent' },
+      { id: 'b', name: 'UseAuto' },
+    ]);
   });
 });
 

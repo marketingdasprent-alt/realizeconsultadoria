@@ -19,6 +19,8 @@ interface SupportTicketListProps {
   selectedId: string | null;
   onSelect: (ticket: SupportTicket) => void;
   departmentName: (id: string | null) => string | null;
+  /** Nome do sistema do ticket (ex.: WeGest). */
+  systemName: (id: string | null | undefined) => string | null;
   people: SupportPeople;
   /** Ids de quem está a ver a lista, contas unificadas incluídas. */
   myIds: readonly string[];
@@ -38,6 +40,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   selectedId,
   onSelect,
   departmentName,
+  systemName,
   people,
   myIds,
   markUnassigned = false,
@@ -47,6 +50,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
       {tickets.map(ticket => {
         const activity = activityOf(ticket);
         const dept = departmentName(ticket.department_id);
+        const system = systemName(ticket.system_id);
         const assigneeId = ticket.assignee_user_id ?? null;
         const assigneeName = people.nameOf(assigneeId);
         const done = isDone(ticket.status);
@@ -135,6 +139,14 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                     >
                       {PRIORITY_LABELS[ticket.priority]}
                     </span>
+                  )}
+                  {system && (
+                    <span className="rounded-full bg-rz-primary-soft px-2 py-0.5 text-[11px] font-bold text-rz-primary">
+                      {system}
+                    </span>
+                  )}
+                  {ticket.companies?.name && (
+                    <span className="text-rz-muted">{ticket.companies.name}</span>
                   )}
                   {dept && <span className="text-rz-muted">{dept}</span>}
                 </p>

@@ -11,6 +11,7 @@ import { openPrintPreview } from '@/lib/print-preview';
 import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { useSupportTeam } from '@/modules/support/hooks/useSupportTeam';
+import { useSupportSystems } from '@/modules/support/hooks/useSupportSystems';
 import {
   SUPPORT_KEYS,
   useCurrentUserId,
@@ -23,7 +24,9 @@ import {
   filterTickets,
   ticketActivity,
   teamGroups,
+  ticketCompanies,
   ticketOwner,
+  NO_SYSTEM,
   ticketPrintHtml,
   workloadByAssignee,
   type QueueFilter,
@@ -77,6 +80,10 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   const [search, setSearch] = useState(() => params.get('q') ?? '');
   const [priority, setPriority] = useState('all');
   const [departmentId, setDepartmentId] = useState('all');
+  // Para quem desenvolve: só os tickets de uma empresa e/ou de um sistema (ex.: WeGest).
+  const [companyId, setCompanyId] = useState('all');
+  const [systemId, setSystemId] = useState('all');
+  const supportSystems = useSupportSystems();
   const [busy, setBusy] = useState(false);
 
   const refresh = useCallback(() => void refetch(), [refetch]);
@@ -128,10 +135,25 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     (ticket: SupportTicket) => ticketOwner(ticket, myIds, supportTeam.membersOf),
     [myIds, supportTeam]
   );
+  const companies = useMemo(() => ticketCompanies(tickets), [tickets]);
+  // Os sistemas das equipas em vista (os desativados também: há tickets antigos com eles).
+  const systemOptions = useMemo(() => {
+    const inView = departmentId === 'all' ? departments.map(d => d.id) : [departmentId];
+    return supportSystems.systems.filter(s => inView.includes(s.department_id));
+  }, [supportSystems.systems, departments, departmentId]);
+  // Opção que deixou de existir (empresa sem tickets, sistema apagado): volta a "todos".
+  const company = companies.some(c => c.id === companyId) ? companyId : 'all';
+  const system =
+    systemId === NO_SYSTEM || systemOptions.some(s => s.id === systemId) ? systemId : 'all';
   const filters = useMemo(
-    () => ({ search, priority, departmentId, ownerOf }),
-    [search, priority, departmentId, ownerOf]
+    () => ({ search, priority, departmentId, companyId: company, systemId: system, ownerOf }),
+    [search, priority, departmentId, company, system, ownerOf]
   );
+  const changeDepartment = (value: string) => {
+    setDepartmentId(value);
+    // O sistema escolhido pode não ser da nova equipa.
+    setSystemId('all');
+  };
   const visible = useMemo(
     () => filterTickets(tickets, { ...filters, queue }, activityOf),
     [tickets, filters, queue, activityOf]
@@ -263,12 +285,20 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     openPrintPreview(
       `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Ticket de suporte</title>
 <style>@page{size:A4 portrait;margin:1.5cm}body{font-family:Arial,sans-serif;color:#000;margin:0}</style>
-</head><body>${getLogoHeaderHtml(logo, title)}${ticketPrintHtml(selected, replies, departmentName(selected.department_id))}</body></html>`,
+</head><body>${getLogoHeaderHtml(logo, title)}${ticketPrintHtml(selected, replies, departmentName(selected.department_id), supportSystems.nameOf(selected.system_id))}</body></html>`,
       'Ticket de suporte'
     );
   };
 
-  const listProps = { activityOf, selectedId, onSelect: select, departmentName, people, myIds };
+  const listProps = {
+    activityOf,
+    selectedId,
+    onSelect: select,
+    departmentName,
+    systemName: supportSystems.nameOf,
+    people,
+    myIds,
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5">
@@ -302,8 +332,14 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
             priority={priority}
             onPriority={setPriority}
             departmentId={departmentId}
-            onDepartment={setDepartmentId}
+            onDepartment={changeDepartment}
             departments={departments}
+            companyId={company}
+            onCompany={setCompanyId}
+            companies={companies}
+            systemId={system}
+            onSystem={setSystemId}
+            systems={systemOptions}
           />
           <div
             ref={listRef}
@@ -322,7 +358,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
             ) : !visible.length ? (
               <SupportListMessage
                 text={
-                  search || priority !== 'all' || departmentId !== 'all'
+                  search || [priority, departmentId, company, system].some(value => value !== 'all')
                     ? 'Nenhum ticket com estes filtros.'
                     : queue === 'done'
                       ? 'Ainda não há tickets resolvidos.'
@@ -353,6 +389,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
               key={selected.id}
               ticket={selected}
               departmentName={departmentName(selected.department_id)}
+              systemName={supportSystems.nameOf(selected.system_id)}
               onBack={() => select(null)}
               onStatus={status => void changeStatus(status)}
               onReply={reply}

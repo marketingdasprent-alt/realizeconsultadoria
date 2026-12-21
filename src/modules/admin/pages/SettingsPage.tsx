@@ -16,6 +16,7 @@ import {
 import { AdminPageTitle } from '@/components/admin/AdminPageHeader';
 import { DepartmentsManager } from '../components/settings/DepartmentsManager';
 import SupportSubjectsManager from '@/components/admin/SupportSubjectsManager';
+import { SupportSystemsManager } from '@/components/admin/SupportSystemsManager';
 import SupportDepartmentsManager from '@/components/admin/SupportDepartmentsManager';
 import { NotificationEmailsManager } from '@/components/admin/NotificationEmailsManager';
 import { Button } from '@/components/ui/button';
@@ -666,6 +667,7 @@ const SettingsPage = () => {
             <div className="space-y-6">
               <SupportDepartmentsManager />
               <SupportSubjectsManager />
+              <SupportSystemsManager />
             </div>
           </TabsContent>
 

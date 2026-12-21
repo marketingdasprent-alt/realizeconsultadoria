@@ -23,7 +23,7 @@ interface NewTicketDialogProps {
 }
 
 /**
- * Novo pedido: equipa, assunto (da lista), sistema (nas equipas que têm sistemas, ex.: TI),
+ * Novo pedido: equipa, assunto (da lista), sistema (obrigatório nas equipas com sistemas),
  * descrição e anexos (arrastar ou escolher).
  */
 export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
@@ -34,9 +34,9 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
   const { departments, subjects, isLoading, create } = useNewTicket(open);
   const [departmentId, setDepartmentId] = useState('');
   const [subjectId, setSubjectId] = useState('');
-  // Sistema do problema (ex.: WeGest, UseAuto): só nas equipas que têm sistemas; opcional.
+  // Sistema do problema (ex.: WeGest, UseAuto): obrigatório nas equipas que têm sistemas.
   const [systemId, setSystemId] = useState('');
-  const { activeOf } = useSupportSystems(open);
+  const { activeOf, isLoading: loadingSystems } = useSupportSystems(open);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   // Realize Mail (clientes de fora): escolhem a empresa
@@ -60,8 +60,15 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
   const subject = options.find(s => s.id === subjectId);
   const systemOptions = departmentId ? activeOf(departmentId) : [];
   const system = systemOptions.find(s => s.id === systemId);
+  // Enquanto os sistemas carregam ainda não se sabe se a equipa os tem: espera-se por eles.
+  const systemReady = !loadingSystems && (!systemOptions.length || !!system);
   const ready =
-    !!departmentId && !!subject && message.trim().length > 0 && !busy && (!mailOnly || !!company);
+    !!departmentId &&
+    !!subject &&
+    systemReady &&
+    message.trim().length > 0 &&
+    !busy &&
+    (!mailOnly || !!company);
 
   const submit = async () => {
     if (!subject) return;
@@ -155,10 +162,9 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
             {systemOptions.length > 0 && (
               <TicketChoiceChips
                 label="Sistema"
-                hint="se o pedido for de um sistema"
                 options={systemOptions.map(o => ({ id: o.id, label: o.name }))}
                 value={systemId}
-                onChange={id => setSystemId(current => (current === id ? '' : id))}
+                onChange={setSystemId}
                 emptyText=""
               />
             )}

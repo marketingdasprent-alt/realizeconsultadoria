@@ -19,7 +19,9 @@ interface ProviderGridProps {
 export const ProviderGrid: React.FC<ProviderGridProps> = ({ onPick, onBack }) => {
   // App de email para clientes de fora: sem Gmail (a app Google ainda não está criada) nem
   // "tarefa ou evento" (são da Realize)
-  const { mailOnly } = useWorkspace();
+  const { mailOnly, user } = useWorkspace();
+  // Antes de entrar na app de email (sem sessão) a caixa é a conta; já dentro, liga-se mais uma.
+  const signingIn = !!mailOnly && !user.userId;
   const providers = mailOnly
     ? MAIL_PROVIDERS.filter(p => p.method !== 'oauth-google')
     : MAIL_PROVIDERS;
@@ -37,12 +39,12 @@ export const ProviderGrid: React.FC<ProviderGridProps> = ({ onPick, onBack }) =>
           </button>
         )}
         <h1 className="text-center text-[26px] font-extrabold text-white md:text-[32px]">
-          {mailOnly
+          {signingIn
             ? 'Entre com a sua caixa de email'
             : 'Use e gira as suas caixas de correio no Realize'}
         </h1>
         <p className="mx-auto mt-2 max-w-xl text-center text-[15px] text-white/75">
-          {mailOnly
+          {signingIn
             ? 'Escolha o fornecedor e entre com o seu email e a palavra-passe dele. Não precisa de criar conta.'
             : 'Escolha o seu fornecedor de email. Pode ligar várias contas.'}
         </p>

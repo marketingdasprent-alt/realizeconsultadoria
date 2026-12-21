@@ -22,6 +22,7 @@ import {
   type WorkspaceContextValue,
 } from '@/modules/workspace/context/workspaceContext';
 import { useRzTheme } from '@/modules/workspace/hooks/useRzTheme';
+import { MfaGate } from '@/modules/auth/components/MfaGate';
 import { MailLoginPage } from './MailLoginPage';
 
 const WebmailPage = lazy(() => import('@/modules/webmail/pages/WebmailPage'));
@@ -40,8 +41,11 @@ const Spinner = () => (
 /** Conta de um posto de email (criado no admin): só tem o Email, com as caixas que o admin escolheu. */
 const isPosto = (session: Session) => session.user.app_metadata?.posto === true;
 
-/** Só contas da app de email (as da Realize entram em app.realizeconsultadoria.pt). */
+/** Conta criada pela própria app de email (a caixa é a conta). */
 const isMailOnly = (session: Session | null) => session?.user.app_metadata?.mail_only === true;
+
+/** Conta do Realize (entrou com o email e a palavra-passe do Realize): aqui vê só o Email. */
+const isRealizeAccount = (session: Session) => !isMailOnly(session) && !isPosto(session);
 
 const EMPTY_USER: WorkspaceContextValue['user'] = {
   userId: '',
@@ -69,10 +73,14 @@ const LOGIN_CONTEXT: WorkspaceContextValue = {
 /** O email: barra de cima (nome da app, caixa, Sair) e o Webmail inteiro por baixo. */
 const MailShell: React.FC<{ session: Session }> = ({ session }) => {
   const posto = isPosto(session);
-  // Num posto a "caixa" é o nome do posto (a conta interna não é um endereço)
+  const realize = isRealizeAccount(session);
+  // Num posto a "caixa" é o nome do posto (a conta interna não é um endereço); numa conta do
+  // Realize é o email com que entrou.
   const mailbox = posto
     ? String(session.user.user_metadata?.name ?? 'Posto')
-    : String(session.user.app_metadata?.mailbox ?? '');
+    : realize
+      ? (session.user.email ?? '')
+      : String(session.user.app_metadata?.mailbox ?? '');
   // Email ou Suporte (no endereço: ?v=suporte&t=<ticket>). Os avisos do suporte chegam com
   // /?suporte=<ticket>: abre esse ticket.
   const [params, setParams] = useSearchParams();
@@ -80,8 +88,10 @@ const MailShell: React.FC<{ session: Session }> = ({ session }) => {
     const ticket = params.get('suporte');
     if (ticket) setParams({ v: 'suporte', t: ticket }, { replace: true });
   }, [params, setParams]);
+  // Postos e contas do Realize só têm o Email (o suporte das contas do Realize é no Realize).
+  const withSupport = !posto && !realize;
   const view =
-    !posto && (params.get('v') === 'suporte' || params.get('suporte')) ? 'support' : 'mail';
+    withSupport && (params.get('v') === 'suporte' || params.get('suporte')) ? 'support' : 'mail';
   const tab = (active: boolean) =>
     cn(
       'inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold transition-colors',
@@ -117,7 +127,7 @@ const MailShell: React.FC<{ session: Session }> = ({ session }) => {
               <button type="button" className={tab(view === 'mail')} onClick={() => setParams({})}>
                 <Mail className="h-4 w-4" /> Email
               </button>
-              {!posto && (
+              {withSupport && (
                 <button
                   type="button"
                   className={tab(view === 'support')}
@@ -195,17 +205,14 @@ const MailAppContent: React.FC = () => {
         if (error)
           toast({ title: 'Não foi possível entrar', description: error, variant: 'destructive' });
       }
+      // Serve a sessão da própria caixa, de um posto ou da conta do Realize (só com o Email)
       const { data } = await supabase.auth.getSession();
-      // Uma sessão da Realize neste browser não serve aqui
-      if (data.session && !isMailOnly(data.session)) await supabase.auth.signOut();
-      const mine = isMailOnly(data.session) ? data.session : null;
-      watchAccount(mine?.user.id ?? null);
-      setSession(mine);
+      watchAccount(data.session?.user.id ?? null);
+      setSession(data.session);
     })();
     const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
-      const mine = isMailOnly(next) ? next : null;
-      watchAccount(mine?.user.id ?? null);
-      setSession(mine);
+      watchAccount(next?.user.id ?? null);
+      setSession(next);
     });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -216,6 +223,13 @@ const MailAppContent: React.FC = () => {
       <WorkspaceContext.Provider value={LOGIN_CONTEXT}>
         <MailLoginPage />
       </WorkspaceContext.Provider>
+    );
+  // Conta do Realize com confirmação em dois passos: pede o código antes de abrir o Email.
+  if (isRealizeAccount(session))
+    return (
+      <MfaGate key={session.user.id}>
+        <MailShell session={session} />
+      </MfaGate>
     );
   return <MailShell key={session.user.id} session={session} />;
 };

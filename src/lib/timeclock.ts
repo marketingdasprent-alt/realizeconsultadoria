@@ -18,9 +18,14 @@ export type PunchMethod = 'nfc' | 'gps';
 
 /** Registo com os nomes das relações usadas nas listagens. */
 export type TimeClockEntryWithRelations = TimeClockEntry & {
-  employee?: { id: string; name: string; company_id: string } | null;
+  /** is_active: falta em dados antigos ou de teste; só `false` conta como inativo. */
+  employee?: { id: string; name: string; company_id: string; is_active?: boolean } | null;
   location?: { name: string } | null;
 };
+
+/** Colaborador desativado: não entra na folha de ponto (o ponto já lhe recusa novas picagens). */
+export const isInactiveEntry = (entry: TimeClockEntryWithRelations): boolean =>
+  entry.employee?.is_active === false;
 
 export const ENTRY_TYPE_LABELS: Record<string, string> = { in: 'Entrada', out: 'Saída' };
 

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { addDays, endOfMonth, startOfMonth } from 'date-fns';
-import { summarizeDays, type DaySummary, type TimeClockEntryWithRelations } from '@/lib/timeclock';
+import {
+  isInactiveEntry,
+  summarizeDays,
+  type DaySummary,
+  type TimeClockEntryWithRelations,
+} from '@/lib/timeclock';
 import { useCompanyScope } from '@/modules/admin/context/CompanyScopeContext';
 import { filterByScope } from '@/modules/admin/lib/companyScope';
 import { timeClockService } from '../services/timeClockService';
@@ -43,10 +48,14 @@ export const useTimesheet = ({
   onlyFlagged,
 }: TimesheetFilters): UseTimesheetResult => {
   const [allEntries, setEntries] = useState<TimeClockEntryWithRelations[]>([]);
-  // Só os registos das empresas escolhidas no menu (sem escolha: tudo o que a conta vê).
+  // Só os registos das empresas escolhidas no menu (sem escolha: tudo o que a conta vê) e de
+  // colaboradores ativos: quem foi desativado sai da folha, mesmo com picagens antigas no mês.
   const { ids: scopeIds } = useCompanyScope();
   const entries = useMemo(
-    () => filterByScope(allEntries, scopeIds, e => e.employee?.company_id ?? e.company_id),
+    () =>
+      filterByScope(allEntries, scopeIds, e => e.employee?.company_id ?? e.company_id).filter(
+        e => !isInactiveEntry(e)
+      ),
     [allEntries, scopeIds]
   );
   const [isLoading, setIsLoading] = useState(true);

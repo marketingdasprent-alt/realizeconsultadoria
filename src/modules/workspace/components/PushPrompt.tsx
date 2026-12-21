@@ -3,7 +3,7 @@ import { BellRing, Loader2, X } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/lib/constants';
-import { isNativeApp } from '@/lib/nativeApp';
+import { isDesktopApp, isNativeApp } from '@/lib/nativeApp';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '../context/workspaceContext';
 import { enablePush, pushState, resyncPush, type PushState } from '../services/pushService';
@@ -41,12 +41,13 @@ export const PushPrompt: React.FC<{
   // Ao abrir a app: um browser já autorizado volta a guardar a subscrição no servidor (se saiu
   // de lá, os avisos deixavam de chegar sem a pessoa saber). Uma vez por sessão iniciada.
   useEffect(() => {
-    if (isPreview || isNativeApp()) return;
+    if (isPreview || isNativeApp() || isDesktopApp()) return;
     void resyncPush().catch(() => undefined);
   }, [isPreview, user.userId]);
 
   // Na app Android o push web não existe (as notificações nativas chegam numa próxima versão).
-  if (isNativeApp()) return null;
+  // Na app de Windows os avisos de email novo são do próprio Windows.
+  if (isNativeApp() || isDesktopApp()) return null;
   if (hidden || isPreview || (state !== 'off' && state !== 'ios-install' && state !== 'denied'))
     return null;
 

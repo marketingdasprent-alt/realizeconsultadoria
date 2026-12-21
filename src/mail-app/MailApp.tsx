@@ -24,6 +24,7 @@ import {
 import { useRzTheme } from '@/modules/workspace/hooks/useRzTheme';
 import { MfaGate } from '@/modules/auth/components/MfaGate';
 import { MailLoginPage } from './MailLoginPage';
+import { UnreadTitle } from './UnreadTitle';
 
 const WebmailPage = lazy(() => import('@/modules/webmail/pages/WebmailPage'));
 const SupportPage = lazy(() => import('@/modules/support/pages/SupportPage'));
@@ -152,6 +153,7 @@ const MailShell: React.FC<{ session: Session }> = ({ session }) => {
         {/* Avisos desligados neste aparelho: convite no topo (sem eles não chega nenhum aviso de email) */}
         <PushPrompt installHref={null} className="mx-3 mt-3" />
         <NewMailPopup />
+        <UnreadTitle />
         <main className="min-h-0 flex-1">
           <Suspense fallback={<Spinner />}>
             {view === 'support' ? <SupportPage /> : <WebmailPage />}

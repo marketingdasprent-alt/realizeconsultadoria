@@ -1,7 +1,7 @@
 {
   "name": "realize-mail-desktop",
   "productName": "Realize Mail",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "description": "Realize Mail para Windows: abre email.realizeconsultadoria.pt numa app própria.",
   "author": "Realize Consultadoria, Lda",

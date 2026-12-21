@@ -1,7 +1,7 @@
 {
   "name": "realize-mail-desktop",
   "productName": "Realize Mail",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Realize Mail para Windows: abre email.realizeconsultadoria.pt numa app própria.",
   "author": "Realize Consultadoria, Lda",
@@ -13,8 +13,8 @@
   "devDependencies": {
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
-    "resedit": "3.1.1",
-    "pe-library": "2.0.3"
+    "pe-library": "2.0.3",
+    "resedit": "3.1.1"
   },
   "build": {
     "appId": "pt.realizeconsultadoria.mail",
@@ -64,6 +64,15 @@
       "pt-BR",
       "en-US"
     ],
-    "compression": "maximum"
+    "compression": "maximum",
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/marketingdasprent-alt/realizeconsultadoria/releases/latest/download"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }

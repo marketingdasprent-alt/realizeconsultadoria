@@ -62,6 +62,19 @@ export interface MailLabel {
   onApply: LabelAutomation;
 }
 
+/** Filtro da lista por um marcador (os marcadores são de cada caixa). */
+export interface LabelFilter {
+  accountId: string;
+  labelId: string;
+}
+
+/** Uma pasta criada pela pessoa, como se abre na lista. */
+export interface CustomFolderRef {
+  accountId: string;
+  id: string;
+  name: string;
+}
+
 export interface MailCustomFolder {
   accountId: string;
   id: string;

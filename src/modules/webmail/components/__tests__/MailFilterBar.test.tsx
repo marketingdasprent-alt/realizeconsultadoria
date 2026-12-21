@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { NO_FILTER, toggleFilter } from '../../lib/listFilter';
+import type { MailAccount, MailLabel } from '../../types';
 import { MailFilterBar } from '../MailFilterBar';
 
 describe('MailFilterBar', () => {
@@ -58,5 +60,84 @@ describe('MailFilterBar', () => {
     expect(onToggle).toHaveBeenCalledWith('starred');
     fireEvent.click(screen.getByRole('button', { name: 'Todos' }));
     expect(onClear).toHaveBeenCalled();
+  });
+
+  describe('Marcador (saiu da barra lateral)', () => {
+    const account = {
+      id: 'a',
+      email: 'marketing@exemplo.pt',
+      label: null,
+      color: 'violet',
+    } as MailAccount;
+    const label = (id: string, name: string) =>
+      ({
+        id,
+        accountId: 'a',
+        name,
+        color: 'red',
+        onApply: { folderId: null, folderName: null, markRead: false, removeLabelIds: [] },
+      }) as MailLabel;
+    const groups = [{ account, labels: [label('l1', 'Por tratar'), label('l2', 'Tratado')] }];
+
+    it('escolher um marcador filtra a lista; "Todos" deixa de estar ativo', async () => {
+      const user = userEvent.setup();
+      const onPick = vi.fn();
+      const { rerender } = render(
+        <MailFilterBar
+          filter={NO_FILTER}
+          onToggle={vi.fn()}
+          onClear={vi.fn()}
+          labels={{ groups, selected: null, counts: { l1: 3 }, onPick }}
+        />
+      );
+      await user.click(screen.getByRole('button', { name: 'Marcador' }));
+      await user.click(await screen.findByRole('menuitem', { name: /Por tratar/ }));
+      expect(onPick).toHaveBeenCalledWith({ accountId: 'a', labelId: 'l1' });
+
+      rerender(
+        <MailFilterBar
+          filter={NO_FILTER}
+          onToggle={vi.fn()}
+          onClear={vi.fn()}
+          labels={{ groups, selected: { accountId: 'a', labelId: 'l1' }, onPick }}
+        />
+      );
+      expect(screen.getByRole('button', { name: 'Marcador: Por tratar' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Todos' })).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
+      await user.click(screen.getByRole('button', { name: 'Marcador: Por tratar' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Mostrar todos os emails' }));
+      expect(onPick).toHaveBeenLastCalledWith(null);
+    });
+
+    it('"Gerir marcadores…" abre os marcadores da caixa', async () => {
+      const user = userEvent.setup();
+      const onManage = vi.fn();
+      render(
+        <MailFilterBar
+          filter={NO_FILTER}
+          onToggle={vi.fn()}
+          onClear={vi.fn()}
+          labels={{ groups, selected: null, onPick: vi.fn(), onManage }}
+        />
+      );
+      await user.click(screen.getByRole('button', { name: 'Marcador' }));
+      await user.click(await screen.findByRole('menuitem', { name: 'Gerir marcadores…' }));
+      expect(onManage).toHaveBeenCalledWith('a');
+    });
+
+    it('sem marcadores nas caixas à vista o botão não aparece', () => {
+      render(
+        <MailFilterBar
+          filter={NO_FILTER}
+          onToggle={vi.fn()}
+          onClear={vi.fn()}
+          labels={{ groups: [], selected: null, onPick: vi.fn() }}
+        />
+      );
+      expect(screen.queryByRole('button', { name: 'Marcador' })).toBeNull();
+    });
   });
 });

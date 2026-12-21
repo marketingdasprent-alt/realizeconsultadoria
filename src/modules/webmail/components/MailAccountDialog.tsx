@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { AlertTriangle, BellRing, PenLine, Plug, Settings2, type LucideIcon } from 'lucide-react';
+import {
+  AlertTriangle,
+  BellRing,
+  PenLine,
+  Plug,
+  Settings2,
+  Tag,
+  type LucideIcon,
+} from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog } from '@/modules/workspace/components/ConfirmDialog';
@@ -7,6 +15,7 @@ import { cleanSignatures } from '../lib/signatures';
 import { providerOf } from '../lib/providers';
 import type { MailAccount, MailSignature } from '../types';
 import { ConnectionTab, GeneralTab, NoticesTab, type AccountForm } from './AccountSettingsTabs';
+import { LabelsManager } from './LabelsManager';
 import { SignaturesManager } from './SignaturesManager';
 
 interface MailAccountDialogProps {
@@ -19,19 +28,24 @@ interface MailAccountDialogProps {
   onSaveSignatures: (id: string, signatures: MailSignature[]) => Promise<boolean>;
   onReconnect: (account: MailAccount) => void;
   onDisconnect: (account: MailAccount) => Promise<void>;
+  /** Separador com que abre (ex.: "Marcadores" a partir do menu de um email). */
+  initialTab?: AccountTab;
+  /** Sem marcadores na pré-visualização. */
+  withLabels?: boolean;
 }
 
-type Tab = 'general' | 'signatures' | 'notices' | 'connection';
-const TABS: { key: Tab; label: string; icon: LucideIcon }[] = [
+export type AccountTab = 'general' | 'signatures' | 'labels' | 'notices' | 'connection';
+const TABS: { key: AccountTab; label: string; icon: LucideIcon }[] = [
   { key: 'general', label: 'Geral', icon: Settings2 },
   { key: 'signatures', label: 'Assinaturas', icon: PenLine },
+  { key: 'labels', label: 'Marcadores', icon: Tag },
   { key: 'notices', label: 'Avisos', icon: BellRing },
   { key: 'connection', label: 'Ligação', icon: Plug },
 ];
 
 /**
  * Definições de uma caixa, em separadores, numa janela de tamanho fixo (não muda de tamanho ao
- * trocar de separador nem ao escrever): geral, assinaturas, avisos e ligação.
+ * trocar de separador nem ao escrever): geral, assinaturas, marcadores, avisos e ligação.
  */
 export const MailAccountDialog: React.FC<MailAccountDialogProps> = ({
   account,
@@ -40,8 +54,10 @@ export const MailAccountDialog: React.FC<MailAccountDialogProps> = ({
   onSaveSignatures,
   onReconnect,
   onDisconnect,
+  initialTab = 'general',
+  withLabels = true,
 }) => {
-  const [tab, setTab] = useState<Tab>('general');
+  const [tab, setTab] = useState<AccountTab>('general');
   const [form, setForm] = useState<AccountForm>({
     displayName: '',
     label: '',
@@ -54,7 +70,7 @@ export const MailAccountDialog: React.FC<MailAccountDialogProps> = ({
 
   useEffect(() => {
     if (!account) return;
-    setTab('general');
+    setTab(initialTab === 'labels' && !withLabels ? 'general' : initialTab);
     setForm({
       displayName: account.displayName ?? '',
       label: account.label ?? '',
@@ -116,32 +132,37 @@ export const MailAccountDialog: React.FC<MailAccountDialogProps> = ({
               className="flex shrink-0 gap-1 overflow-x-auto border-b border-rz-line p-2 md:w-52 md:flex-col md:border-b-0 md:border-r md:p-3"
               aria-label="Secções"
             >
-              {TABS.map(({ key, label, icon: Icon }) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setTab(key)}
-                  aria-current={tab === key ? 'page' : undefined}
-                  className={cn(
-                    'flex shrink-0 items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-[14px] font-semibold',
-                    tab === key ? 'bg-rz-primary-soft text-rz-primary' : 'hover:bg-rz-canvas'
-                  )}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                  {key === 'signatures' && signatures.length > 0 && (
-                    <span className="ml-auto text-[12px] font-normal text-rz-muted">
-                      {signatures.length}
-                    </span>
-                  )}
-                </button>
-              ))}
+              {TABS.filter(item => withLabels || item.key !== 'labels').map(
+                ({ key, label, icon: Icon }) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTab(key)}
+                    aria-current={tab === key ? 'page' : undefined}
+                    className={cn(
+                      'flex shrink-0 items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-[14px] font-semibold',
+                      tab === key ? 'bg-rz-primary-soft text-rz-primary' : 'hover:bg-rz-canvas'
+                    )}
+                  >
+                    <Icon className="h-4 w-4" />
+                    {label}
+                    {key === 'signatures' && signatures.length > 0 && (
+                      <span className="ml-auto text-[12px] font-normal text-rz-muted">
+                        {signatures.length}
+                      </span>
+                    )}
+                  </button>
+                )
+              )}
             </nav>
 
             <div className="rz-scroll min-h-0 flex-1 overflow-y-auto px-6 py-5">
               {tab === 'general' && <GeneralTab account={account} form={form} setForm={setForm} />}
               {tab === 'signatures' && (
                 <SignaturesManager key={account.id} value={signatures} onChange={setSignatures} />
+              )}
+              {tab === 'labels' && withLabels && (
+                <LabelsManager key={account.id} accountId={account.id} />
               )}
               {tab === 'notices' && <NoticesTab account={account} form={form} setForm={setForm} />}
               {tab === 'connection' && (

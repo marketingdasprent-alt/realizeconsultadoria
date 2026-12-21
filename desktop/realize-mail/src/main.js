@@ -3,13 +3,15 @@
 // O conteúdo é o site (cada publicação chega sozinha, sem reinstalar). A app acrescenta o que um
 // separador do browser não tem: ícone na área de notificação (fechar a janela não sai), abrir
 // com o Windows, número de não lidos no ícone da barra de tarefas, aviso do Windows quando chega
-// email novo e ser a app de email padrão (ligações "mailto:").
+// email novo, ser a app de email padrão (ligações "mailto:"), guardar uma cópia protegida dos
+// emails neste computador (abrem sem esperar pelo servidor) e atualizar-se sozinha.
 //
 // Gerar o instalador: npm install && npm run build:win (sai em dist/).
 'use strict';
 
 const path = require('node:path');
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const {
   app,
   BrowserWindow,
@@ -17,7 +19,9 @@ const {
   Notification,
   Tray,
   clipboard,
+  ipcMain,
   nativeImage,
+  safeStorage,
   session,
   shell,
 } = require('electron');
@@ -33,6 +37,7 @@ const ICON = app.isPackaged
 const HIDDEN_ARG = '--hidden';
 const OFFLINE_FILE = path.join(__dirname, 'offline.html');
 const OFFLINE_URL = require('node:url').pathToFileURL(OFFLINE_FILE).href;
+const PRELOAD = path.join(__dirname, 'preload.js');
 
 // Páginas que podem abrir dentro da app: o Realize Mail, a entrada da Microsoft e do Google e o
 // regresso pelo servidor (mail-login/mail-oauth). Tudo o resto abre no browser.
@@ -58,6 +63,10 @@ let quietUntil = 0;
 const QUIET_MS = 20_000;
 /** @type {string | null} */
 let pendingMailto = null;
+/** Versão nova já descarregada (instala-se ao sair ou com "Reiniciar para atualizar"). */
+let updateReady = null;
+/** @type {import('electron-updater').AppUpdater | null} */
+let updater = null;
 
 // ---- Preferências (abrir com o Windows, aviso de "continua aberto") -------------------------
 const prefsFile = () => path.join(app.getPath('userData'), 'preferencias.json');
@@ -144,6 +153,7 @@ const webPreferences = () => ({
   contextIsolation: true,
   nodeIntegration: false,
   sandbox: true,
+  preload: PRELOAD,
   spellcheck: true,
   // Escondida na área de notificação continua a ver o email novo.
   backgroundThrottling: false,
@@ -378,19 +388,132 @@ const updateUnread = async title => {
   } else {
     win.setOverlayIcon(null, '');
   }
-  // Email novo com a janela escondida ou em segundo plano: aviso do Windows e barra a piscar.
-  if (grew && !win.isFocused()) {
-    win.flashFrame(true);
-    if (Notification.isSupported()) {
-      const notice = new Notification({
-        title: NAME,
-        body: count === 1 ? 'Tem 1 email por ler.' : `Tem ${count} emails por ler.`,
-        icon: ICON,
-      });
-      notice.on('click', showWindow);
-      notice.show();
+  // Email novo com a janela escondida ou em segundo plano: a barra pisca. O aviso do Windows, com
+  // quem enviou e o assunto, pede-o o site (rm:notify), um por email.
+  if (grew && !win.isFocused()) win.flashFrame(true);
+};
+
+// ---- Avisos de email novo (pedidos pelo site) --------------------------------------------------
+const NOTICE_TITLE_MAX = 120;
+const NOTICE_BODY_MAX = 240;
+// Travão contra uma rajada: o servidor já junta mais de 3 emails num só aviso.
+const NOTICE_BURST = 10;
+const NOTICE_WINDOW_MS = 60_000;
+/** @type {number[]} */
+let noticeTimes = [];
+// Guardados até fecharem: sem referência, o Electron pode perder o clique no aviso.
+/** @type {Set<Notification>} */
+const liveNotices = new Set();
+
+/** Texto de uma linha, sem caracteres de controlo, cortado ao tamanho do aviso. */
+const noticeText = (value, max) => {
+  if (typeof value !== 'string') return '';
+  const text = value
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+};
+
+const showMailNotice = notice => {
+  if (!Notification.isSupported() || !notice || typeof notice !== 'object') return;
+  const title = noticeText(notice.title, NOTICE_TITLE_MAX) || 'Email novo';
+  const body = noticeText(notice.body, NOTICE_BODY_MAX);
+  const now = Date.now();
+  noticeTimes = noticeTimes.filter(time => now - time < NOTICE_WINDOW_MS);
+  if (noticeTimes.length >= NOTICE_BURST) return;
+  noticeTimes.push(now);
+
+  const shown = new Notification({ title, body, icon: ICON });
+  const forget = () => liveNotices.delete(shown);
+  shown.on('click', () => {
+    forget();
+    showWindow();
+    if (win && !win.isDestroyed()) win.webContents.send('rm:notice-click');
+  });
+  shown.on('close', forget);
+  shown.on('failed', forget);
+  liveNotices.add(shown);
+  // Os mais antigos já estão na Central de Notificações; não se guardam para sempre.
+  if (liveNotices.size > 50) liveNotices.delete(liveNotices.values().next().value);
+  shown.show();
+};
+
+// ---- Cópia dos emails neste computador ---------------------------------------------------------
+// O site guarda os emails cifrados (AES-GCM) com uma chave aleatória desta instalação. A chave
+// fica num ficheiro cifrado pelo Windows (DPAPI, só abre na conta do Windows de quem a criou).
+/** @type {Promise<string | null> | null} */
+let cacheKeyPromise = null;
+const loadCacheKey = async () => {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) return null;
+  const file = path.join(app.getPath('userData'), 'chave-copia.bin');
+  const save = async key =>
+    fs.promises.writeFile(file, await safeStorage.encryptStringAsync(key), { mode: 0o600 });
+  try {
+    if (fs.existsSync(file)) {
+      const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(
+        await fs.promises.readFile(file)
+      );
+      if (Buffer.from(result, 'base64').length === 32) {
+        if (shouldReEncrypt) await save(result).catch(() => undefined);
+        return result;
+      }
     }
+  } catch {
+    // Chave de outra conta do Windows ou estragada: faz-se uma nova (a cópia antiga deixa de
+    // abrir e o site apaga-a).
   }
+  try {
+    const key = crypto.randomBytes(32).toString('base64');
+    await save(key);
+    return key;
+  } catch (error) {
+    console.error('Cópia dos emails indisponível:', error);
+    return null;
+  }
+};
+const cacheKey = () => {
+  cacheKeyPromise ??= loadCacheKey().catch(() => null);
+  return cacheKeyPromise;
+};
+
+// ---- Atualizações -----------------------------------------------------------------------------------
+// A versão nova (GitHub, a última release do repositório) descarrega-se em segundo plano e
+// instala-se ao sair da app, ou já, com "Reiniciar para atualizar" no menu do ícone.
+const setupUpdates = () => {
+  if (!app.isPackaged) return;
+  try {
+    updater = require('electron-updater').autoUpdater;
+  } catch (error) {
+    console.error('Atualizações indisponíveis:', error);
+    return;
+  }
+  updater.autoDownload = true;
+  updater.autoInstallOnAppQuit = true;
+  updater.on('error', error => console.warn('Atualização falhou:', error?.message ?? error));
+  updater.on('update-downloaded', info => {
+    if (updateReady === info.version) return;
+    updateReady = info.version;
+    if (!Notification.isSupported()) return;
+    const notice = new Notification({
+      title: NAME,
+      body: 'Há uma versão nova pronta. Fica instalada quando sair da app, ou já, em "Reiniciar para atualizar" no ícone junto ao relógio.',
+      icon: ICON,
+    });
+    notice.on('click', installUpdate);
+    notice.show();
+  });
+  const check = () => void updater?.checkForUpdates().catch(() => undefined);
+  setTimeout(check, 60_000);
+  setInterval(check, 6 * 3600_000);
+};
+
+const installUpdate = () => {
+  if (!updater || !updateReady) return;
+  quitting = true;
+  saveBounds();
+  // Instala sem perguntas (na mesma pasta) e volta a abrir a app.
+  updater.quitAndInstall(true, true);
 };
 
 // ---- Área de notificação ----------------------------------------------------------------------
@@ -429,6 +552,12 @@ const createTray = () => {
           );
         },
       },
+      ...(updateReady
+        ? [
+            { type: 'separator' },
+            { label: `Reiniciar para atualizar (versão ${updateReady})`, click: installUpdate },
+          ]
+        : []),
       { type: 'separator' },
       {
         label: 'Sair',
@@ -464,6 +593,14 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(() => {
+    // Só a página do Realize Mail recebe a chave da cópia dos emails.
+    ipcMain.handle('rm:cache-key', event =>
+      isApp(event.senderFrame?.url ?? '') ? cacheKey() : null
+    );
+    // Aviso do Windows de email novo (quem enviou e assunto), só a pedido do Realize Mail.
+    ipcMain.on('rm:notify', (event, notice) => {
+      if (isApp(event.senderFrame?.url ?? '')) showMailNotice(notice);
+    });
     // Só o Realize Mail pode pedir avisos e área de transferência; o resto é recusado.
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
       const allowed = [
@@ -487,6 +624,7 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     // Sem área de notificação não há onde ficar escondida: abre sempre a janela.
     createWindow(Boolean(tray) && process.argv.includes(HIDDEN_ARG) && !pendingMailto);
+    setupUpdates();
   });
 
   app.on('before-quit', () => {

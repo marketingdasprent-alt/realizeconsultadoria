@@ -111,7 +111,6 @@ vi.mock('../../components/ContactListsDialog', () => ({ ContactListsDialog: () =
 vi.mock('../../components/AttachmentPreview', () => ({ AttachmentPreview: () => null }));
 vi.mock('../../components/MailAccountDialog', () => ({ MailAccountDialog: () => null }));
 vi.mock('../../components/MailRulesDialog', () => ({ MailRulesDialog: () => null }));
-vi.mock('../../components/ManageLabelsDialog', () => ({ ManageLabelsDialog: () => null }));
 vi.mock('../../components/MailList', () => ({ MailList: () => null }));
 vi.mock('../../components/MailReader', () => ({ MailReader: () => null }));
 vi.mock('../../components/SidebarResizer', () => ({ SidebarResizer: () => null }));

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 const WINDOW_NAME = 'realize-nova-mensagem';
+let windowCount = 0;
 const POPOUT_WIDTH = 780;
 const POPOUT_HEIGHT = 820;
 
@@ -56,6 +57,10 @@ export interface Popout {
 export const useWindowPopout = (active: boolean, onClosed: () => void): Popout => {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const popup = useRef<Window | null>(null);
+  // Um nome por mensagem: com o mesmo nome, a segunda mensagem ficava na janela da primeira.
+  const windowName = useRef('');
+  if (!windowName.current)
+    windowName.current = `${WINDOW_NAME}-${Date.now().toString(36)}-${++windowCount}`;
   const cleanup = useRef<(() => void) | null>(null);
   const closedRef = useRef(onClosed);
   closedRef.current = onClosed;
@@ -79,7 +84,7 @@ export const useWindowPopout = (active: boolean, onClosed: () => void): Popout =
       const top = Math.round(at?.top ?? window.screenY + 60);
       const next = window.open(
         '',
-        WINDOW_NAME,
+        windowName.current,
         `popup=yes,width=${POPOUT_WIDTH},height=${POPOUT_HEIGHT},left=${left},top=${top}`
       );
       if (!next) return false;

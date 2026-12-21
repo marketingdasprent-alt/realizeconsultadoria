@@ -7,8 +7,16 @@ import '../styles/dark.css';
 import '../styles/dark-remap.css';
 import GlobalErrorBoundary from '../components/GlobalErrorBoundary';
 import { MailApp } from './MailApp';
+import { reloadWhenIdle, watchForSiteUpdates } from './siteUpdate';
 
-registerSW({ immediate: true });
+registerSW({
+  immediate: true,
+  // A versão nova entra sem interromper uma mensagem a meio.
+  onNeedReload: () => reloadWhenIdle(),
+  onRegisteredSW(_swUrl, registration) {
+    if (registration) watchForSiteUpdates(registration);
+  },
+});
 
 createRoot(document.getElementById('root')!).render(
   <GlobalErrorBoundary>

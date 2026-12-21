@@ -203,7 +203,14 @@ export const MailListItem: React.FC<MailListItemProps> = ({ mail, ...props }) =>
         {props.chips && <div className="mt-0.5">{props.chips}</div>}
         <p className="truncate text-[12.5px] text-rz-muted">{mail.snippet}</p>
       </div>
-      {mail.unread && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-rz-primary" />}
+      {/* O espaço do sinal fica sempre: assim a hora, o lixo e a estrela não mudam de sítio. */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'mt-2 h-2 w-2 shrink-0 rounded-full',
+          mail.unread ? 'bg-rz-primary' : 'invisible'
+        )}
+      />
     </div>
   );
   return <li>{props.wrap ? props.wrap(row) : row}</li>;

@@ -289,7 +289,7 @@ export const absenceDecisionService = {
       const { data, error } = await supabase
         .from('absence_periods')
         .select(
-          'start_date, end_date, absences!inner(status, absence_type, employee_id, employees!inner(name, company_id))'
+          'start_date, end_date, absences!inner(status, absence_type, employee_id, employees!inner(name, company_id, is_active))'
         )
         .lte('start_date', end)
         .gte('end_date', start)
@@ -297,6 +297,8 @@ export const absenceDecisionService = {
         .neq('absences.employee_id', request.employee_id)
         .in('absences.status', ['approved', 'partially_approved', 'pending'])
         .eq('absences.employees.company_id', request.company.id)
+        // Colegas inativos já não estão na equipa: não contam como ausentes.
+        .eq('absences.employees.is_active', true)
         .order('start_date');
       if (error) throw error;
       const rows = (data ?? []) as unknown as {

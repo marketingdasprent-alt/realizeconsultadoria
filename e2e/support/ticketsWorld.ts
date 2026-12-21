@@ -388,6 +388,10 @@ const handleRoute = async (route: Route, world: World) => {
     if (method === 'DELETE') world.links = world.links.filter(l => !found.includes(l));
     return fulfillJson(route, found);
   }
+  // Fichas ligadas a contas de admin: nenhuma neste mundo.
+  if (path.endsWith('/rest/v1/employees') && inList('admin_user_id')) {
+    return fulfillJson(route, []);
+  }
   const isPeopleQuery =
     inList('user_id') || param('department') || param('name')?.startsWith('ilike.');
   if (path.endsWith('/rest/v1/employees') && isPeopleQuery) {
@@ -410,6 +414,7 @@ const handleRoute = async (route: Route, world: World) => {
           name: p.name,
           company_id: COMPANY_ID,
           department: p.department,
+          is_active: true,
         }))
     );
   }

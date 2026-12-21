@@ -111,11 +111,12 @@ const MailShell: React.FC<{ session: Session }> = ({ session }) => {
       basePath: '',
       isPreview: false,
       mailOnly: true,
+      aiWriting: realize,
       posto,
       onLogout: () => void supabase.auth.signOut(),
       onChangePassword: () => undefined,
     }),
-    [session.user, mailbox, posto]
+    [session.user, mailbox, posto, realize]
   );
   return (
     <WorkspaceContext.Provider value={value}>

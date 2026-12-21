@@ -129,8 +129,9 @@ export const MailComposer: React.FC<MailComposerProps> = ({
   onSwitchTo,
 }) => {
   const { colleagues } = useDirectory();
-  // App de email para clientes de fora: sem o "Usar IA" (é da Realize)
-  const { mailOnly } = useWorkspace();
+  // "Usar IA" (é da Realize): no Realize e, na app de email, só com a conta do Realize
+  const { mailOnly, aiWriting } = useWorkspace();
+  const withAi = !mailOnly || !!aiWriting;
   // Janela solta (arrastável, sem bloquear a página) para abrir outros emails enquanto se escreve.
   // Arrastar a janela para fora do navegador abre-a noutra janela, onde se largou.
   const win = useFloatingWindow(!!draft, at =>
@@ -738,7 +739,7 @@ export const MailComposer: React.FC<MailComposerProps> = ({
           placeholder="Escreva a sua mensagem…"
           className="min-h-[96px]"
         />
-        {!mailOnly && (
+        {withAi && (
           <AiRewriteBar
             empty={!fields.body.trim()}
             busy={ai.busy}

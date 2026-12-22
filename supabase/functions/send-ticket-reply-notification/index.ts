@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { errorResponse, escapeHtml, isRecent, oneLine } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
 import { loadTicket, ticketParty, ticketRecipients } from '../_shared/ticket-mail.ts';
+import { attachmentsHtml, openTicketHtml, splitFileNote } from '../_shared/ticket-links.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -78,6 +79,9 @@ const handler = async (req: Request): Promise<Response> => {
       });
     }
 
+    // Os anexos da resposta vão como ligações para o ticket (antes eram só o nome, sem clique).
+    const { text, files } = splitFileNote(message);
+
     const htmlContent = `
 <!DOCTYPE html>
 <html>
@@ -119,14 +123,20 @@ const handler = async (req: Request): Promise<Response> => {
       <h2 style="color: #1a1a2e; margin-top: 0; font-size: 18px; border-bottom: 2px solid #d4af37; padding-bottom: 10px;">
         Mensagem do Colaborador
       </h2>
-      <div style="background: #f0f9ff; border-left: 4px solid #3b82f6; padding: 15px; border-radius: 0 8px 8px 0;">
-        <p style="color: #333; margin: 0; white-space: pre-wrap; line-height: 1.6;">${escapeHtml(message)}</p>
-      </div>
+      ${
+        text
+          ? `<div style="background: #f0f9ff; border-left: 4px solid #3b82f6; padding: 15px; border-radius: 0 8px 8px 0;">
+        <p style="color: #333; margin: 0; white-space: pre-wrap; line-height: 1.6;">${escapeHtml(text)}</p>
+      </div>`
+          : ''
+      }
+      ${attachmentsHtml(ticket.id, files)}
     </div>
-    
+
     <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e9ecef;">
-      <p style="color: #666; font-size: 14px; margin: 0;">
-        Aceda à plataforma para responder a este ticket.
+      ${openTicketHtml(ticket.id)}
+      <p style="color: #666; font-size: 14px; margin: 14px 0 0;">
+        Responda a este ticket no Realize.
       </p>
     </div>
   </div>

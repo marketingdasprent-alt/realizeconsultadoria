@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHECK_EVERY_MS,
   CHECK_ON_RETURN_MS,
+  IDLE_MS,
   RELOAD_RETRY_MS,
   reloadWhenIdle,
   watchForSiteUpdates,
@@ -71,5 +72,30 @@ describe('recarregar para a versão nova', () => {
     expect(reload).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(RELOAD_RETRY_MS * 3);
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('com a janela à frente e alguém a mexer, espera que a deixem parada', () => {
+    const stop = watchForSiteUpdates({ update: vi.fn(async () => undefined) } as never);
+    const reload = vi.fn();
+    setVisibility('visible');
+    reloadWhenIdle(reload);
+    vi.advanceTimersByTime(90_000);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    vi.advanceTimersByTime(IDLE_MS - RELOAD_RETRY_MS);
+    expect(reload).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(RELOAD_RETRY_MS * 2);
+    expect(reload).toHaveBeenCalledTimes(1);
+    stop();
+  });
+
+  it('com a janela escondida (na área de notificação), recarrega logo', () => {
+    const stop = watchForSiteUpdates({ update: vi.fn(async () => undefined) } as never);
+    const reload = vi.fn();
+    setVisibility('visible');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    setVisibility('hidden');
+    reloadWhenIdle(reload);
+    expect(reload).toHaveBeenCalledTimes(1);
+    stop();
   });
 });

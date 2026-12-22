@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Na app de Windows a mensagem nova abre logo numa janela própria (como no Outlook).
@@ -108,5 +108,112 @@ describe('mensagem nova noutra janela', () => {
   it('no navegador continua na página (o botão "Abrir noutra janela" fica)', () => {
     render(composer('Proposta'));
     expect(open).not.toHaveBeenCalled();
+  });
+});
+
+/** Uma janela do Windows a fingir: documento próprio, fechar e o X do sistema. */
+const fakeWindow = () => {
+  const doc = document.implementation.createHTMLDocument('');
+  const gone: (() => void)[] = [];
+  const child = {
+    document: doc,
+    closed: false,
+    screenX: 1900,
+    screenY: 120,
+    focus: vi.fn(),
+    close: vi.fn(() => {
+      child.closed = true;
+    }),
+    addEventListener: (type: string, fn: () => void) => type === 'pagehide' && gone.push(fn),
+    removeEventListener: vi.fn(),
+    /** A pessoa carrega no X do Windows. */
+    closeBySystem: () => {
+      child.closed = true;
+      gone.forEach(fn => fn());
+    },
+  };
+  return child;
+};
+
+/** O botão Minimizar dentro da janela da mensagem. */
+const minimizeIn = (child: { document: Document }) =>
+  child.document.body.querySelector<HTMLElement>('button[aria-label="Minimizar"]')!;
+
+/** Clique dentro da outra janela (o documento dela não tem `window` no jsdom). */
+const clickInWindow = (element: HTMLElement) =>
+  act(() => {
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+
+describe('janela da mensagem na app de Windows (como no Outlook)', () => {
+  const props = () => ({
+    onClose: vi.fn(),
+    onMinimize: vi.fn(),
+    onRestore: vi.fn(),
+  });
+  const view = (handlers: ReturnType<typeof props>, minimized = false) => (
+    <MailComposer
+      sessionKey="k-outlook"
+      draft={draft}
+      accounts={[account]}
+      minimized={minimized}
+      {...handlers}
+      onSend={vi.fn(async () => true)}
+      toBase64={vi.fn(async () => '')}
+    />
+  );
+  const draft = { accountId: 'acc', subject: 'Proposta' };
+
+  it('tem Minimizar e não tem "Trazer de volta"; minimizar deixa-a na barra em baixo', () => {
+    setUserAgent(`${realUserAgent} RealizeMailDesktop/1.0.2`);
+    const child = fakeWindow();
+    open.mockReturnValue(child);
+    const handlers = props();
+    render(view(handlers));
+    const inWindow = within(child.document.body);
+    expect(inWindow.queryByText('Trazer de volta')).toBeNull();
+    expect(screen.queryByText('Trazer de volta')).toBeNull();
+    clickInWindow(minimizeIn(child));
+    expect(child.close).toHaveBeenCalled();
+    expect(handlers.onMinimize).toHaveBeenCalled();
+    expect(handlers.onRestore).not.toHaveBeenCalled();
+  });
+
+  it('clicar na barra em baixo reabre-a na sua janela, no mesmo sítio', () => {
+    setUserAgent(`${realUserAgent} RealizeMailDesktop/1.0.2`);
+    const first = fakeWindow();
+    open.mockReturnValue(first);
+    const handlers = props();
+    const { rerender } = render(view(handlers));
+    clickInWindow(minimizeIn(first));
+    // A página põe-na na barra em baixo
+    rerender(view(handlers, true));
+    expect(screen.getByRole('button', { name: 'Abrir a mensagem' })).toBeTruthy();
+    open.mockReturnValue(fakeWindow());
+    // Clicar na barra: a página volta a abri-la
+    rerender(view(handlers, false));
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(open.mock.calls[1][2]).toContain('left=1900,top=120');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('o X do Windows fecha a mensagem (não volta para a janela principal)', () => {
+    setUserAgent(`${realUserAgent} RealizeMailDesktop/1.0.2`);
+    const child = fakeWindow();
+    open.mockReturnValue(child);
+    const handlers = props();
+    render(view(handlers));
+    act(() => child.closeBySystem());
+    expect(handlers.onClose).toHaveBeenCalled();
+    expect(handlers.onRestore).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('no navegador a janela própria mantém o "Trazer de volta"', () => {
+    const child = fakeWindow();
+    open.mockReturnValue(child);
+    render(view(props()));
+    fireEvent.click(screen.getByRole('button', { name: 'Abrir noutra janela' }));
+    expect(within(child.document.body).getByText('Trazer de volta')).toBeTruthy();
   });
 });

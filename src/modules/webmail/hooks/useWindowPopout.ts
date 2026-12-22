@@ -41,20 +41,29 @@ const copyLook = (target: Window) => {
   return () => observer.disconnect();
 };
 
+/**
+ * Porque fechou a janela: "Trazer de volta" (back), "Minimizar" (minimize: a mensagem fica numa
+ * barra em baixo, na janela principal) ou o X do sistema (system).
+ */
+export type PopoutClosed = 'back' | 'minimize' | 'system';
+
 export interface Popout {
   /** Onde desenhar a mensagem (o corpo da janela nova); null com a janela fechada. */
   container: HTMLElement | null;
-  /** Abre a janela. Devolve false se o navegador a bloqueou. */
+  /** Abre a janela (ou passa-a para a frente, se já está aberta). False se o navegador a bloqueou. */
   open: (at?: { left: number; top: number }) => boolean;
-  close: () => void;
+  close: (reason?: Exclude<PopoutClosed, 'system'>) => void;
 }
 
 /**
  * Janela própria do navegador (para levar a mensagem a outro monitor). A mensagem continua a
  * viver na janela principal e desenha-se na nova por um portal: o rascunho, o envio e os anexos
- * são os mesmos. Se a janela nova fechar, `onClosed` avisa (a mensagem volta à principal).
+ * são os mesmos. Se a janela nova fechar, `onClosed` avisa porquê.
  */
-export const useWindowPopout = (active: boolean, onClosed: () => void): Popout => {
+export const useWindowPopout = (
+  active: boolean,
+  onClosed: (reason: PopoutClosed) => void
+): Popout => {
   const [container, setContainer] = useState<HTMLElement | null>(null);
   const popup = useRef<Window | null>(null);
   // Um nome por mensagem: com o mesmo nome, a segunda mensagem ficava na janela da primeira.
@@ -64,6 +73,8 @@ export const useWindowPopout = (active: boolean, onClosed: () => void): Popout =
   const cleanup = useRef<(() => void) | null>(null);
   const closedRef = useRef(onClosed);
   closedRef.current = onClosed;
+  // Onde a janela estava: minimizada e reaberta, volta ao mesmo sítio (ex.: no outro monitor).
+  const lastPlace = useRef<{ left: number; top: number } | null>(null);
 
   const teardown = useCallback((closeWindow: boolean) => {
     cleanup.current?.();
@@ -71,7 +82,10 @@ export const useWindowPopout = (active: boolean, onClosed: () => void): Popout =
     const current = popup.current;
     popup.current = null;
     setContainer(null);
-    if (closeWindow && current && !current.closed) current.close();
+    if (current && !current.closed) {
+      lastPlace.current = { left: current.screenX, top: current.screenY };
+      if (closeWindow) current.close();
+    }
   }, []);
 
   const open = useCallback(
@@ -80,8 +94,9 @@ export const useWindowPopout = (active: boolean, onClosed: () => void): Popout =
         popup.current.focus();
         return true;
       }
-      const left = Math.round(at?.left ?? window.screenX + 60);
-      const top = Math.round(at?.top ?? window.screenY + 60);
+      const place = at ?? lastPlace.current;
+      const left = Math.round(place?.left ?? window.screenX + 60);
+      const top = Math.round(place?.top ?? window.screenY + 60);
       const next = window.open(
         '',
         windowName.current,
@@ -96,12 +111,12 @@ export const useWindowPopout = (active: boolean, onClosed: () => void): Popout =
       const stopLook = copyLook(next);
 
       let ended = false;
-      // Janela fechada pela pessoa (no X do sistema): a mensagem volta à janela principal.
+      // Janela fechada pela pessoa (no X do sistema).
       const onGone = () => {
         if (ended) return;
         ended = true;
         teardown(false);
-        closedRef.current();
+        closedRef.current('system');
         bringMainToFront();
       };
       next.addEventListener('pagehide', onGone);
@@ -124,13 +139,17 @@ export const useWindowPopout = (active: boolean, onClosed: () => void): Popout =
     [teardown]
   );
 
-  // "Trazer de volta": fecha a janela nova e avisa, para a mensagem voltar à principal (sem
-  // avisar, a mensagem ficava dada como "noutra janela" e desaparecia).
-  const close = useCallback(() => {
-    teardown(true);
-    closedRef.current();
-    bringMainToFront();
-  }, [teardown]);
+  // "Trazer de volta" ou "Minimizar": fecha a janela nova e avisa porquê (sem avisar, a mensagem
+  // ficava dada como "noutra janela" e desaparecia). A principal vem para a frente: é lá que a
+  // mensagem fica.
+  const close = useCallback(
+    (reason: Exclude<PopoutClosed, 'system'> = 'back') => {
+      teardown(true);
+      closedRef.current(reason);
+      bringMainToFront();
+    },
+    [teardown]
+  );
 
   // Mensagem enviada ou descartada: fecha a janela.
   useEffect(() => {

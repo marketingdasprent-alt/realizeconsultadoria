@@ -138,13 +138,25 @@ export const MailComposer: React.FC<MailComposerProps> = ({
   const win = useFloatingWindow(!!draft, at =>
     openPopout({ left: at.screenX - 120, top: at.screenY - 24 })
   );
-  // Janela própria do navegador (para levar a mensagem a outro monitor).
+  // Janela própria do navegador (para levar a mensagem a outro monitor). Na app de Windows cada
+  // mensagem vive sempre na sua janela, como no Outlook: não há "Trazer de volta".
+  const ownWindow = isDesktopApp();
   const [popped, setPopped] = useState(false);
-  // A janela nova fechou (X do sistema ou "Trazer de volta"): a mensagem volta, grande e ao centro.
-  const popout = useWindowPopout(!!draft, () => {
+  // Não abriu a janela própria (bloqueada): a mensagem fica na janela principal.
+  const [popFailed, setPopFailed] = useState(false);
+  const closeRef = useRef<() => Promise<void>>(async () => undefined);
+  const popout = useWindowPopout(!!draft, reason => {
     setPopped(false);
     win.undock();
-    // Volta grande para a página (as outras mensagens abertas minimizam-se).
+    // "Minimizar": fica numa barra em baixo, na janela principal (clicar nela reabre a janela).
+    if (reason === 'minimize') return onMinimize?.();
+    // X do Windows na janela da mensagem: fecha como o X da mensagem (o rascunho fica guardado).
+    // Se não der para guardar, a mensagem não se perde: fica na barra em baixo.
+    if (reason === 'system' && ownWindow) {
+      onMinimize?.();
+      return void closeRef.current();
+    }
+    // "Trazer de volta" (no navegador): volta grande para a página.
     onRestore?.();
   });
   useEffect(() => {
@@ -418,16 +430,24 @@ export const MailComposer: React.FC<MailComposerProps> = ({
     // Fechar sem mexer em nada (ex.: abriu uma resposta e desistiu) não cria rascunho.
     if (!hasContent || loadingFiles > 0 || !saver.isDirty()) return onClose();
     const ok = await saver.flush();
+    if (!ok) {
+      // Não se perde: a mensagem continua aberta (ou numa barra em baixo, se a janela já fechou).
+      toast({
+        title: 'O rascunho não foi guardado',
+        description: 'A mensagem continua aberta. Tente fechar de novo daqui a pouco.',
+        variant: 'destructive',
+      });
+      return;
+    }
     onClose();
-    toast(
-      ok
-        ? { title: 'Rascunho guardado', description: 'Está na pasta Rascunhos.' }
-        : { title: 'O rascunho não foi guardado', variant: 'destructive' }
-    );
+    toast({ title: 'Rascunho guardado', description: 'Está na pasta Rascunhos.' });
   };
+  closeRef.current = close;
   const minimize = () => {
     void saver.flush();
-    onMinimize?.();
+    // Na sua janela: fecha-a e a mensagem fica numa barra em baixo, na janela principal.
+    if (popped) popout.close('minimize');
+    else onMinimize?.();
   };
   const discard = async () => {
     await saver.discard();
@@ -528,26 +548,27 @@ export const MailComposer: React.FC<MailComposerProps> = ({
     void saver.flush();
     if (popout.open(at)) {
       setPopped(true);
+      setPopFailed(false);
       // Noutra janela, a mensagem passa a ser uma barra em baixo: dá lugar às outras.
       onMinimize?.();
-    } else
+    } else {
+      setPopFailed(true);
       toast({
         title: 'O navegador bloqueou a janela nova',
         description: 'Permita janelas pop-up para este site, ou use o botão "Abrir noutra janela".',
         variant: 'destructive',
       });
+    }
   };
 
-  // Na app de Windows cada mensagem nova abre já numa janela própria do Windows, que se arrasta
-  // para qualquer ecrã (como no Outlook). "Trazer de volta" deixa-a na janela principal. As que
-  // voltam minimizadas (ficaram a meio ao sair do Email) não abrem janelas sozinhas.
-  const autoPopped = useRef<object | null>(null);
+  // Na app de Windows cada mensagem abre sempre na sua janela do Windows, que se arrasta para
+  // qualquer ecrã (como no Outlook): a nova e a que se reabre da barra em baixo. As que voltam
+  // minimizadas (ficaram a meio ao sair do Email) ficam na barra até se clicar nelas.
   useEffect(() => {
-    if (!draft || minimized || popped || autoPopped.current === draft || !isDesktopApp()) return;
-    autoPopped.current = draft;
+    if (!draft || minimized || popped || popFailed || !ownWindow) return;
     openPopout();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só quando abre uma mensagem nova
-  }, [draft]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ao abrir ou reabrir a mensagem
+  }, [draft, minimized]);
 
   const content = (
     <>
@@ -555,14 +576,26 @@ export const MailComposer: React.FC<MailComposerProps> = ({
       {popped ? (
         <>
           <div className="absolute right-4 top-4 z-10 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => popout.close() /* volta à janela principal */}
-              className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-rz-muted hover:bg-rz-canvas hover:text-rz-ink"
-              title="Trazer a mensagem de volta para a janela principal"
-            >
-              <Maximize2 className="h-3.5 w-3.5" /> Trazer de volta
-            </button>
+            {ownWindow ? (
+              <button
+                type="button"
+                onClick={minimize}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-rz-muted hover:bg-rz-canvas hover:text-rz-ink"
+                aria-label="Minimizar"
+                title="Minimizar (fica numa barra em baixo, na janela principal)"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => popout.close() /* volta à janela principal */}
+                className="flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold text-rz-muted hover:bg-rz-canvas hover:text-rz-ink"
+                title="Trazer a mensagem de volta para a janela principal"
+              >
+                <Maximize2 className="h-3.5 w-3.5" /> Trazer de volta
+              </button>
+            )}
             <button
               type="button"
               onClick={() => void close()}
@@ -969,16 +1002,30 @@ export const MailComposer: React.FC<MailComposerProps> = ({
           style={dockStyle(dockIndex)}
           className="fixed z-[60] flex w-[min(320px,calc(100vw-2rem))] items-center gap-2 rounded-t-2xl bg-rz-ink px-4 py-2.5 text-white shadow-rz-pop"
         >
-          <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
-            {fields.subject.trim() || title} (noutra janela)
-          </span>
-          <button
-            type="button"
-            onClick={() => popout.close()}
-            className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold hover:bg-white/25"
-          >
-            Trazer de volta
-          </button>
+          {ownWindow ? (
+            // Na app de Windows a mensagem vive na sua janela: clicar aqui passa-a para a frente.
+            <button
+              type="button"
+              onClick={() => popout.open()}
+              className="min-w-0 flex-1 truncate text-left text-[14px] font-bold"
+              title="Mostrar a janela da mensagem"
+            >
+              {fields.subject.trim() || title} (noutra janela)
+            </button>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-bold">
+                {fields.subject.trim() || title} (noutra janela)
+              </span>
+              <button
+                type="button"
+                onClick={() => popout.close()}
+                className="shrink-0 rounded-full bg-white/15 px-3 py-1 text-[13px] font-semibold hover:bg-white/25"
+              >
+                Trazer de volta
+              </button>
+            </>
+          )}
         </div>
       )}
       {draft &&
@@ -997,7 +1044,8 @@ export const MailComposer: React.FC<MailComposerProps> = ({
           popout.container
         )}
       <Dialog
-        open={!!draft && !minimized && !popped}
+        // Na app de Windows só aparece aqui se a janela própria não abriu.
+        open={!!draft && !minimized && !popped && (!ownWindow || popFailed)}
         modal={!win.floating && !othersOpen}
         onOpenChange={open => !open && void close()}
       >

@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { errorResponse, escapeHtml, oneLine } from '../_shared/guard.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
 import { findRecentOwnTicket, ticketRecipients } from '../_shared/ticket-mail.ts';
+import { openTicketHtml } from '../_shared/ticket-links.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -154,8 +155,9 @@ const handler = async (req: Request): Promise<Response> => {
     </div>
     
     <div style="text-align: center; margin-top: 30px; padding-top: 20px; border-top: 1px solid #e9ecef;">
-      <p style="color: #666; font-size: 14px; margin: 0;">
-        Aceda à plataforma para responder a este ticket.
+      ${openTicketHtml(own.ticket.id)}
+      <p style="color: #666; font-size: 14px; margin: 14px 0 0;">
+        Responda a este ticket no Realize.
       </p>
     </div>
   </div>

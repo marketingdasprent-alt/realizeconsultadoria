@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react-swc';
 import fs from 'fs';
 import path from 'path';
@@ -19,6 +19,20 @@ const mailAsIndex = () => ({
   },
 });
 
+/**
+ * Realize Mail: cada publicação muda o service worker (versao.txt, com a hora da compilação, vai
+ * na lista dele). Sem isto o sw.js só mudava com os ícones e a app de Windows, sempre aberta,
+ * nunca dava pela versão nova do site.
+ */
+const MAIL_BUILD = new Date().toISOString();
+const mailVersion = (): Plugin => ({
+  name: 'mail-version',
+  apply: 'build',
+  generateBundle() {
+    this.emitFile({ type: 'asset', fileName: 'versao.txt', source: MAIL_BUILD });
+  },
+});
+
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
   server: {
@@ -29,6 +43,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     mode === 'development' && componentTagger(),
     isMail(mode) && mailAsIndex(),
+    isMail(mode) && mailVersion(),
     VitePWA({
       registerType: 'autoUpdate',
       // O manifest vai com cookies: nas pré-visualizações protegidas da Vercel, sem eles o
@@ -101,6 +116,10 @@ export default defineConfig(({ mode }) => ({
         // Notificações push (recebidas e tocadas): public/push-sw.js
         importScripts: ['push-sw.js'],
         globPatterns: ['**/*.{ico,png,svg,woff,woff2}'],
+        // Só no Realize Mail (no site principal o service worker continua igual entre publicações).
+        ...(isMail(mode)
+          ? { additionalManifestEntries: [{ url: 'versao.txt', revision: MAIL_BUILD }] }
+          : {}),
         navigateFallback: null,
         navigateFallbackDenylist: [/^\/~oauth/],
         skipWaiting: true,

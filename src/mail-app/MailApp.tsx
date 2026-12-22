@@ -112,6 +112,7 @@ const MailShell: React.FC<{ session: Session }> = ({ session }) => {
       isPreview: false,
       mailOnly: true,
       aiWriting: realize,
+      tasksFromMail: realize,
       posto,
       onLogout: () => void supabase.auth.signOut(),
       onChangePassword: () => undefined,

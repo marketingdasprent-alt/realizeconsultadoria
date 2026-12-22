@@ -90,7 +90,7 @@ export const MailReader: React.FC<MailReaderProps> = ({
   onManageLabels,
 }) => {
   // App de email para clientes de fora: sem "Criar tarefa / evento" (são da Realize)
-  const { mailOnly } = useWorkspace();
+  const { mailOnly, tasksFromMail } = useWorkspace();
   const thread = useMailThread(summary);
   // A conversa, a resposta mais recente em cima; sem outras mensagens, só o email aberto.
   const conversation = thread.some(m => m.id === summary.id) ? [...thread].reverse() : [];
@@ -209,7 +209,7 @@ export const MailReader: React.FC<MailReaderProps> = ({
           />
           <ReaderMoreMenu
             canPrint={!!message}
-            hideRealize={mailOnly}
+            hideRealize={mailOnly && !tasksFromMail}
             // Imprimir trata-se aqui (só precisa do email aberto).
             onAction={action =>
               action === 'print' ? message && printMail(message) : onAction(action)

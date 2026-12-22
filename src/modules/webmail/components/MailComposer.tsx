@@ -1000,18 +1000,42 @@ export const MailComposer: React.FC<MailComposerProps> = ({
       {draft && popped && (
         <div
           style={dockStyle(dockIndex)}
-          className="fixed z-[60] flex w-[min(320px,calc(100vw-2rem))] items-center gap-2 rounded-t-2xl bg-rz-ink px-4 py-2.5 text-white shadow-rz-pop"
+          className={cn(
+            'fixed z-[60] flex w-[min(320px,calc(100vw-2rem))] items-center rounded-t-2xl bg-rz-ink px-4 py-2.5 text-white shadow-rz-pop',
+            ownWindow ? 'gap-1' : 'gap-2'
+          )}
         >
           {ownWindow ? (
-            // Na app de Windows a mensagem vive na sua janela: clicar aqui passa-a para a frente.
-            <button
-              type="button"
-              onClick={() => popout.open()}
-              className="min-w-0 flex-1 truncate text-left text-[14px] font-bold"
-              title="Mostrar a janela da mensagem"
-            >
-              {fields.subject.trim() || title} (noutra janela)
-            </button>
+            // Na app de Windows a mensagem vive na sua janela: a barra é igual à de uma minimizada
+            // e clicar nela mostra a janela à frente (também se estiver minimizada no Windows).
+            <>
+              <button
+                type="button"
+                onClick={() => popout.show()}
+                className="min-w-0 flex-1 truncate text-left text-[14px] font-bold"
+                title="Abrir a mensagem"
+              >
+                {ai.busy && <Loader2 className="mr-1.5 inline h-3.5 w-3.5 animate-spin" />}
+                {ai.busy ? 'A IA está a escrever…' : fields.subject.trim() || title}
+              </button>
+              <button
+                type="button"
+                onClick={() => popout.show()}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-white/15"
+                aria-label="Abrir a mensagem"
+              >
+                <Maximize2 className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => void close()}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full hover:bg-white/15"
+                aria-label="Fechar a mensagem"
+                title="Fechar (o rascunho fica guardado)"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </>
           ) : (
             <>
               <span className="min-w-0 flex-1 truncate text-[14px] font-bold">

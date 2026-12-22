@@ -79,7 +79,7 @@ export const MailContextMenu: React.FC<MailContextMenuProps> = ({
   onManageLabels,
   children,
 }) => {
-  const { isPreview, mailOnly } = useWorkspace();
+  const { isPreview, mailOnly, tasksFromMail } = useWorkspace();
   const [menuOpen, setMenuOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const { create } = useFolderActions();
@@ -125,7 +125,7 @@ export const MailContextMenu: React.FC<MailContextMenuProps> = ({
                   <ContextMenuItem onSelect={() => act('forward')} className="gap-2">
                     <Forward className={ICON} /> Reencaminhar
                   </ContextMenuItem>
-                  {!mailOnly && (
+                  {(!mailOnly || tasksFromMail) && (
                     <>
                       <ContextMenuSeparator />
                       <ContextMenuItem onSelect={() => act('task')} className="gap-2">

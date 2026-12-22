@@ -3,6 +3,7 @@ import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { mapPerGroup } from '../lib/concurrency';
 import { patchDemoMail, type DemoMail } from '../lib/demoStore';
 import { patchListCaches } from '../lib/mailCache';
+import { finishRemoval, removalsRunning, startRemoval } from '../lib/pendingRemovals';
 import { mailService, type MailError } from '../services/mailService';
 import type { MailFolder, MailSummary } from '../types';
 import { bumpUnread, refreshUnreadSoon } from './useUnreadCounts';
@@ -110,39 +111,51 @@ export const useMailChanges = (folder?: MailFolder) => {
       return [];
     }
 
+    const removing = change.patch === 'remove';
+    // Lixo: ficam fora da lista até o servidor confirmar, mesmo que ela se atualize a meio.
+    if (removing) startRemoval(targets, 'trash');
     targets.forEach(mail => {
       patchLists(qc, user.userId, mail, change.patch);
       bump(mail, change.unread(mail));
     });
-    const results = await mapPerGroup(
-      targets,
-      mail => mail.accountId,
-      PER_ACCOUNT,
-      mail => change.remote(mail).catch(() => ({ error: UNAVAILABLE }))
-    );
-
     const errors: MailError[] = [];
+    const failed: MailSummary[] = [];
     let gone = false;
-    results.forEach(({ error }, index) => {
-      if (!error) return;
-      const mail = targets[index];
-      // Já não existe nesta caixa (apagado noutro sítio ou num clique anterior): sai da lista,
-      // sem aviso de erro, e a lista atualiza-se.
-      if (error.code === 'message_not_found') {
-        gone = true;
-        if (change.patch !== 'remove') patchLists(qc, user.userId, mail, 'remove');
-        return;
-      }
-      errors.push(error);
-      bump(mail, -change.unread(mail));
-      if (change.patch !== 'remove')
-        patchLists(qc, user.userId, mail, { unread: mail.unread, starred: mail.starred });
-    });
-    if (gone) void qc.invalidateQueries({ queryKey: ['mail', 'list'] });
-    // Os que não foram para o lixo voltam a aparecer com a lista atualizada.
-    if (errors.length && change.patch === 'remove')
+    let settled = false;
+    let answered = false;
+    try {
+      const results = await mapPerGroup(
+        targets,
+        mail => mail.accountId,
+        PER_ACCOUNT,
+        mail => change.remote(mail).catch(() => ({ error: UNAVAILABLE }))
+      );
+      results.forEach(({ error }, index) => {
+        if (!error) return;
+        const mail = targets[index];
+        // Já não existe nesta caixa (apagado noutro sítio ou num clique anterior): sai da lista,
+        // sem aviso de erro, e a lista atualiza-se.
+        if (error.code === 'message_not_found') {
+          gone = true;
+          if (!removing) patchLists(qc, user.userId, mail, 'remove');
+          return;
+        }
+        errors.push(error);
+        failed.push(mail);
+        bump(mail, -change.unread(mail));
+        if (!removing)
+          patchLists(qc, user.userId, mail, { unread: mail.unread, starred: mail.starred });
+      });
+      answered = true;
+    } finally {
+      // Os que não foram para o lixo voltam; no fim da série, a lista vem direta do fornecedor.
+      if (removing) settled = finishRemoval(targets, answered ? failed : targets);
+      if (!answered) void qc.invalidateQueries({ queryKey: ['mail', 'list'] });
+    }
+    if (gone || settled || (removing && errors.length))
       void qc.invalidateQueries({ queryKey: ['mail', 'list'] });
-    if (kind !== 'star' && kind !== 'unstar') refreshUnreadSoon(qc);
+    // Os números de não lidos esperam pelo fim da série (senão voltavam a subir a meio).
+    if (kind !== 'star' && kind !== 'unstar' && !removalsRunning()) refreshUnreadSoon(qc);
     return errors;
   };
 };

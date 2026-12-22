@@ -2,6 +2,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { mapPerGroup } from '../lib/concurrency';
+import { finishRemoval, removalsRunning, startRemoval } from '../lib/pendingRemovals';
 import { mailErrorText, mailService, type MailError } from '../services/mailService';
 import type { MailFolder, MailSummary } from '../types';
 import { patchLists } from './useMailChanges';
@@ -69,19 +70,36 @@ export const useFolderActions = (folder?: MailFolder) => {
     /** Move os emails (todos da mesma caixa) para a pasta: saem já da lista; o que falhar volta. */
     move: async (mails: MailSummary[], target: MoveTarget) => {
       if (!mails.length) return;
+      // Ficam fora da lista até o servidor confirmar, mesmo que ela se atualize a meio.
+      startRemoval(mails, `custom:${target.id}`);
       mails.forEach(mail => {
         patchLists(qc, user.userId, mail, 'remove');
         if ((folder === 'inbox' || folder === 'unread') && mail.unread)
           bumpUnread(qc, mail.accountId, -1);
       });
-      const results = await mapPerGroup(
-        mails,
-        mail => mail.accountId,
-        PER_ACCOUNT,
-        mail =>
-          mailService.move(mail.accountId, mail.id, target.id).catch(() => ({ error: UNAVAILABLE }))
-      );
-      // Já não existe nesta caixa: sai da lista sem aviso de erro
+      let results: { error: MailError | null }[] | null = null;
+      try {
+        results = await mapPerGroup(
+          mails,
+          mail => mail.accountId,
+          PER_ACCOUNT,
+          mail =>
+            mailService
+              .move(mail.accountId, mail.id, target.id)
+              .catch(() => ({ error: UNAVAILABLE }))
+        );
+      } finally {
+        // Já não existe nesta caixa: saiu na mesma (sem aviso de erro). Os outros que falharam
+        // voltam; no fim da série, a lista vem direta do fornecedor.
+        const failed = results
+          ? mails.filter((_, i) => {
+              const error = results?.[i]?.error;
+              return !!error && error.code !== 'message_not_found';
+            })
+          : mails;
+        if (finishRemoval(mails, failed) || !results)
+          void qc.invalidateQueries({ queryKey: ['mail', 'list'] });
+      }
       const errors = results
         .map(result => result.error)
         .filter((error): error is MailError => !!error && error.code !== 'message_not_found');
@@ -103,7 +121,8 @@ export const useFolderActions = (folder?: MailFolder) => {
       new Set(mails.map(m => m.accountId)).forEach(accountId =>
         qc.invalidateQueries({ queryKey: ['mail', 'folders', accountId] })
       );
-      refreshUnreadSoon(qc);
+      // Os números de não lidos esperam pelo fim da série (senão voltavam a subir a meio).
+      if (!removalsRunning()) refreshUnreadSoon(qc);
     },
   };
 };

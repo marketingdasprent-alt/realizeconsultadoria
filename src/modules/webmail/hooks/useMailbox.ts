@@ -14,6 +14,7 @@ import {
   searchOffline,
 } from '../lib/offlineMail';
 import { noteListPage, noteOfflineStored } from '../lib/offlineSync';
+import { takeFreshAfterRemoval, withoutRemoved } from '../lib/pendingRemovals';
 import { mailService, type MailError } from '../services/mailService';
 import { isConnectionFailure } from '../lib/connectionError';
 import type { MailAccount, MailFolder, MailSummary } from '../types';
@@ -107,7 +108,8 @@ export const useMailbox = (
     initialPageParam: null as PageTokens,
     queryFn: async ({ pageParam }): Promise<MailboxPage> => {
       const targets = pageParam ? Object.keys(pageParam) : ids;
-      const fresh = freshRef.current && !pageParam;
+      // Depois de uma série de lixo/mover também: a lista guardada no servidor ainda os tinha.
+      const fresh = !pageParam && (takeFreshAfterRemoval() || freshRef.current);
       if (!pageParam) freshRef.current = false;
       const results = await Promise.all(
         targets.map(id =>
@@ -139,6 +141,8 @@ export const useMailbox = (
         page.messages.push(...result.data.messages);
         if (result.data.nextPageToken) page.next[id] = result.data.nextPageToken;
       });
+      // Os que a pessoa acabou de apagar ou mover não voltam (o servidor pode ainda os ter).
+      page.messages = withoutRemoved(page.messages, cacheFolder);
       // Cópia no computador (app de Windows): a lista da pasta e os emails que ainda não têm
       // cópia. Rascunhos nunca; pesquisas e filtros só põem os emails na fila.
       if (folder === 'drafts' && !folderId) noteDrafts(page.messages);

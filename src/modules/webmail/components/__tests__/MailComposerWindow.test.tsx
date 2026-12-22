@@ -111,15 +111,18 @@ describe('mensagem nova noutra janela', () => {
   });
 });
 
-/** Uma janela do Windows a fingir: documento próprio, fechar e o X do sistema. */
+/** Uma janela do Windows a fingir: documento próprio, fechar, minimizar e o X do sistema. */
 const fakeWindow = () => {
   const doc = document.implementation.createHTMLDocument('');
   const gone: (() => void)[] = [];
   const child = {
     document: doc,
     closed: false,
+    minimized: false,
     screenX: 1900,
     screenY: 120,
+    innerWidth: 900,
+    innerHeight: 700,
     focus: vi.fn(),
     close: vi.fn(() => {
       child.closed = true;
@@ -131,7 +134,14 @@ const fakeWindow = () => {
       child.closed = true;
       gone.forEach(fn => fn());
     },
+    /** A pessoa carrega no "—" do Windows: a janela vai para a barra de tarefas, fora do ecrã. */
+    minimizeBySystem: () => {
+      Object.assign(child, { minimized: true, screenX: -32000, screenY: -32000, innerWidth: 0 });
+    },
   };
+  Object.defineProperty(doc, 'visibilityState', {
+    get: () => (child.minimized ? 'hidden' : 'visible'),
+  });
   return child;
 };
 
@@ -193,8 +203,36 @@ describe('janela da mensagem na app de Windows (como no Outlook)', () => {
     // Clicar na barra: a página volta a abri-la
     rerender(view(handlers, false));
     expect(open).toHaveBeenCalledTimes(2);
-    expect(open.mock.calls[1][2]).toContain('left=1900,top=120');
+    expect(open.mock.calls[1][2]).toContain('width=900,height=700,left=1900,top=120');
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('com a mensagem na sua janela, a barra em baixo é igual às outras e mostra a janela (mesmo minimizada no Windows)', () => {
+    vi.useFakeTimers();
+    try {
+      setUserAgent(`${realUserAgent} RealizeMailDesktop/1.0.2`);
+      const first = fakeWindow();
+      open.mockReturnValue(first);
+      const handlers = props();
+      render(view(handlers));
+      expect(screen.queryByText(/noutra janela/)).toBeNull();
+      // Esteve à vista no outro monitor e depois foi minimizada no "—" do Windows
+      act(() => {
+        vi.advanceTimersByTime(600);
+      });
+      first.minimizeBySystem();
+      const second = fakeWindow();
+      open.mockReturnValue(second);
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir a mensagem' }));
+      // Abre de novo, à frente, no lugar e tamanho em que estava à vista
+      expect(first.close).toHaveBeenCalled();
+      expect(open).toHaveBeenCalledTimes(2);
+      expect(open.mock.calls[1][2]).toContain('width=900,height=700,left=1900,top=120');
+      expect(second.document.body.querySelector('button[aria-label="Minimizar"]')).toBeTruthy();
+      expect(handlers.onClose).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('o X do Windows fecha a mensagem (não volta para a janela principal)', () => {

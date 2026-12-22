@@ -34,6 +34,11 @@ export interface WorkspaceContextValue {
    * dá a colaboradores e admins). Clientes de fora e postos não.
    */
   aiWriting?: boolean;
+  /**
+   * Na app de email, quem entra com a conta do Realize também cria tarefas e eventos a partir de
+   * um email (a ficha de colaborador carrega-se ao criar). Clientes de fora e postos não.
+   */
+  tasksFromMail?: boolean;
   /** Posto de email (criado no admin): só tem as caixas que o admin escolheu e não liga outras. */
   posto?: boolean;
   onLogout: () => void;

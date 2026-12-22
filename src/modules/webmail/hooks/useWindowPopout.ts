@@ -53,7 +53,30 @@ export interface Popout {
   /** Abre a janela (ou passa-a para a frente, se já está aberta). False se o navegador a bloqueou. */
   open: (at?: { left: number; top: number }) => boolean;
   close: (reason?: Exclude<PopoutClosed, 'system'>) => void;
+  /** Mostra a janela à frente, mesmo minimizada na barra de tarefas (abre-a de novo). */
+  show: () => boolean;
 }
+
+interface Place {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Lugar e tamanho da janela, só se está à vista: minimizada, o Windows põe-na fora do ecrã e
+ * com um tamanho mínimo, e reabri-la aí deixava-a invisível.
+ */
+const placeOf = (target: Window): Place | null =>
+  target.document.visibilityState === 'visible'
+    ? {
+        left: target.screenX,
+        top: target.screenY,
+        width: target.innerWidth,
+        height: target.innerHeight,
+      }
+    : null;
 
 /**
  * Janela própria do navegador (para levar a mensagem a outro monitor). A mensagem continua a
@@ -73,20 +96,27 @@ export const useWindowPopout = (
   const cleanup = useRef<(() => void) | null>(null);
   const closedRef = useRef(onClosed);
   closedRef.current = onClosed;
-  // Onde a janela estava: minimizada e reaberta, volta ao mesmo sítio (ex.: no outro monitor).
-  const lastPlace = useRef<{ left: number; top: number } | null>(null);
-
-  const teardown = useCallback((closeWindow: boolean) => {
-    cleanup.current?.();
-    cleanup.current = null;
-    const current = popup.current;
-    popup.current = null;
-    setContainer(null);
-    if (current && !current.closed) {
-      lastPlace.current = { left: current.screenX, top: current.screenY };
-      if (closeWindow) current.close();
-    }
+  // Onde e com que tamanho a janela estava à vista: reaberta, volta igual (ex.: no outro monitor).
+  const lastPlace = useRef<Place | null>(null);
+  const remember = useCallback((target: Window) => {
+    const place = placeOf(target);
+    if (place) lastPlace.current = place;
   }, []);
+
+  const teardown = useCallback(
+    (closeWindow: boolean) => {
+      cleanup.current?.();
+      cleanup.current = null;
+      const current = popup.current;
+      popup.current = null;
+      setContainer(null);
+      if (current && !current.closed) {
+        remember(current);
+        if (closeWindow) current.close();
+      }
+    },
+    [remember]
+  );
 
   const open = useCallback(
     (at?: { left: number; top: number }) => {
@@ -94,13 +124,17 @@ export const useWindowPopout = (
         popup.current.focus();
         return true;
       }
-      const place = at ?? lastPlace.current;
+      const place: Partial<Place> | null = at ?? lastPlace.current;
       const left = Math.round(place?.left ?? window.screenX + 60);
       const top = Math.round(place?.top ?? window.screenY + 60);
+      const width = Math.round(place?.width && place.width >= 400 ? place.width : POPOUT_WIDTH);
+      const height = Math.round(
+        place?.height && place.height >= 400 ? place.height : POPOUT_HEIGHT
+      );
       const next = window.open(
         '',
         windowName.current,
-        `popup=yes,width=${POPOUT_WIDTH},height=${POPOUT_HEIGHT},left=${left},top=${top}`
+        `popup=yes,width=${width},height=${height},left=${left},top=${top}`
       );
       if (!next) return false;
       next.document.title = 'Nova mensagem';
@@ -120,7 +154,7 @@ export const useWindowPopout = (
         bringMainToFront();
       };
       next.addEventListener('pagehide', onGone);
-      const poll = window.setInterval(() => next.closed && onGone(), 500);
+      const poll = window.setInterval(() => (next.closed ? onGone() : remember(next)), 500);
       // A principal recarrega ou fecha: a nova fecha com ela (a mensagem fica guardada na sessão).
       const onMainLeaving = () => next.close();
       window.addEventListener('pagehide', onMainLeaving);
@@ -136,7 +170,7 @@ export const useWindowPopout = (
       setContainer(root);
       return true;
     },
-    [teardown]
+    [teardown, remember]
   );
 
   // "Trazer de volta" ou "Minimizar": fecha a janela nova e avisa porquê (sem avisar, a mensagem
@@ -151,6 +185,16 @@ export const useWindowPopout = (
     [teardown]
   );
 
+  // Passa a janela para a frente. A página não consegue tirar uma janela minimizada da barra de
+  // tarefas do Windows (o pedido é ignorado): fecha-a e abre-a de novo, no mesmo sítio e tamanho.
+  // Se não abrir, a mensagem fica numa barra em baixo (nunca desaparece).
+  const show = useCallback(() => {
+    if (popup.current && !popup.current.closed) teardown(true);
+    if (open()) return true;
+    closedRef.current('minimize');
+    return false;
+  }, [open, teardown]);
+
   // Mensagem enviada ou descartada: fecha a janela.
   useEffect(() => {
     if (!active) teardown(true);
@@ -158,5 +202,5 @@ export const useWindowPopout = (
   // Saiu do Email (a página desmonta): fecha a janela; a mensagem fica na sessão.
   useEffect(() => () => teardown(true), [teardown]);
 
-  return { container, open, close };
+  return { container, open, close, show };
 };

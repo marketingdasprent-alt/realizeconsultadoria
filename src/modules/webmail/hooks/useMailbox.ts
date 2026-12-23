@@ -6,6 +6,7 @@ import { useDemoMail } from '../lib/demoStore';
 import { NO_FILTER, filterKey, serverFilters, type ListFilter } from '../lib/listFilter';
 import { readMailboxCache, writeMailboxCache } from '../lib/mailCache';
 import {
+  hasMissingInlineImages,
   isKnownDraft,
   keepOfflineMessage,
   noteDrafts,
@@ -290,8 +291,13 @@ const fetchMessage = async (mail: MailSummary, userId: string | undefined) => {
   // Sem cópia ligada (browser, posto) o pedido sai já, sem passos a mais
   const offline = !!userId && offlineMailActive();
   const local = offline ? await readOfflineMessage(userId, mail).catch(() => null) : null;
-  if (local) return local;
-  const { data, error } = await mailService.get(mail.accountId, mail.id);
+  // Cópia com imagens em branco (assinatura que aparecia como anexo): pede-se outra vez ao
+  // servidor, e a cópia só serve se ele não responder (sem rede)
+  if (local && !hasMissingInlineImages(local)) return local;
+  const { data, error } = await mailService
+    .get(mail.accountId, mail.id)
+    .catch((failure: unknown) => ({ data: null, error: failure }));
+  if (local && (error || !data)) return local;
   if (error) throw error;
   if (!data) throw new Error('O servidor não devolveu o email.');
   // Rascunhos (vistos na pasta ou na pesquisa em todas as pastas) nunca vão para a cópia

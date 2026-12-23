@@ -17,7 +17,11 @@ import {
   type GmailMessage,
   type GmailMessagePart,
 } from '../../_shared/mail/gmail-parse.ts';
-import { referencedContentIds, replaceCidLinks } from '../../_shared/mail/html.ts';
+import {
+  pickInlineImages,
+  referencedContentIds,
+  replaceCidLinks,
+} from '../../_shared/mail/html.ts';
 import { partMarkedDataUrl } from '../../_shared/mail/inline-token.ts';
 import {
   base64UrlEncode,
@@ -70,8 +74,6 @@ const multipartUpload = (metadata: Record<string, unknown>, raw: string) => {
     ].join('\r\n'),
   };
 };
-const INLINE_IMAGE_MAX = 512 * 1024;
-const INLINE_IMAGE_COUNT = 10;
 
 const enc = encodeURIComponent;
 
@@ -264,9 +266,10 @@ export const createGmailDriver = (
       const embedded = new Set<string>();
       if (html) {
         const used = referencedContentIds(html);
-        const inline = listGmailInlineParts(message.payload)
-          .filter(p => used.has(p.contentId) && p.size <= INLINE_IMAGE_MAX)
-          .slice(0, INLINE_IMAGE_COUNT);
+        // Até 2,5 MB cada (assinaturas em GIF): acima disso ficam como anexo
+        const inline = pickInlineImages(
+          listGmailInlineParts(message.payload).filter(p => used.has(p.contentId))
+        );
         const urls: Record<string, string> = {};
         await mapWithConcurrency(inline, 4, async p => {
           const data =

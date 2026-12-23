@@ -29,6 +29,7 @@ import {
 } from '../../_shared/mail/graph-parse.ts';
 import {
   normalizeContentId,
+  pickInlineImages,
   referencedContentIds,
   replaceCidLinks,
 } from '../../_shared/mail/html.ts';
@@ -56,8 +57,6 @@ import {
 import type { OAuthSession } from '../session.ts';
 import { SEND_TIMEOUT_MS } from '../session.ts';
 
-const INLINE_IMAGE_MAX = 512 * 1024;
-const INLINE_IMAGE_COUNT = 10;
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 const enc = encodeURIComponent;
@@ -361,9 +360,8 @@ export const createGraphDriver = (session: OAuthSession, ME = `${GRAPH_BASE}/me`
       const embedded = new Set<string>();
       if (html) {
         const used = referencedContentIds(html);
-        const candidates = attachments
-          .filter(a => a.isInline && (a.size ?? 0) <= INLINE_IMAGE_MAX)
-          .slice(0, INLINE_IMAGE_COUNT);
+        // Até 2,5 MB cada (assinaturas em GIF): acima disso ficam como anexo
+        const candidates = pickInlineImages(attachments.filter(a => a.isInline));
         const urls: Record<string, string> = {};
         if (used.size && candidates.length) {
           await mapWithConcurrency(candidates, 4, async a => {

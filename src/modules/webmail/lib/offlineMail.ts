@@ -81,6 +81,14 @@ export const withFreshFlags = (message: MailMessage, summary: MailSummary): Mail
   folderName: summary.folderName ?? message.folderName,
 });
 
+/**
+ * O email tem imagens por mostrar (src="cid:…" sem a imagem)? Até 23/12 as imagens das assinaturas
+ * com mais de 512 KB (Microsoft 365 e Gmail) ficavam assim, em branco, e apareciam como anexo: a
+ * cópia dessas volta a pedir o email ao servidor e só serve se ele não responder.
+ */
+export const hasMissingInlineImages = (message: Pick<MailMessage, 'html'>) =>
+  /\bsrc\s*=\s*["']?\s*cid:/i.test(message.html ?? '');
+
 /** O email da cópia, ou null (sem cópia, rascunho, ou fora da app de Windows). */
 export const readOfflineMessage = async (
   userId: string,

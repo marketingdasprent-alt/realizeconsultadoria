@@ -2,8 +2,8 @@
 //
 // O conteúdo é o site (cada publicação chega sozinha, sem reinstalar). A app acrescenta o que um
 // separador do browser não tem: ícone na área de notificação (fechar a janela não sai), abrir
-// com o Windows, número de não lidos no ícone da barra de tarefas, aviso do Windows quando chega
-// email novo, ser a app de email padrão (ligações "mailto:"), guardar uma cópia protegida dos
+// com o Windows, número de não lidos no ícone da barra de tarefas, aviso no canto do ecrã quando
+// chega email novo, ser a app de email padrão (ligações "mailto:"), guardar uma cópia protegida dos
 // emails neste computador (abrem sem esperar pelo servidor) e atualizar-se sozinha.
 //
 // Gerar o instalador: npm install && npm run build:win (sai em dist/).
@@ -22,6 +22,7 @@ const {
   ipcMain,
   nativeImage,
   safeStorage,
+  screen,
   session,
   shell,
 } = require('electron');
@@ -38,6 +39,8 @@ const HIDDEN_ARG = '--hidden';
 const OFFLINE_FILE = path.join(__dirname, 'offline.html');
 const OFFLINE_URL = require('node:url').pathToFileURL(OFFLINE_FILE).href;
 const PRELOAD = path.join(__dirname, 'preload.js');
+const ALERT_FILE = path.join(__dirname, 'notice.html');
+const ALERT_PRELOAD = path.join(__dirname, 'notice-preload.js');
 
 // Páginas que podem abrir dentro da app: o Realize Mail, a entrada da Microsoft e do Google e o
 // regresso pelo servidor (mail-login/mail-oauth). Tudo o resto abre no browser.
@@ -209,12 +212,11 @@ const createWindow = (hidden = false) => {
     event.preventDefault();
     saveBounds();
     win?.hide();
-    if (!readPrefs().trayNoticeShown && Notification.isSupported()) {
-      new Notification({
-        title: NAME,
-        body: 'Continua aberto na área de notificação, para avisar quando chegar email. Para sair, clique com o botão direito no ícone e escolha Sair.',
-        icon: ICON,
-      }).show();
+    if (!readPrefs().trayNoticeShown) {
+      notifyApp(
+        NAME,
+        'Continua aberto na área de notificação, para avisar quando chegar email. Para sair, clique com o botão direito no ícone e escolha Sair.'
+      );
       savePrefs({ trayNoticeShown: true });
     }
   });
@@ -388,9 +390,186 @@ const updateUnread = async title => {
   } else {
     win.setOverlayIcon(null, '');
   }
-  // Email novo com a janela escondida ou em segundo plano: a barra pisca. O aviso do Windows, com
+  // Email novo com a janela escondida ou em segundo plano: a barra pisca. O aviso no canto, com
   // quem enviou e o assunto, pede-o o site (rm:notify), um por email.
   if (grew && !win.isFocused()) win.flashFrame(true);
+};
+
+// ---- Aviso no canto do ecrã -------------------------------------------------------------------
+// Janela própria da app, como o aviso de email do Outlook, em vez do aviso do Windows: esse o
+// Windows pode esconder sem dizer nada (Não incomodar, avisos da app desligados, atalho sem
+// registo) e foi o que aconteceu; esta aparece sempre, em baixo à direita, por cima de tudo, sem
+// tirar o foco a quem está a escrever. Fecha sozinha (não com o rato por cima).
+const ALERT_WIDTH = 360;
+const ALERT_MARGIN = 12;
+const ALERT_MAX = 3;
+const ALERT_MS = 8_000;
+const ALERT_AFTER_HOVER_MS = 4_000;
+/** @type {BrowserWindow | null} */
+let alertWin = null;
+/** @typedef {'mail' | 'update' | 'app'} AlertAction */
+/** @type {{ id: number, title: string, body: string, action: AlertAction }[]} */
+let alertItems = [];
+let alertSeq = 0;
+/** @type {NodeJS.Timeout | null} */
+let alertTimer = null;
+let alertHover = false;
+/** @type {string | null} */
+let alertIconUrl = null;
+
+/** Avisos de email novo ligados (menu do ícone junto ao relógio); por omissão sim. */
+const mailAlertsOn = () => readPrefs().mailAlerts !== false;
+
+const alertAlive = () => Boolean(alertWin && !alertWin.isDestroyed());
+
+const closeAlert = () => {
+  if (alertTimer) clearTimeout(alertTimer);
+  alertTimer = null;
+  alertHover = false;
+  alertItems = [];
+  if (alertAlive()) alertWin?.destroy();
+  alertWin = null;
+};
+
+const scheduleAlertClose = ms => {
+  if (alertTimer) clearTimeout(alertTimer);
+  alertTimer = setTimeout(() => {
+    alertTimer = null;
+    if (!alertHover) closeAlert();
+  }, ms);
+};
+
+/** Em baixo à direita do ecrã principal, por cima da barra de tarefas (onde o Windows avisa). */
+const placeAlert = height => {
+  if (!alertAlive()) return;
+  const area = screen.getPrimaryDisplay().workArea;
+  alertWin?.setBounds({
+    width: ALERT_WIDTH,
+    height,
+    x: Math.round(area.x + area.width - ALERT_WIDTH - ALERT_MARGIN),
+    y: Math.round(area.y + area.height - height - ALERT_MARGIN),
+  });
+};
+
+const sendAlert = ({ chime = false, entering = false } = {}) => {
+  if (!alertAlive()) return;
+  alertIconUrl ??= (() => {
+    try {
+      const image = nativeImage.createFromPath(ICON);
+      return image.isEmpty() ? '' : image.resize({ width: 32, height: 32 }).toDataURL();
+    } catch {
+      return '';
+    }
+  })();
+  alertWin?.webContents.send('rm-alert:show', {
+    items: alertItems.map(({ id, title, body }) => ({ id, title, body })),
+    iconUrl: alertIconUrl || null,
+    chime,
+    entering,
+  });
+};
+
+const createAlert = () => {
+  alertWin = new BrowserWindow({
+    width: ALERT_WIDTH,
+    height: 120,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    // Não rouba o foco: quem está a escrever continua a escrever.
+    focusable: false,
+    type: 'toolbar',
+    title: 'Email novo',
+    icon: ICON,
+    backgroundColor: '#ffffff',
+    webPreferences: {
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      preload: ALERT_PRELOAD,
+      spellcheck: false,
+      // O som do aviso toca sem clique.
+      autoplayPolicy: 'no-user-gesture-required',
+    },
+  });
+  alertWin.setMenu(null);
+  const contents = alertWin.webContents;
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  contents.on('will-navigate', event => event.preventDefault());
+  contents.once('did-finish-load', () => sendAlert({ chime: true, entering: true }));
+  alertWin.on('closed', () => {
+    alertWin = null;
+  });
+  void alertWin.loadFile(ALERT_FILE).catch(() => closeAlert());
+};
+
+/** Mostra um aviso no canto; false se a janela do aviso não abriu (usa-se o do Windows). */
+const showAlert = (/** @type {{ title: string, body: string, action: AlertAction }} */ item) => {
+  try {
+    alertItems = [{ id: ++alertSeq, ...item }, ...alertItems].slice(0, ALERT_MAX);
+    if (alertAlive()) sendAlert({ chime: item.action === 'mail', entering: false });
+    else createAlert();
+    scheduleAlertClose(ALERT_MS);
+    return true;
+  } catch (error) {
+    console.error('Aviso no canto indisponível:', error);
+    closeAlert();
+    return false;
+  }
+};
+
+const runAlertAction = (/** @type {AlertAction | undefined} */ action) => {
+  if (action === 'update' && updateReady) return installUpdate();
+  showWindow();
+  // Ao tocar num email novo a lista atualiza-se logo.
+  if (action === 'mail' && win && !win.isDestroyed()) win.webContents.send('rm:notice-click');
+};
+
+const fromAlert = event => alertAlive() && event.sender === alertWin?.webContents;
+
+const setupAlertMessages = () => {
+  ipcMain.on('rm-alert:size', (event, height) => {
+    if (!fromAlert(event)) return;
+    const value = Number(height);
+    placeAlert(Math.round(Math.min(Math.max(Number.isFinite(value) ? value : 0, 60), 520)));
+    if (alertAlive() && !alertWin?.isVisible()) alertWin?.showInactive();
+  });
+  ipcMain.on('rm-alert:hover', (event, on) => {
+    if (!fromAlert(event)) return;
+    alertHover = Boolean(on);
+    if (alertHover) {
+      if (alertTimer) clearTimeout(alertTimer);
+      alertTimer = null;
+    } else {
+      scheduleAlertClose(ALERT_AFTER_HOVER_MS);
+    }
+  });
+  ipcMain.on('rm-alert:open', (event, id) => {
+    if (!fromAlert(event)) return;
+    const item = alertItems.find(entry => entry.id === id);
+    closeAlert();
+    runAlertAction(item?.action);
+  });
+  ipcMain.on('rm-alert:dismiss', (event, id) => {
+    if (!fromAlert(event)) return;
+    alertItems = id === null ? [] : alertItems.filter(entry => entry.id !== id);
+    if (alertItems.length) sendAlert();
+    else closeAlert();
+  });
+};
+
+/** Aviso da própria app (continua aberta, versão nova): no canto, ou do Windows se não abrir. */
+const notifyApp = (title, body, action = /** @type {AlertAction} */ ('app')) => {
+  if (showAlert({ title, body, action }) || !Notification.isSupported()) return;
+  const notice = new Notification({ title, body, icon: ICON });
+  if (action === 'update') notice.on('click', installUpdate);
+  notice.show();
 };
 
 // ---- Avisos de email novo (pedidos pelo site) --------------------------------------------------
@@ -416,7 +595,7 @@ const noticeText = (value, max) => {
 };
 
 const showMailNotice = notice => {
-  if (!Notification.isSupported() || !notice || typeof notice !== 'object') return;
+  if (!notice || typeof notice !== 'object' || !mailAlertsOn()) return;
   const title = noticeText(notice.title, NOTICE_TITLE_MAX) || 'Email novo';
   const body = noticeText(notice.body, NOTICE_BODY_MAX);
   const now = Date.now();
@@ -424,6 +603,8 @@ const showMailNotice = notice => {
   if (noticeTimes.length >= NOTICE_BURST) return;
   noticeTimes.push(now);
 
+  if (showAlert({ title, body, action: 'mail' }) || !Notification.isSupported()) return;
+  // Só se a janela do aviso não abrir: o aviso do Windows.
   const shown = new Notification({ title, body, icon: ICON });
   const forget = () => liveNotices.delete(shown);
   shown.on('click', () => {
@@ -494,14 +675,11 @@ const setupUpdates = () => {
   updater.on('update-downloaded', info => {
     if (updateReady === info.version) return;
     updateReady = info.version;
-    if (!Notification.isSupported()) return;
-    const notice = new Notification({
-      title: NAME,
-      body: 'Há uma versão nova pronta. Fica instalada quando sair da app, ou já, em "Reiniciar para atualizar" no ícone junto ao relógio.',
-      icon: ICON,
-    });
-    notice.on('click', installUpdate);
-    notice.show();
+    notifyApp(
+      NAME,
+      'Há uma versão nova pronta. Clique aqui para reiniciar e atualizar, ou fica instalada quando sair da app.',
+      'update'
+    );
   });
   const check = () => void updater?.checkForUpdates().catch(() => undefined);
   setTimeout(check, 60_000);
@@ -538,6 +716,21 @@ const createTray = () => {
         checked: app.getLoginItemSettings({ path: process.execPath, args: [HIDDEN_ARG] })
           .openAtLogin,
         click: item => setOpenAtLogin(item.checked),
+      },
+      {
+        label: 'Avisar quando chega email',
+        type: 'checkbox',
+        checked: mailAlertsOn(),
+        click: item => savePrefs({ mailAlerts: item.checked }),
+      },
+      {
+        label: 'Mostrar um aviso de teste',
+        click: () =>
+          showAlert({
+            title: 'Aviso de teste',
+            body: 'Assim aparece cada email novo: quem enviou e o assunto. Clique para abrir o Realize Mail.',
+            action: 'app',
+          }),
       },
       {
         label: 'Usar como app de email padrão…',
@@ -597,10 +790,11 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('rm:cache-key', event =>
       isApp(event.senderFrame?.url ?? '') ? cacheKey() : null
     );
-    // Aviso do Windows de email novo (quem enviou e assunto), só a pedido do Realize Mail.
+    // Aviso de email novo no canto (quem enviou e assunto), só a pedido do Realize Mail.
     ipcMain.on('rm:notify', (event, notice) => {
       if (isApp(event.senderFrame?.url ?? '')) showMailNotice(notice);
     });
+    setupAlertMessages();
     // Só o Realize Mail pode pedir avisos e área de transferência; o resto é recusado.
     session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
       const allowed = [
@@ -630,6 +824,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('before-quit', () => {
     quitting = true;
     saveBounds();
+    closeAlert();
   });
   // Com a janela fechada a app continua na área de notificação.
   app.on('window-all-closed', () => {

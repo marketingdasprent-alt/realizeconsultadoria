@@ -115,3 +115,26 @@ export const referencedContentIds = (html: string): Set<string> => {
   }
   return ids;
 };
+
+/**
+ * Imagens dentro do email (cid:) que o leitor do Microsoft 365 e do Gmail embebe: cada uma e no
+ * total (bytes do ficheiro). Com 512 KB, as assinaturas em GIF de 1 a 2 MB ficavam em branco no
+ * fim do email e apareciam como anexo; o IMAP já ia até 2,5 MB (imap-light.ts).
+ */
+export const INLINE_IMAGE_MAX = 2.5 * 1024 * 1024;
+export const INLINE_IMAGE_TOTAL_MAX = 4 * 1024 * 1024;
+export const INLINE_IMAGE_COUNT = 10;
+
+/** As imagens a embeber, pela ordem, dentro dos limites; as que ficam de fora seguem como anexos. */
+export const pickInlineImages = <T extends { size?: number | null }>(images: T[]): T[] => {
+  const picked: T[] = [];
+  let total = 0;
+  for (const image of images) {
+    if (picked.length >= INLINE_IMAGE_COUNT) break;
+    const size = Math.max(0, image.size ?? 0);
+    if (size > INLINE_IMAGE_MAX || total + size > INLINE_IMAGE_TOTAL_MAX) continue;
+    total += size;
+    picked.push(image);
+  }
+  return picked;
+};

@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { AlarmClock, Loader2 } from 'lucide-react';
-import { Switch } from '@/components/ui/switch';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
@@ -10,7 +9,6 @@ import {
   scheduleService,
   type WorkSchedule,
 } from '../../services/scheduleService';
-import { RzSelect } from '@/modules/workspace/components/RzSelect';
 
 const DAYS = [
   [1, 'Seg'],
@@ -25,7 +23,8 @@ const TIME =
   'h-10 w-full rounded-xl bg-rz-canvas px-3 text-[14px] font-semibold outline-none ring-1 ring-transparent focus:bg-white focus:ring-rz-primary/40';
 const LABEL = 'mb-1 block text-[12px] font-semibold text-rz-muted';
 
-/** "O meu horário": dias, entrada, almoço e saída — o Realize avisa se faltar picar. */
+/** "O meu horário": dias, entrada, almoço e saída. O Realize avisa 5 minutos antes e 5 minutos
+ * depois de cada hora, se faltar picar (os avisos são para todos e não se desligam). */
 export const WorkScheduleCard: React.FC = () => {
   const { user, isPreview } = useWorkspace();
   const [schedule, setSchedule] = useState<WorkSchedule>(DEFAULT_SCHEDULE);
@@ -55,7 +54,7 @@ export const WorkScheduleCard: React.FC = () => {
         ? { title: 'O horário não foi guardado', variant: 'destructive' }
         : {
             title: 'Horário guardado',
-            description: 'Vai receber um aviso se se esquecer de picar.',
+            description: 'Os avisos passam a seguir este horário.',
           }
     );
   };
@@ -69,20 +68,16 @@ export const WorkScheduleCard: React.FC = () => {
         <div className="flex-1">
           <h2 className="text-[16px] font-bold">O meu horário</h2>
           <p className="text-[13px] text-rz-muted">
-            Se passar a hora e não tiver picado, o Realize avisa-o.
+            O Realize avisa-o 5 minutos antes e 5 minutos depois de cada hora, se ainda não tiver
+            picado.
           </p>
         </div>
-        <Switch
-          checked={schedule.reminders}
-          onCheckedChange={reminders => set({ reminders })}
-          aria-label="Lembretes de ponto"
-        />
       </div>
 
       {!loaded ? (
         <Loader2 className="mx-auto my-6 h-5 w-5 animate-spin text-rz-primary" />
       ) : (
-        <div className={cn('mt-4 space-y-4', !schedule.reminders && 'opacity-50')}>
+        <div className="mt-4 space-y-4">
           <div className="flex flex-wrap gap-1.5">
             {DAYS.map(([day, label]) => {
               const on = schedule.days.includes(day);
@@ -165,19 +160,6 @@ export const WorkScheduleCard: React.FC = () => {
               </label>
             </div>
           )}
-          <label className="block">
-            <span className={LABEL}>Avisar se não picar até</span>
-            <RzSelect
-              value={String(schedule.toleranceMin)}
-              onChange={value => set({ toleranceMin: Number(value) })}
-              className={TIME}
-              ariaLabel="Avisar se não picar até"
-              options={[5, 10, 15, 30].map(min => ({
-                value: String(min),
-                label: `${min} minutos depois da hora`,
-              }))}
-            />
-          </label>
           {problem && <p className="text-[13px] font-semibold text-rose-600">{problem}</p>}
         </div>
       )}

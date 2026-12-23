@@ -103,6 +103,21 @@ export const parseDailyHours = (value: string | null | undefined): number => {
   return /^\d{1,2}(\.\d{1,2})?$/.test(text) ? Number(text) : Number.NaN;
 };
 
+/** Separador das horas de segunda a domingo no formulário ("4;8;4;4;4;0;0"). */
+export const WEEKDAY_HOURS_SEPARATOR = ';';
+
+/**
+ * Horas do contrato de segunda a domingo, como vêm do formulário: '' → null (todos os dias de
+ * trabalho iguais); senão 7 números (NaN onde o texto não é válido; vazio = 0).
+ */
+export const parseWeekdayHours = (value: string | null | undefined): number[] | null => {
+  const text = (value ?? '').trim();
+  if (!text) return null;
+  return text
+    .split(WEEKDAY_HOURS_SEPARATOR)
+    .map(part => (part.trim() === '' ? 0 : parseDailyHours(part)));
+};
+
 /** Dados fiscais e PRIMAVERA da ficha (integração com o PRIMAVERA RH). */
 export const primaveraEmployeeFields = {
   nif: optionalPattern(/^[0-9]{9}$/, 'O NIF tem de ter 9 dígitos'),
@@ -128,6 +143,24 @@ export const primaveraEmployeeFields = {
       },
       { message: 'As horas por dia têm de ser mais de 0 e no máximo 12' }
     ),
+  /** Part-time com dias diferentes: horas de segunda a domingo ('' = todos os dias iguais). */
+  contract_weekday_hours: z
+    .string()
+    .optional()
+    .nullable()
+    .superRefine((value, ctx) => {
+      const hours = parseWeekdayHours(value);
+      if (!hours) return;
+      if (hours.length !== 7 || hours.some(h => !Number.isFinite(h)))
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Indique as horas de cada dia com números (0 nos dias de folga)',
+        });
+      else if (hours.some(h => h > 12))
+        ctx.addIssue({ code: 'custom', message: 'Cada dia pode ter no máximo 12 horas' });
+      else if (!hours.some(h => h > 0))
+        ctx.addIssue({ code: 'custom', message: 'Indique horas em pelo menos um dia' });
+    }),
 };
 
 const baseEmployeeFields = {

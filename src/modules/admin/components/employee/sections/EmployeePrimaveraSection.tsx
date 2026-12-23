@@ -4,6 +4,7 @@ import { RzSelect } from '@/modules/workspace/components/RzSelect';
 import { formatPostalCode } from '../../../lib/employeeDetails';
 import type { PrimaveraCompany } from '../../../services/primaveraService';
 import { Field } from '../FormSection';
+import { ContractWeekdayHoursField } from './ContractWeekdayHoursField';
 
 interface EmployeePrimaveraSectionProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,19 +40,25 @@ export const EmployeePrimaveraSection = ({
 }: EmployeePrimaveraSectionProps) => {
   const show = (group: NonNullable<typeof part>) => !part || part === group;
   const dailyHours = (
-    <Field
-      htmlFor="emp-daily-hours"
-      label="Horas por dia (contrato)"
-      error={errorOf(errors, 'contract_daily_hours')}
-      hint="8 = tempo inteiro; menos = part-time"
-    >
-      <Input
-        id="emp-daily-hours"
-        {...register('contract_daily_hours')}
-        inputMode="decimal"
-        maxLength={5}
+    <>
+      <Field
+        htmlFor="emp-daily-hours"
+        label="Horas por dia (contrato)"
+        error={errorOf(errors, 'contract_daily_hours')}
+        hint="8 = tempo inteiro; menos = part-time"
+      >
+        <Input
+          id="emp-daily-hours"
+          {...register('contract_daily_hours')}
+          inputMode="decimal"
+          maxLength={5}
+        />
+      </Field>
+      <ContractWeekdayHoursField
+        control={control}
+        error={errorOf(errors, 'contract_weekday_hours')}
       />
-    </Field>
+    </>
   );
   // Sozinho (na secção Trabalho, ao lado da data de admissão): sem grelha própria.
   if (part === 'contract') return dailyHours;

@@ -2510,6 +2510,7 @@ export type Database = {
           city: string | null;
           company_id: string;
           contract_daily_hours: number;
+          contract_weekday_hours: number[] | null;
           created_at: string;
           department: string | null;
           document_number: string | null;
@@ -2544,6 +2545,7 @@ export type Database = {
           city?: string | null;
           company_id: string;
           contract_daily_hours?: number;
+          contract_weekday_hours?: number[] | null;
           created_at?: string;
           department?: string | null;
           document_number?: string | null;
@@ -2577,6 +2579,7 @@ export type Database = {
           city?: string | null;
           company_id?: string;
           contract_daily_hours?: number;
+          contract_weekday_hours?: number[] | null;
           created_at?: string;
           department?: string | null;
           document_number?: string | null;
@@ -6634,6 +6637,10 @@ export type Database = {
       rz_confirm_legacy_share: {
         Args: { p_company: string; p_share: string };
         Returns: Json;
+      };
+      rz_contract_minutes: {
+        Args: { _day: string };
+        Returns: { employee_id: string; minutes: number }[];
       };
       rz_create_company: {
         Args: {

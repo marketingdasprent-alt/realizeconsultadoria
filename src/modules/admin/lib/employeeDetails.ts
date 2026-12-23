@@ -1,5 +1,6 @@
 // Dados da ficha do colaborador que o ecrã envia ao guardar. A empresa só se escolhe ao criar:
 // numa ficha existente muda-se com "Mover para empresa…" (rz_transfer_employee), que valida e audita.
+import { parseWeekdayHours } from '@/lib/schemas';
 
 export interface EmployeeFormValues {
   name: string;
@@ -63,6 +64,8 @@ export interface PrimaveraFormValues {
   primavera_company?: string | null;
   primavera_code?: string | null;
   contract_daily_hours?: string | null;
+  /** Horas de segunda a domingo separadas por ';' ('' = todos os dias de trabalho iguais). */
+  contract_weekday_hours?: string | null;
 }
 
 export const PRIMAVERA_FIELDS = [
@@ -74,6 +77,7 @@ export const PRIMAVERA_FIELDS = [
   'primavera_company',
   'primavera_code',
   'contract_daily_hours',
+  'contract_weekday_hours',
 ] as const satisfies readonly (keyof PrimaveraFormValues)[];
 
 export type PrimaveraField = (typeof PRIMAVERA_FIELDS)[number];
@@ -87,6 +91,7 @@ export interface PrimaveraDetails {
   primavera_company?: string | null;
   primavera_code?: string | null;
   contract_daily_hours?: number;
+  contract_weekday_hours?: number[] | null;
 }
 
 const DEFAULT_DAILY_HOURS = 8;
@@ -108,6 +113,12 @@ export const buildPrimaveraDetails = (
     if (field === 'contract_daily_hours') {
       const hours = Number(text.replace(',', '.'));
       details.contract_daily_hours = text && Number.isFinite(hours) ? hours : DEFAULT_DAILY_HOURS;
+    } else if (field === 'contract_weekday_hours') {
+      // Ao criar, sem horas por dia da semana não se envia nada (a coluna fica null).
+      const hours = parseWeekdayHours(text);
+      if (hours && hours.length === 7 && hours.every(Number.isFinite))
+        details.contract_weekday_hours = hours;
+      else if (mode === 'edit') details.contract_weekday_hours = null;
     } else {
       details[field] = text || null;
     }

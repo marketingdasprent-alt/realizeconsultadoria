@@ -76,6 +76,16 @@ const approvedPeriods = (absence: BankAbsence): BankAbsencePeriod[] => {
 };
 
 /**
+ * Horas do contrato de segunda a domingo (employees.contract_weekday_hours) → minutos.
+ * Null se a pessoa não tem horas por dia da semana (ou se o valor não tem os 7 dias).
+ */
+export const contractWeekdayMinutes = (hours: readonly unknown[] | null | undefined) => {
+  if (!hours || hours.length !== 7) return null;
+  const minutes = hours.map(h => Math.round(Number(h) * 60));
+  return minutes.every(m => Number.isFinite(m) && m >= 0) ? minutes : null;
+};
+
+/**
  * Saldo do mês de uma pessoa. Conta só até `today` exclusive (o dia em curso ainda não fechou);
  * `workedByDay` = minutos trabalhados por dia (yyyy-MM-dd).
  */
@@ -88,6 +98,11 @@ export const monthHourBank = (params: {
   settings: HourBankSettings;
   /** Primeiro dia da pessoa (yyyy-MM-dd): antes disso não há previsto, só as horas feitas. */
   employeeStart?: string | null;
+  /**
+   * Minutos do contrato da pessoa de segunda a domingo (part-time com dias diferentes). Sem isto,
+   * cada dia de trabalho vale as horas por dia das regras.
+   */
+  weekdayMinutes?: readonly number[] | null;
 }): MonthBank => {
   const { settings } = params;
   const todayKey = format(params.today, 'yyyy-MM-dd');
@@ -106,10 +121,13 @@ export const monthHourBank = (params: {
     if (settings.startsOn && date < settings.startsOn) continue;
     const holiday = holidays.get(date) ?? null;
     const beforeEmployeeStart = !!params.employeeStart && date < params.employeeStart;
-    const expected =
-      !beforeEmployeeStart && !holiday && settings.workdays.includes(getISODay(day))
+    const isoDay = getISODay(day);
+    const contractMinutes = params.weekdayMinutes
+      ? (params.weekdayMinutes[isoDay - 1] ?? 0)
+      : settings.workdays.includes(isoDay)
         ? settings.dailyMinutes
         : 0;
+    const expected = !beforeEmployeeStart && !holiday ? contractMinutes : 0;
     const worked = params.workedByDay.get(date) ?? 0;
 
     let absent = 0;

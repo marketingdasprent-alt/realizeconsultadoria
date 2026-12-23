@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  contractWeekdayMinutes,
   DEFAULT_HOUR_BANK,
   effectiveStart,
   employeeStartDate,
@@ -220,5 +221,49 @@ describe('formatBalance', () => {
     expect(formatBalance(80)).toBe('+1h20');
     expect(formatBalance(-45)).toBe('−0h45');
     expect(formatBalance(0)).toBe('0h00');
+  });
+});
+
+describe('horas do contrato por dia da semana (part-time)', () => {
+  // 4h à segunda, quarta, quinta e sexta; 8h à terça. Outubro 2026: 1 quinta, 2 sexta,
+  // 5 segunda (feriado), 6 terça, 7 quarta.
+  const weekdayMinutes = contractWeekdayMinutes([4, 8, 4, 4, 4, 0, 0]);
+
+  it('converte as horas em minutos e recusa valores sem os 7 dias', () => {
+    expect(weekdayMinutes).toEqual([240, 480, 240, 240, 240, 0, 0]);
+    expect(contractWeekdayMinutes(null)).toBeNull();
+    expect(contractWeekdayMinutes([4, 8])).toBeNull();
+    expect(contractWeekdayMinutes([4, 8, 4, 4, 4, 0, -1])).toBeNull();
+  });
+
+  it('o previsto segue o dia da semana e um dia cheio fica como horas a mais', () => {
+    const worked = new Map([
+      ['2026-10-01', 240],
+      ['2026-10-02', 480], // entrou cedo e fez o dia cheio
+      ['2026-10-06', 480],
+      ['2026-10-07', 240],
+    ]);
+    const bank = monthHourBank({ ...base, workedByDay: worked, absences: [], weekdayMinutes });
+    expect(bank.days.map(d => [d.date, d.expected, d.balance])).toEqual([
+      ['2026-10-01', 240, 0],
+      ['2026-10-02', 240, 240],
+      ['2026-10-06', 480, 0],
+      ['2026-10-07', 240, 0],
+    ]);
+    expect(bank.balance).toBe(240);
+  });
+
+  it('uma ausência de dia inteiro vale só as horas desse dia', () => {
+    const bank = monthHourBank({
+      ...base,
+      workedByDay: new Map(),
+      absences: [
+        absence({ absence_type: 'vacation', start_date: '2026-10-06', end_date: '2026-10-07' }),
+      ],
+      weekdayMinutes,
+    });
+    const byDay = new Map(bank.days.map(d => [d.date, d]));
+    expect(byDay.get('2026-10-06')?.justified).toBe(480);
+    expect(byDay.get('2026-10-07')?.justified).toBe(240);
   });
 });

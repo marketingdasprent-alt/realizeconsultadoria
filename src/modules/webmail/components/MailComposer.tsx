@@ -6,7 +6,9 @@ import {
   Maximize2,
   Minus,
   Paperclip,
+  Pencil,
   PictureInPicture2,
+  RotateCcw,
   Save,
   Send,
   Trash2,
@@ -39,6 +41,7 @@ import type { ContactEntry, ContactList } from '../lib/recipients';
 import { draftHasContent, stripSavedSignature } from '../lib/savedDraft';
 import type { ComposeDraft, ComposeInput, MailAccount, RemoteAttachments } from '../types';
 import { AutoTextarea } from './AutoTextarea';
+import { QuotedHtmlPreview } from './QuotedHtmlPreview';
 import { RecipientField } from './RecipientField';
 import { SendCheckDialog } from './SendCheckDialog';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
@@ -177,6 +180,8 @@ export const MailComposer: React.FC<MailComposerProps> = ({
   const [quote, setQuote] = useState('');
   // A citação como abriu: o HTML original (replyHtml / forward.html) só vai se não mudou.
   const [originalQuote, setOriginalQuote] = useState('');
+  // O original aparece em HTML (como sai); "Editar o email original" troca-o pelo texto.
+  const [editQuote, setEditQuote] = useState(false);
   const [showCc, setShowCc] = useState(false);
   // Texto por passar a etiqueta em cada campo (um endereço mal escrito não pode sumir calado).
   const [unparsed, setUnparsed] = useState({ to: '', cc: '', bcc: '' });
@@ -222,6 +227,7 @@ export const MailComposer: React.FC<MailComposerProps> = ({
       });
       setQuote(draft.resume.quote);
       setOriginalQuote(draft.resume.originalQuote ?? draft.resume.quote);
+      setEditQuote(false);
       setShowCc(draft.resume.showCc);
       setSigChoice(draft.resume.signature);
       setFiles(draft.resume.files);
@@ -258,6 +264,7 @@ export const MailComposer: React.FC<MailComposerProps> = ({
     const opened = (draft.body ?? '').slice(writtenPart(draft.body ?? '').length);
     setQuote(opened);
     setOriginalQuote(opened);
+    setEditQuote(false);
     setShowCc(!!draft.cc || !!draft.bcc);
     setSigChoice(choice);
     setFiles([]);
@@ -326,6 +333,17 @@ export const MailComposer: React.FC<MailComposerProps> = ({
   const signatures = sender?.signatures ?? [];
   const signature = pickSignature(signatures, sigChoice);
   const signatureHtml = signatureToHtml(signature?.html ?? null);
+  // O email original em HTML (com imagens e formatação), da resposta ou do reencaminhamento.
+  const originalHtml = !originalQuote.trim()
+    ? null
+    : draft?.forward && originalQuote.includes(FORWARD_MARKER)
+      ? draft.forward.html || null
+      : draft?.replyHtml && /escreveu:/.test(originalQuote)
+        ? draft.replyHtml
+        : null;
+  // Só vai (e só se vê) se a citação ficou como abriu: se a pessoa escreveu no meio dela ou a
+  // cortou, vai o texto tal como está (senão as respostas perdiam-se).
+  const quoteHtml = quote === originalQuote ? originalHtml : null;
 
   const buildInput = async (): Promise<ComposeInput> => ({
     accountId: accountId || fallback?.id || '',
@@ -335,16 +353,7 @@ export const MailComposer: React.FC<MailComposerProps> = ({
     subject: fields.subject.trim(),
     text: fields.body + quote,
     signatureHtml: signatureHtml || null,
-    // O original em HTML (com imagens) só se a citação ficou como abriu: se a pessoa escreveu
-    // no meio dela ou a cortou, vai o texto tal como está (senão as respostas perdiam-se).
-    quotedHtml:
-      quote.trim() && quote === originalQuote
-        ? draft?.forward && quote.includes(FORWARD_MARKER)
-          ? draft.forward.html
-          : draft?.replyHtml && /escreveu:/.test(quote)
-            ? draft.replyHtml
-            : null
-        : null,
+    quotedHtml: quoteHtml,
     // Só com a mesma caixa do original: o id é dessa caixa (noutra conta respondia ao email
     // errado ou o Microsoft recusava o envio)
     inReplyTo:
@@ -391,8 +400,15 @@ export const MailComposer: React.FC<MailComposerProps> = ({
     meta: () => ({
       bcc: fields.bcc || undefined,
       inReplyTo: draft?.inReplyTo,
-      replyHtml: draft?.replyHtml,
-      forward: draft?.forward ? { ...draft.forward, attachments: remote?.items ?? [] } : undefined,
+      // Original editado: o rascunho reabre com o texto editado, não com o HTML de antes.
+      replyHtml: quote === originalQuote ? draft?.replyHtml : undefined,
+      forward: draft?.forward
+        ? {
+            ...draft.forward,
+            html: quote === originalQuote ? draft.forward.html : '',
+            attachments: remote?.items ?? [],
+          }
+        : undefined,
       remote: draft?.forward ? undefined : remote,
       signature: sigChoice,
     }),
@@ -804,14 +820,51 @@ export const MailComposer: React.FC<MailComposerProps> = ({
             dangerouslySetInnerHTML={{ __html: signatureHtml }}
           />
         )}
-        {quote && (
-          <AutoTextarea
-            value={quote.replace(/^\n+/, '')}
-            onChange={e => setQuote(`\n\n${e.target.value}`)}
-            aria-label="Mensagem original"
-            className="mt-4 border-l-2 border-rz-line pl-3 text-[13.5px] text-rz-muted"
-          />
-        )}
+        {quote &&
+          (quoteHtml && !editQuote ? (
+            // Como no Outlook: o email original aparece como vai sair, com imagens e formatação.
+            <div className="mt-4 border-l-2 border-rz-line pl-3">
+              <div className="mb-1.5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setEditQuote(true)}
+                  className="flex items-center gap-1.5 text-[12.5px] font-semibold text-rz-muted hover:text-rz-ink"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Editar o email original
+                </button>
+              </div>
+              <QuotedHtmlPreview html={quoteHtml} />
+            </div>
+          ) : (
+            <>
+              {editQuote && originalHtml && (
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-rz-muted">
+                  <span>
+                    Ao mudar o texto, o email original segue sem as imagens nem a formatação.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuote(originalQuote);
+                      setEditQuote(false);
+                    }}
+                    className="flex items-center gap-1.5 font-semibold text-rz-primary hover:text-rz-ink"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" /> Repor o original
+                  </button>
+                </div>
+              )}
+              <AutoTextarea
+                value={quote.replace(/^\n+/, '')}
+                onChange={e => setQuote(`\n\n${e.target.value}`)}
+                aria-label="Mensagem original"
+                className={cn(
+                  'border-l-2 border-rz-line pl-3 text-[13.5px] text-rz-muted',
+                  editQuote && originalHtml ? 'mt-2' : 'mt-4'
+                )}
+              />
+            </>
+          ))}
       </div>
       {(loadingFiles > 0 || missingFiles.length > 0) && (
         <div className="px-5 pb-2 text-[12.5px] font-semibold">

@@ -54,4 +54,22 @@ describe('AttachmentPreview no telemóvel', () => {
     expect(within(dialog).getByRole('button', { name: /Descarregar/ })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /Copiar/ })).toBeInTheDocument();
   });
+
+  it('abre em ecrã inteiro: ocupa a janela toda, sem largura máxima nem cantos', () => {
+    render(
+      <AttachmentPreview
+        target={target}
+        onClose={vi.fn()}
+        onDownload={vi.fn()}
+        onNewEmail={vi.fn()}
+      />
+    );
+    const cls = screen.getByRole('dialog').className;
+    expect(cls).toMatch(/h-\[100dvh\]/);
+    expect(cls).toMatch(/\bw-full\b/);
+    expect(cls).toMatch(/\bmax-w-none\b/);
+    expect(cls).toMatch(/sm:max-w-none/);
+    expect(cls).toMatch(/sm:rounded-none/);
+    expect(cls).not.toMatch(/max-w-lg|sm:max-w-4xl|86vh|rounded-\[28px\]/);
+  });
 });

@@ -66,7 +66,7 @@ export const MyTimeClockPanel: React.FC = () => {
   const worked = days.filter(d => d.workedMinutes > 0).length;
   const incomplete = days.filter(d => d.incomplete).length;
   // Saldo até ontem: horas feitas + ausências justificadas − previstas.
-  const { bankFor, startFor } = hourBank;
+  const { bankFor, startFor, weekdaysFor } = hourBank;
   const startsOn = hourBank.settings.startsOn;
   const employeeStart = startFor(user.employeeId);
   const todayKey = format(new Date(), 'yyyy-MM-dd');
@@ -74,6 +74,8 @@ export const MyTimeClockPanel: React.FC = () => {
   const started =
     (!startsOn || startsOn < todayKey) && (!employeeStart || employeeStart <= todayKey);
   const bankStart = effectiveStart(startsOn, employeeStart);
+  // Part-time com dias diferentes: o previsto segue o horário do contrato, não as horas gerais.
+  const ownSchedule = !!weekdaysFor(user.employeeId);
   const bank = useMemo(
     () => (isPreview ? null : bankFor(user.employeeId, days)),
     [isPreview, bankFor, user.employeeId, days]
@@ -116,7 +118,7 @@ export const MyTimeClockPanel: React.FC = () => {
               !started && bankStart
                 ? `O banco de horas começa a ${format(new Date(`${bankStart}T12:00:00`), "d 'de' MMMM", { locale: pt })}.`
                 : bank
-                  ? `Até ontem: ${formatMinutes(bank.worked)} feitas + ${formatMinutes(bank.justified)} de ausências justificadas, de ${formatMinutes(bank.expected)} previstas (${formatMinutes(hourBank.settings.dailyMinutes)} por dia).`
+                  ? `Até ontem: ${formatMinutes(bank.worked)} feitas + ${formatMinutes(bank.justified)} de ausências justificadas, de ${formatMinutes(bank.expected)} previstas (${ownSchedule ? 'pelo horário do seu contrato' : `${formatMinutes(hourBank.settings.dailyMinutes)} por dia`}).`
                   : undefined
             }
           />

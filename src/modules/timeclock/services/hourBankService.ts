@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import {
+  contractWeekdayMinutes,
   DEFAULT_HOUR_BANK,
   parseAbsenceRules,
   type BankAbsence,
@@ -69,5 +70,24 @@ export const hourBankService = {
       if (start) starts[row.id] = start;
     }
     return { data: starts, error };
+  },
+
+  /**
+   * Minutos do contrato de segunda a domingo de quem tem horas por dia da semana (part-time com
+   * dias diferentes); uma pessoa ou todas. Quem não está no mapa usa as regras gerais.
+   */
+  getWeekdayMinutes: async (employeeId: string | null) => {
+    let query = supabase
+      .from('employees')
+      .select('id, contract_weekday_hours')
+      .not('contract_weekday_hours', 'is', null);
+    if (employeeId) query = query.eq('id', employeeId);
+    const { data, error } = await query.range(0, 4999);
+    const weekdays: Record<string, number[]> = {};
+    for (const row of data ?? []) {
+      const minutes = contractWeekdayMinutes(row.contract_weekday_hours);
+      if (minutes) weekdays[row.id] = minutes;
+    }
+    return { data: weekdays, error };
   },
 };

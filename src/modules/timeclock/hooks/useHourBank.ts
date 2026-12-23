@@ -33,14 +33,21 @@ export const useHourBank = (month: Date, employeeId: string | null, enabled = tr
   const extra = useQuery({
     queryKey: ['timeclock', 'hour-bank', from, employeeId ?? 'all'],
     queryFn: async () => {
-      const [absences, holidays, starts] = await Promise.all([
+      const [absences, holidays, starts, weekdays] = await Promise.all([
         hourBankService.getAbsences(from, to, employeeId),
         holidayService.getRange(from, to),
         hourBankService.getStarts(employeeId),
+        hourBankService.getWeekdayMinutes(employeeId),
       ]);
       if (absences.error) throw absences.error;
-      // Sem datas de início o saldo cai no comportamento antigo, em vez de falhar.
-      return { absences: absences.data, holidays: holidays.data, starts: starts.data };
+      // Sem datas de início ou horas por dia da semana o saldo cai no comportamento antigo,
+      // em vez de falhar.
+      return {
+        absences: absences.data,
+        holidays: holidays.data,
+        starts: starts.data,
+        weekdays: weekdays.data,
+      };
     },
     enabled,
     staleTime: 60_000,
@@ -60,6 +67,7 @@ export const useHourBank = (month: Date, employeeId: string | null, enabled = tr
         holidays: data.holidays,
         settings: rules,
         employeeStart: data.starts[person] ?? null,
+        weekdayMinutes: data.weekdays[person] ?? null,
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- o mês resume-se em `from`
@@ -72,5 +80,17 @@ export const useHourBank = (month: Date, employeeId: string | null, enabled = tr
     [data]
   );
 
-  return { bankFor, startFor, settings: rules, isLoading: extra.isLoading || settings.isLoading };
+  /** Minutos do contrato de segunda a domingo da pessoa; null = regras gerais. */
+  const weekdaysFor = useCallback(
+    (person: string): number[] | null => data?.weekdays[person] ?? null,
+    [data]
+  );
+
+  return {
+    bankFor,
+    startFor,
+    weekdaysFor,
+    settings: rules,
+    isLoading: extra.isLoading || settings.isLoading,
+  };
 };

@@ -53,3 +53,25 @@ describe('formatPostalCode', () => {
     expect(formatPostalCode('ab12')).toBe('12');
   });
 });
+
+describe('buildPrimaveraDetails — horas por dia da semana', () => {
+  it('grava os 7 dias como números (vírgula ou ponto)', () => {
+    const details = buildPrimaveraDetails(
+      { ...FULL, contract_weekday_hours: '4;8;4;4;4,5;0;0' },
+      'edit',
+      { contract_weekday_hours: true }
+    );
+    expect(details).toEqual({ contract_weekday_hours: [4, 8, 4, 4, 4.5, 0, 0] });
+  });
+
+  it('desligar em edição grava null; ao criar sem horas não envia o campo', () => {
+    expect(
+      buildPrimaveraDetails({ ...FULL, contract_weekday_hours: '' }, 'edit', {
+        contract_weekday_hours: true,
+      })
+    ).toEqual({ contract_weekday_hours: null });
+    expect(
+      buildPrimaveraDetails({ ...FULL, contract_weekday_hours: '' }, 'create')
+    ).not.toHaveProperty('contract_weekday_hours');
+  });
+});

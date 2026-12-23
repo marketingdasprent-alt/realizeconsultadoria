@@ -101,3 +101,24 @@ describe('parseDailyHours', () => {
     expect(parseDailyHours('')).toBeNaN();
   });
 });
+
+describe('updateEmployeeSchema — horas por dia da semana', () => {
+  it('aceita vazio (todos os dias iguais) e os 7 dias com folgas a 0', () => {
+    expect(messageFor({ contract_weekday_hours: '' }, 'contract_weekday_hours')).toBeUndefined();
+    expect(
+      messageFor({ contract_weekday_hours: '4;8;4;4;4;0;0' }, 'contract_weekday_hours')
+    ).toBeUndefined();
+  });
+
+  it('recusa texto inválido, mais de 12 horas e uma semana sem horas', () => {
+    expect(messageFor({ contract_weekday_hours: '4;x;4;4;4;0;0' }, 'contract_weekday_hours')).toBe(
+      'Indique as horas de cada dia com números (0 nos dias de folga)'
+    );
+    expect(messageFor({ contract_weekday_hours: '4;13;4;4;4;0;0' }, 'contract_weekday_hours')).toBe(
+      'Cada dia pode ter no máximo 12 horas'
+    );
+    expect(messageFor({ contract_weekday_hours: ';;;;;;' }, 'contract_weekday_hours')).toBe(
+      'Indique horas em pelo menos um dia'
+    );
+  });
+});

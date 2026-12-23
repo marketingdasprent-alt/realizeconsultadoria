@@ -9,6 +9,17 @@ import { buildPrimaveraDetails, type PrimaveraDetails } from '../../../../lib/em
 import { useEmployeePrimavera } from '../../../../hooks/useEmployeePrimavera';
 import { EmployeePrimaveraSection } from '../EmployeePrimaveraSection';
 
+// A caixa «Horas diferentes em cada dia da semana» (Radix) observa o tamanho; o jsdom não tem
+// ResizeObserver.
+vi.stubGlobal(
+  'ResizeObserver',
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+);
+
 // O seletor da Realize (Radix) passa a um <select> simples no jsdom.
 vi.mock('@/modules/workspace/components/RzSelect', () => ({
   RzSelect: ({
@@ -229,6 +240,24 @@ describe('EmployeePrimaveraSection', () => {
       expect(onSave).toHaveBeenCalledWith(
         expect.objectContaining({ primavera_company: 'PROP', contract_daily_hours: 8 })
       )
+    );
+  });
+
+  it('horas diferentes por dia: liga com as horas por dia e grava os 7 dias', async () => {
+    const onSave = vi.fn();
+    render(
+      <Harness mode="edit" initial={{ ...EXISTING, contract_daily_hours: '4' }} onSave={onSave} />
+    );
+    expect(screen.queryByLabelText('Horas de terça-feira')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Horas diferentes em cada dia da semana' })
+    );
+    expect((screen.getByLabelText('Horas de segunda-feira') as HTMLInputElement).value).toBe('4');
+    expect((screen.getByLabelText('Horas de sábado') as HTMLInputElement).value).toBe('0');
+    fireEvent.change(screen.getByLabelText('Horas de terça-feira'), { target: { value: '8' } });
+    await save();
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith({ contract_weekday_hours: [4, 8, 4, 4, 4, 0, 0] })
     );
   });
 });

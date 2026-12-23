@@ -15,7 +15,7 @@ import { FormProvider, useForm, type FieldErrors } from 'react-hook-form';
 import { safeZodResolver } from '@/lib/safeZodResolver';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
-import { createEmployeeSchema, updateEmployeeSchema } from '@/lib/schemas';
+import { createEmployeeSchema, updateEmployeeSchema, WEEKDAY_HOURS_SEPARATOR } from '@/lib/schemas';
 import { formatIban } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { employeeService } from '@/modules/admin/services/employeeService';
@@ -85,6 +85,8 @@ export interface EmployeeRecord {
   primavera_company?: string | null;
   primavera_code?: string | null;
   contract_daily_hours?: number | null;
+  /** Horas do contrato de segunda a domingo (part-time com dias diferentes); null = iguais. */
+  contract_weekday_hours?: number[] | null;
   companies?: { name: string };
 }
 
@@ -149,6 +151,8 @@ const toFormValues = (
   primavera_company: employee?.primavera_company || '',
   primavera_code: employee?.primavera_code || '',
   contract_daily_hours: String(employee?.contract_daily_hours ?? 8),
+  contract_weekday_hours:
+    employee?.contract_weekday_hours?.map(String).join(WEEKDAY_HOURS_SEPARATOR) ?? '',
 });
 
 type FormValues = ReturnType<typeof toFormValues>;

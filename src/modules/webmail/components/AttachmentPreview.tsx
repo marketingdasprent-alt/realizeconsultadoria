@@ -122,7 +122,8 @@ export const AttachmentPreview: React.FC<AttachmentPreviewProps> = ({
 
   return (
     <Dialog open onOpenChange={open => !open && onClose()}>
-      <DialogContent className="flex h-[min(86vh,820px)] flex-col gap-3 rounded-[28px] p-5 sm:max-w-4xl sm:rounded-[28px]">
+      {/* Ocupa a janela toda, como no Outlook: o anexo vê-se no maior tamanho possível. */}
+      <DialogContent className="flex h-[100dvh] w-full max-w-none flex-col gap-3 rounded-none border-0 p-3 sm:max-w-none sm:rounded-none sm:p-4">
         {/* No telemóvel o título fica numa linha (longe do X de fechar) e os botões por baixo. */}
         <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3 sm:pr-8">
           <DialogTitle className="w-full truncate pr-8 text-[16px] font-extrabold sm:w-auto sm:min-w-0 sm:flex-1 sm:pr-0">

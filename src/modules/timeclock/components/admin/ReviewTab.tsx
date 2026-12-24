@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { matchesNameSearch } from '@/lib/timeclock';
 import { useCurrentEmployee } from '../../hooks/useCurrentEmployee';
 import type { UseTimeClockReviewResult } from '../../hooks/useTimeClockReview';
+import { timeClockService } from '../../services/timeClockService';
 import { ApprovalEmailsCard } from './ApprovalEmailsCard';
 import { AttemptsTable } from './AttemptsTable';
 import { EntryDialogs, type EntryDialogState } from './EntryDialogs';
@@ -18,6 +20,21 @@ interface ReviewTabProps {
 export const ReviewTab: React.FC<ReviewTabProps> = ({ canEdit, review }) => {
   const { pending, flagged, attempts, isLoading, error, refetch } = review;
   const { employee } = useCurrentEmployee();
+  // O administrador decide os próprios registos como os dos outros; as chefias não. Até à
+  // resposta, os próprios ficam bloqueados (a BD recusa de qualquer forma).
+  const employeeId = employee?.id ?? null;
+  const ownIsAdmin = useQuery({
+    queryKey: ['timeclock', 'admin-of-employee', employeeId],
+    queryFn: async () => {
+      if (!employeeId) return false;
+      const result = await timeClockService.isAdminOfEmployee(employeeId);
+      if (result.error) throw result.error;
+      return result.data;
+    },
+    enabled: !!employeeId,
+    staleTime: 5 * 60_000,
+  });
+  const ownEmployeeId = ownIsAdmin.data ? null : employeeId;
   const [dialog, setDialog] = useState<EntryDialogState | null>(null);
   const [search, setSearch] = useState('');
   const filtered = useMemo(
@@ -51,7 +68,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ canEdit, review }) => {
         approveLabel="Aprovar"
         entries={filtered.pending}
         canEdit={canEdit}
-        ownEmployeeId={employee?.id ?? null}
+        ownEmployeeId={ownEmployeeId}
         onAction={openDialog}
         onChanged={refetch}
       />
@@ -63,7 +80,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({ canEdit, review }) => {
         approveLabel="Confirmar"
         entries={filtered.flagged}
         canEdit={canEdit}
-        ownEmployeeId={employee?.id ?? null}
+        ownEmployeeId={ownEmployeeId}
         onAction={openDialog}
         onChanged={refetch}
       />

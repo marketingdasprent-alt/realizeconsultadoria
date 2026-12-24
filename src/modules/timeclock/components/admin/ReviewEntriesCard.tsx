@@ -17,6 +17,7 @@ interface ReviewEntriesCardProps {
   approveLabel: string;
   entries: TimeClockEntryWithRelations[];
   canEdit: boolean;
+  /** Ficha de quem tem sessão, quando não pode decidir os próprios registos (null: pode). */
   ownEmployeeId: string | null;
   onAction: (mode: EntryDialogMode, entry: TimeClockEntryWithRelations) => void;
   onChanged: () => void;

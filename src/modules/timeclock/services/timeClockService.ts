@@ -93,6 +93,16 @@ export const timeClockService = {
   },
 
   /**
+   * A sessão é administradora da empresa deste colaborador. Usado com a própria ficha: o
+   * administrador decide e corrige o próprio ponto; quem só tem a permissão de editar o ponto
+   * (chefias) não (a BD confirma em time_clock_admin_review e time_clock_assert_not_self).
+   */
+  isAdminOfEmployee: async (employeeId: string): Promise<{ data: boolean; error: unknown }> => {
+    const { data, error } = await supabase.rpc('rz_admin_of_employee', { p_employee: employeeId });
+    return { data: data === true, error };
+  },
+
+  /**
    * Regista o ponto do colaborador autenticado (validação feita no servidor).
    */
   punch: async (body: PunchRequest): Promise<{ data: PunchResponse | null; error: unknown }> => {

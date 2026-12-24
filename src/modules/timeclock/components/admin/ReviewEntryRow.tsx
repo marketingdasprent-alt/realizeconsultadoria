@@ -16,7 +16,7 @@ import { EntryChip, type EntryDialogMode } from './EntryChip';
 interface ReviewEntryRowProps {
   entry: TimeClockEntryWithRelations;
   canEdit: boolean;
-  /** Registo do próprio administrador: não pode ser decidido por ele. */
+  /** Registo de quem tem sessão, sem ser administrador (chefia): não o pode decidir. */
   isOwn: boolean;
   isSelected: boolean;
   isBusy: boolean;
@@ -88,7 +88,7 @@ export const ReviewEntryRow: React.FC<ReviewEntryRowProps> = ({
         )}
         {isOwn && (
           <p className="text-xs text-muted-foreground">
-            É o seu registo — tem de ser decidido por outro administrador.
+            É o seu registo: tem de ser decidido por um administrador.
           </p>
         )}
       </div>

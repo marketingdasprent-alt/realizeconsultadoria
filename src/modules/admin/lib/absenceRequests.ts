@@ -64,6 +64,18 @@ export interface RequestFilters {
 export const isApprovedStatus = (status: string) =>
   status === 'approved' || status === 'partially_approved';
 
+/** O pedido é de quem está a ver? Esse é decidido por outra pessoa (a BD também o recusa). */
+export const isOwnRequest = (
+  request: Pick<AbsenceRequest, 'employee_id'>,
+  ownEmployeeIds: readonly string[]
+) => ownEmployeeIds.includes(request.employee_id);
+
+/** Os que se podem aprovar ou rejeitar em conjunto: por aprovar e de outras pessoas. */
+export const decidableRequests = (requests: AbsenceRequest[], ownEmployeeIds: readonly string[]) =>
+  requests.filter(
+    request => request.status === 'pending' && !isOwnRequest(request, ownEmployeeIds)
+  );
+
 const matchesStatus = (request: AbsenceRequest, status: RequestStatusFilter) =>
   status === 'all' ||
   (status === 'approved' ? isApprovedStatus(request.status) : request.status === status);

@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { useCompanyScope } from '../../context/CompanyScopeContext';
 import { filterByScope } from '../../lib/companyScope';
 import { useSearchParams } from 'react-router-dom';
+import { useAdminPermissions } from '@/hooks/useAdminPermissions';
 import { useToast } from '@/hooks/use-toast';
 import { useAbsenceRequests } from '../../hooks/useAbsenceRequests';
 import { useEmployeeAvatars } from '../../hooks/useEmployeeAvatars';
@@ -10,6 +11,7 @@ import { useRequestDecisions } from '../../hooks/useRequestDecisions';
 import {
   STATUS_FILTERS,
   filterRequests,
+  isOwnRequest,
   statusCounts,
   toStatusFilter,
   type AbsenceRequest,
@@ -33,6 +35,7 @@ const EMPTY: Record<string, string> = {
 const RequestsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
+  const { ownEmployeeIds, isLoading: loadingOwn } = useAdminPermissions();
   const all = useAbsenceRequests();
   const { ids: scopeIds } = useCompanyScope();
   // O menu pode limitar a uma empresa ou grupo: só os pedidos dessa escolha.
@@ -131,9 +134,10 @@ const RequestsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
         />
         <RequestsList
           requests={list}
-          isLoading={data.isLoading}
+          isLoading={data.isLoading || loadingOwn}
           emptyText={data.isError ? 'Não foi possível carregar os pedidos.' : EMPTY[filters.status]}
           selected={selected}
+          ownEmployeeIds={ownEmployeeIds}
           avatarFor={avatarFor}
           onSelect={setSelected}
           onOpen={request => setOpenId(request.id)}
@@ -145,6 +149,7 @@ const RequestsTab: React.FC<{ tabs: React.ReactNode }> = ({ tabs }) => {
       <RequestDetailSheet
         request={openRequest}
         avatarUrl={avatarFor(openRequest?.employee.user_id ?? null)}
+        own={!!openRequest && isOwnRequest(openRequest, ownEmployeeIds)}
         onClose={() => setOpenId(null)}
         onAction={onSheetAction}
       />

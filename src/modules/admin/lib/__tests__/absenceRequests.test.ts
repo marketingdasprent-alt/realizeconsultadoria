@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   dateRange,
+  decidableRequests,
   filterRequests,
   formatAmount,
   groupOverlaps,
+  isOwnRequest,
   periodDuration,
   requestDuration,
   requestedAgo,
@@ -213,5 +215,22 @@ describe('groupOverlaps', () => {
       ['Ana', 2, false],
       ['Eva', 1, true],
     ]);
+  });
+});
+
+describe('pedido de quem está a ver', () => {
+  const mine = request({ id: 'meu', employee_id: 'eu' });
+  const other = request({ id: 'outro', employee_id: 'colega' });
+  const done = request({ id: 'feito', employee_id: 'colega', status: 'approved' });
+
+  it('reconhece o seu, mesmo com mais do que uma ficha', () => {
+    expect(isOwnRequest(mine, ['ficha-2', 'eu'])).toBe(true);
+    expect(isOwnRequest(other, ['eu'])).toBe(false);
+    expect(isOwnRequest(mine, [])).toBe(false);
+  });
+
+  it('só deixa decidir os que estão por aprovar e são de outras pessoas', () => {
+    expect(decidableRequests([mine, other, done], ['eu']).map(r => r.id)).toEqual(['outro']);
+    expect(decidableRequests([mine, other, done], []).map(r => r.id)).toEqual(['meu', 'outro']);
   });
 });

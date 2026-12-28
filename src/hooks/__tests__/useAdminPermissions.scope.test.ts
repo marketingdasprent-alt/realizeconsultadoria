@@ -107,7 +107,16 @@ describe('useAdminPermissions: alcance de equipa', () => {
     expect(p.canExecuteTopicFor('employees', 'edit', 'qualquer')).toBe(true);
     expect(db.rpcCalls).not.toContain('rz_my_team_employee_ids');
     expect(p.teamEmployeeIds.size).toBe(0);
-    expect(p.ownEmployeeIds).toEqual([]);
+    // A própria ficha conhece-se na mesma: ninguém decide os seus pedidos.
+    expect(p.ownEmployeeIds).toEqual(['emp-chefe']);
+  });
+
+  it('o super admin e o administrador de empresa não têm fichas próprias a excluir', async () => {
+    db.isSuper = true;
+    expect((await load()).ownEmployeeIds).toEqual([]);
+    db.isSuper = false;
+    db.adminCompanies = ['empresa-a'];
+    expect((await load()).ownEmployeeIds).toEqual([]);
   });
 
   it('com Só a minha equipa, só vale para quem está na equipa (RPC devolve texto ou objeto)', async () => {

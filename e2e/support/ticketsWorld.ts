@@ -634,7 +634,7 @@ export const loginAs = async (page: Page, role: Role) => {
 export const shot = async (page: Page, name: string) => {
   const dir = process.env.QA_SHOTS;
   if (!dir) return;
-  await page.screenshot({ path: `${dir}/${name}.png` });
+  await page.screenshot({ path: `${dir}/${name}.png`, animations: 'disabled' });
 };
 
 /** Filas do desk (abre em «Em aberto»: os meus e os sem responsável). */

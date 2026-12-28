@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useCompanyScope } from '@/modules/admin/context/CompanyScopeContext';
 import { inScope } from '@/modules/admin/lib/companyScope';
+import { companyLabel } from '@/lib/companyName';
+import { EmployeePicker } from '@/components/admin/EmployeePicker';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { openPrintPreview } from '@/lib/print-preview';
 import { supabase } from '@/integrations/supabase/client';
@@ -50,6 +52,8 @@ const AssignmentsTab = () => {
   const [open, setOpen] = useState(false);
   const [editingAssignment, setEditingAssignment] = useState<any>(null);
   const [selectedEmployee, setSelectedEmployee] = useState('');
+  /** Empresa escolhida à mão ('' = a sugerida). */
+  const [selectedCompany, setSelectedCompany] = useState('');
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [selectedPhones, setSelectedPhones] = useState<Record<string, string>>({});
   const [accessories, setAccessories] = useState<Record<string, any>>({});
@@ -61,10 +65,10 @@ const AssignmentsTab = () => {
   const [keysCount, setKeysCount] = useState<string>('');
   const [keysLocations, setKeysLocations] = useState<string[]>([]);
 
-  const { ids: scopeIds } = useCompanyScope();
+  const { ids: scopeIds, singleCompanyId } = useCompanyScope();
 
   // Fetch employees
-  const { data: employees = [] } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading } = useQuery({
     queryKey: ['employees-active'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -147,17 +151,26 @@ const AssignmentsTab = () => {
     enabled: open,
   });
 
-  // SIMs livres, os do próprio colaborador e os desta atribuição, só da empresa dele.
-  const selectedEmployeeCompanyId =
-    editingAssignment?.company_id ?? employees.find(e => e.id === selectedEmployee)?.company_id;
+  // A empresa da entrega (a que sai na declaração) é livre. Sugere-se a do menu, se for só uma,
+  // ou a da ficha do colaborador.
+  const selectableCompanies = companies.filter(company => inScope(scopeIds, company.id));
+  const employeeCompanyId = employees.find(e => e.id === selectedEmployee)?.company_id;
+  const suggestedCompanyId =
+    singleCompanyId ?? selectableCompanies.find(c => c.id === employeeCompanyId)?.id ?? '';
+  const deliveryCompanyId = selectedCompany || suggestedCompanyId;
+  const companyNames = useMemo(
+    () => new Map(companies.map(c => [c.id, companyLabel(c.name)])),
+    [companies]
+  );
+
+  // SIMs livres, os do próprio colaborador e os desta atribuição, de qualquer empresa.
   const availablePhones = useMemo(
     () =>
       filterAssignablePhones(phoneOptions?.phones ?? [], {
         employeeId: selectedEmployee,
-        companyId: selectedEmployeeCompanyId,
         assignedPhoneIds: phoneOptions?.assignedPhoneIds,
       }),
-    [phoneOptions, selectedEmployee, selectedEmployeeCompanyId]
+    [phoneOptions, selectedEmployee]
   );
 
   // Fetch assignments
@@ -188,17 +201,27 @@ const AssignmentsTab = () => {
     },
   });
 
+  // Também depois de um erro: parte da gravação pode já ter ficado feita.
+  const refreshDeliveries = () => {
+    queryClient.invalidateQueries({ queryKey: ['assignments'] });
+    queryClient.invalidateQueries({ queryKey: ['available-equipment-assignments'] });
+    queryClient.invalidateQueries({ queryKey: ['equipments'] });
+    queryClient.invalidateQueries({ queryKey: ['phones'] });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'equipment-drift'] });
+  };
+
   // Create mutation
   const createMutation = useMutation({
     mutationFn: async () => {
       const employee = employees.find(e => e.id === selectedEmployee);
       if (!employee) throw new Error('Colaborador não encontrado');
+      if (!deliveryCompanyId) throw new Error('Empresa não escolhida');
 
       const { data: assignment, error: assignmentError } = await supabase
         .from('assignments')
         .insert({
           employee_id: selectedEmployee,
-          company_id: employee.company_id,
+          company_id: deliveryCompanyId,
           status: 'active',
           keys_count: keysCount ? parseInt(keysCount) : null,
           keys_locations: keysLocations.filter(loc => loc.trim() !== ''),
@@ -250,20 +273,21 @@ const AssignmentsTab = () => {
           status: 'assigned',
           employee_id: selectedEmployee,
         })
-        .in('id', selectedEquipment);
+        .in('id', selectedEquipment)
+        .throwOnError();
 
       // Update phones employee_id
       const phoneIds = Object.values(selectedPhones).filter(Boolean);
       if (phoneIds.length > 0) {
-        await supabase.from('phones').update({ employee_id: selectedEmployee }).in('id', phoneIds);
+        await supabase
+          .from('phones')
+          .update({ employee_id: selectedEmployee })
+          .in('id', phoneIds)
+          .throwOnError();
       }
     },
+    onSettled: refreshDeliveries,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['available-equipment-assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['equipments'] });
-      queryClient.invalidateQueries({ queryKey: ['phones'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'equipment-drift'] });
       toast({ title: 'Atribuição criada com sucesso!' });
       resetDialogState();
     },
@@ -276,6 +300,20 @@ const AssignmentsTab = () => {
   const updateMutation = useMutation({
     mutationFn: async () => {
       const assignmentId = editingAssignment.id;
+
+      // Primeiro a entrega: se falhar, nada mais muda.
+      await supabase
+        .from('assignments')
+        .update({
+          company_id: deliveryCompanyId,
+          keys_count: keysCount ? parseInt(keysCount) : null,
+          keys_locations: keysLocations.filter(loc => loc.trim() !== ''),
+        })
+        .eq('id', assignmentId)
+        .select('id')
+        .single()
+        .throwOnError();
+
       const oldItems = editingAssignment.assignment_items || [];
       const oldEquipmentIds = oldItems.map((i: any) => i.equipment_id);
       const removedEquipmentIds = oldEquipmentIds.filter(
@@ -291,7 +329,8 @@ const AssignmentsTab = () => {
           .from('assignment_items')
           .delete()
           .eq('assignment_id', assignmentId)
-          .in('equipment_id', removedEquipmentIds);
+          .in('equipment_id', removedEquipmentIds)
+          .throwOnError();
 
         await supabase
           .from('equipments')
@@ -299,14 +338,19 @@ const AssignmentsTab = () => {
             status: 'available',
             employee_id: null,
           })
-          .in('id', removedEquipmentIds);
+          .in('id', removedEquipmentIds)
+          .throwOnError();
 
         // Free removed phones
         const removedPhoneIds = oldItems
           .filter((i: any) => removedEquipmentIds.includes(i.equipment_id) && i.phone_id)
           .map((i: any) => i.phone_id);
         if (removedPhoneIds.length > 0) {
-          await supabase.from('phones').update({ employee_id: null }).in('id', removedPhoneIds);
+          await supabase
+            .from('phones')
+            .update({ employee_id: null })
+            .in('id', removedPhoneIds)
+            .throwOnError();
         }
       }
 
@@ -339,14 +383,15 @@ const AssignmentsTab = () => {
           return item;
         });
 
-        await supabase.from('assignment_items').insert(newItems);
+        await supabase.from('assignment_items').insert(newItems).throwOnError();
         await supabase
           .from('equipments')
           .update({
             status: 'assigned',
             employee_id: editingAssignment.employee_id,
           })
-          .in('id', newEquipmentIds);
+          .in('id', newEquipmentIds)
+          .throwOnError();
 
         const newPhoneIds = Object.entries(selectedPhones)
           .filter(([equipId]) => newEquipmentIds.includes(equipId))
@@ -356,7 +401,8 @@ const AssignmentsTab = () => {
           await supabase
             .from('phones')
             .update({ employee_id: editingAssignment.employee_id })
-            .in('id', newPhoneIds);
+            .in('id', newPhoneIds)
+            .throwOnError();
         }
       }
 
@@ -377,13 +423,15 @@ const AssignmentsTab = () => {
               await supabase
                 .from('phones')
                 .update({ employee_id: null })
-                .eq('id', oldItem.phone_id);
+                .eq('id', oldItem.phone_id)
+                .throwOnError();
             }
             if (newPhoneId) {
               await supabase
                 .from('phones')
                 .update({ employee_id: editingAssignment.employee_id })
-                .eq('id', newPhoneId);
+                .eq('id', newPhoneId)
+                .throwOnError();
             }
             updateData.phone_id = newPhoneId || null;
           }
@@ -410,29 +458,22 @@ const AssignmentsTab = () => {
             .from('assignment_items')
             .update(updateData)
             .eq('assignment_id', assignmentId)
-            .eq('equipment_id', equipId);
+            .eq('equipment_id', equipId)
+            .throwOnError();
         }
       }
-
-      await supabase
-        .from('assignments')
-        .update({
-          keys_count: keysCount ? parseInt(keysCount) : null,
-          keys_locations: keysLocations.filter(loc => loc.trim() !== ''),
-        })
-        .eq('id', assignmentId);
     },
+    onSettled: refreshDeliveries,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['available-equipment-assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['equipments'] });
-      queryClient.invalidateQueries({ queryKey: ['phones'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'equipment-drift'] });
       toast({ title: 'Atribuição atualizada com sucesso!' });
       resetDialogState();
     },
     onError: () => {
-      toast({ title: 'Erro ao atualizar atribuição', variant: 'destructive' });
+      toast({
+        title: 'Erro ao atualizar atribuição',
+        description: 'Feche e volte a abrir a atribuição antes de tentar de novo.',
+        variant: 'destructive',
+      });
     },
   });
 
@@ -444,7 +485,8 @@ const AssignmentsTab = () => {
       await supabase
         .from('assignments')
         .update({ status: 'returned', return_date: new Date().toISOString().split('T')[0] })
-        .eq('id', assignmentId);
+        .eq('id', assignmentId)
+        .throwOnError();
 
       const equipmentIds = assignment?.assignment_items?.map((i: any) => i.equipment_id) || [];
       if (equipmentIds.length > 0) {
@@ -454,21 +496,22 @@ const AssignmentsTab = () => {
             status: 'available',
             employee_id: null,
           })
-          .in('id', equipmentIds);
+          .in('id', equipmentIds)
+          .throwOnError();
       }
 
       const phoneIds =
         assignment?.assignment_items?.map((i: any) => i.phone_id).filter(Boolean) || [];
       if (phoneIds.length > 0) {
-        await supabase.from('phones').update({ employee_id: null }).in('id', phoneIds);
+        await supabase
+          .from('phones')
+          .update({ employee_id: null })
+          .in('id', phoneIds)
+          .throwOnError();
       }
     },
+    onSettled: refreshDeliveries,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['available-equipment-assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['equipments'] });
-      queryClient.invalidateQueries({ queryKey: ['phones'] });
-      queryClient.invalidateQueries({ queryKey: ['admin', 'equipment-drift'] });
       toast({ title: 'Atribuição devolvida com sucesso!' });
     },
     onError: () => {
@@ -480,6 +523,7 @@ const AssignmentsTab = () => {
     setOpen(false);
     setEditingAssignment(null);
     setSelectedEmployee('');
+    setSelectedCompany('');
     setSelectedEquipment([]);
     setSelectedPhones({});
     setAccessories({});
@@ -490,6 +534,7 @@ const AssignmentsTab = () => {
   const handleEdit = (assignment: any) => {
     setEditingAssignment(assignment);
     setSelectedEmployee(assignment.employee_id);
+    setSelectedCompany(assignment.company_id);
     const equipIds = assignment.assignment_items?.map((i: any) => i.equipment_id) || [];
     setSelectedEquipment(equipIds);
 
@@ -936,7 +981,9 @@ const AssignmentsTab = () => {
           <div className="space-y-4">
             {/* Employee select */}
             <div className="space-y-2">
-              <Label>Colaborador *</Label>
+              <Label htmlFor={editingAssignment ? undefined : 'delivery-employee'}>
+                Colaborador *
+              </Label>
               {editingAssignment ? (
                 <div className="p-3 bg-muted rounded-md">
                   <p className="font-medium">{editingAssignment.employees?.name}</p>
@@ -945,28 +992,46 @@ const AssignmentsTab = () => {
                   </p>
                 </div>
               ) : (
-                <Select
+                <EmployeePicker
+                  id="delivery-employee"
+                  employees={employees}
+                  loading={employeesLoading}
                   value={selectedEmployee}
-                  onValueChange={value => {
-                    // Os SIMs escolhidos dependem do colaborador e da empresa dele.
-                    setSelectedEmployee(value);
+                  onChange={employeeId => {
+                    // Os SIMs escolhidos dependem do colaborador.
+                    setSelectedEmployee(employeeId);
                     setSelectedPhones({});
                   }}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecionar colaborador" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {employees
-                      .filter(emp => inScope(scopeIds, emp.company_id))
-                      .map(emp => (
-                        <SelectItem key={emp.id} value={emp.id}>
-                          {emp.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                  placeholder="Selecionar colaborador"
+                />
               )}
+            </div>
+
+            {/* Company select */}
+            <div className="space-y-2">
+              <Label htmlFor="delivery-company">Empresa *</Label>
+              <Select value={deliveryCompanyId} onValueChange={setSelectedCompany}>
+                <SelectTrigger id="delivery-company">
+                  <SelectValue placeholder="Selecionar empresa" />
+                </SelectTrigger>
+                <SelectContent>
+                  {selectableCompanies.map(company => (
+                    <SelectItem key={company.id} value={company.id}>
+                      {companyLabel(company.name)}
+                    </SelectItem>
+                  ))}
+                  {/* Entrega de uma empresa que já não está na lista (ex.: inativa). */}
+                  {editingAssignment &&
+                    !selectableCompanies.some(c => c.id === editingAssignment.company_id) && (
+                      <SelectItem value={editingAssignment.company_id}>
+                        {companyLabel(editingAssignment.companies?.name ?? 'Empresa inativa')}
+                      </SelectItem>
+                    )}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                É a empresa que aparece na declaração. Pode ser diferente da empresa do colaborador.
+              </p>
             </div>
 
             {/* Equipment selection */}
@@ -1035,6 +1100,8 @@ const AssignmentsTab = () => {
                                               <SelectItem key={phone.id} value={phone.id}>
                                                 {formatPhoneNumber(phone.phone_number)}
                                                 {phone.operator && ` - ${phone.operator}`}
+                                                {companyNames.has(phone.company_id) &&
+                                                  ` - ${companyNames.get(phone.company_id)}`}
                                               </SelectItem>
                                             ))}
                                           </SelectContent>
@@ -1101,6 +1168,7 @@ const AssignmentsTab = () => {
               onClick={handleSubmit}
               disabled={
                 !selectedEmployee ||
+                !deliveryCompanyId ||
                 selectedEquipment.length === 0 ||
                 createMutation.isPending ||
                 updateMutation.isPending

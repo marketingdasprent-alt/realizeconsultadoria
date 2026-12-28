@@ -22,6 +22,8 @@ export type SheetAction =
 interface RequestDetailSheetProps {
   request: AbsenceRequest | null;
   avatarUrl: string | null;
+  /** Pedido de quem está a ver: mostra tudo, mas a decisão é de outra pessoa. */
+  own: boolean;
   onClose: () => void;
   onAction: (action: SheetAction, request: AbsenceRequest) => void;
 }
@@ -30,6 +32,7 @@ interface RequestDetailSheetProps {
 export const RequestDetailSheet: React.FC<RequestDetailSheetProps> = ({
   request,
   avatarUrl,
+  own,
   onClose,
   onAction,
 }) => {
@@ -93,7 +96,14 @@ export const RequestDetailSheet: React.FC<RequestDetailSheetProps> = ({
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-rz-line p-4">
-          {pending && (
+          {own && (pending || approved) && (
+            <p className="w-full text-[13px] text-rz-muted">
+              {pending
+                ? 'Este pedido é seu: a decisão é de outra pessoa.'
+                : 'Este pedido é seu: só outra pessoa o pode alterar.'}
+            </p>
+          )}
+          {pending && !own && (
             <>
               <Button
                 className="flex-1 rounded-full bg-emerald-600 text-white hover:bg-emerald-700"
@@ -118,13 +128,13 @@ export const RequestDetailSheet: React.FC<RequestDetailSheetProps> = ({
               <Printer className="h-4 w-4" /> Comprovativo
             </Button>
           )}
-          {(pending || approved) && (
+          {(pending || approved) && !own && (
             <Button variant="ghost" className="rounded-full" onClick={() => act('edit')}>
               <Pencil className="h-4 w-4" />
               {approved && request.absence_type === 'vacation' ? 'Remarcar' : 'Editar'}
             </Button>
           )}
-          {approved && (
+          {approved && !own && (
             <Button
               variant="ghost"
               className="rounded-full text-orange-700 hover:text-orange-800"

@@ -40,7 +40,7 @@ export interface AdminPermissions {
   scopeOf: (moduleKey: string, topicKey: string, field?: 'view' | 'execute') => PermissionScope;
   /** Colaboradores abaixo de quem tem sessão, pela cadeia de responsável direto. */
   teamEmployeeIds: ReadonlySet<string>;
-  /** Fichas de quem tem sessão (só carregadas quando alguma funcionalidade usa a equipa). */
+  /** Fichas de quem tem sessão (vazio no super admin e no administrador de empresa, sem limites). */
   ownEmployeeIds: readonly string[];
   /** Pode ver/executar a funcionalidade sobre este colaborador (respeita o alcance). */
   canViewTopicFor: (moduleKey: string, topicKey: string, employeeId: string) => boolean;
@@ -227,19 +227,24 @@ export const useAdminPermissions = (): AdminPermissions => {
         });
       }
 
+      // Fichas próprias: quem só tem grupos não decide os seus pedidos, seja qual for o alcance.
+      if (!superAdmin && !companyAdmin && memberships?.length) {
+        const ids = userIds.join(',');
+        const { data: own, error: ownError } = await supabase
+          .from('employees')
+          .select('id')
+          .or(`user_id.in.(${ids}),admin_user_id.in.(${ids})`);
+        if (ownError) console.error('Error fetching own records:', ownError);
+        setOwnEmployeeIds((own ?? []).map(row => row.id));
+      } else {
+        setOwnEmployeeIds([]);
+      }
+
       // Equipa: só é preciso quando alguma funcionalidade ficou limitada a ela.
       const usesTeam = [...permissionMap.values()].some(p => p.scope === 'team');
       if (usesTeam) {
-        const ids = userIds.join(',');
-        const [{ data: team, error: teamError }, { data: own }] = await Promise.all([
-          untyped.rpc('rz_my_team_employee_ids'),
-          supabase
-            .from('employees')
-            .select('id')
-            .or(`user_id.in.(${ids}),admin_user_id.in.(${ids})`),
-        ]);
+        const { data: team, error: teamError } = await untyped.rpc('rz_my_team_employee_ids');
         if (teamError) console.error('Error fetching team:', teamError);
-        setOwnEmployeeIds((own ?? []).map(row => row.id));
         setTeamEmployeeIds(
           new Set(
             (Array.isArray(team) ? team : []).map((row: unknown) =>
@@ -249,7 +254,6 @@ export const useAdminPermissions = (): AdminPermissions => {
         );
       } else {
         setTeamEmployeeIds(new Set());
-        setOwnEmployeeIds([]);
       }
 
       // If no permissions at all (not super admin and no groups), give basic dashboard

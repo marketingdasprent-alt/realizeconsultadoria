@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Check, Inbox, X } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
-import type { AbsenceRequest } from '../../lib/absenceRequests';
+import { decidableRequests, isOwnRequest, type AbsenceRequest } from '../../lib/absenceRequests';
 import { RequestRow } from './RequestRow';
 
 const PAGE = 60;
@@ -11,6 +11,7 @@ interface RequestsListProps {
   isLoading: boolean;
   emptyText: string;
   selected: Set<string>;
+  ownEmployeeIds: readonly string[];
   avatarFor: (userId: string | null) => string | null;
   onSelect: (ids: Set<string>) => void;
   onOpen: (request: AbsenceRequest) => void;
@@ -24,6 +25,7 @@ export const RequestsList: React.FC<RequestsListProps> = ({
   isLoading,
   emptyText,
   selected,
+  ownEmployeeIds,
   avatarFor,
   onSelect,
   onOpen,
@@ -33,7 +35,7 @@ export const RequestsList: React.FC<RequestsListProps> = ({
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => setLimit(PAGE), [requests.length]);
 
-  const pending = requests.filter(request => request.status === 'pending');
+  const pending = decidableRequests(requests, ownEmployeeIds);
   const chosen = pending.filter(request => selected.has(request.id));
   const allChosen = pending.length > 0 && chosen.length === pending.length;
 
@@ -121,6 +123,7 @@ export const RequestsList: React.FC<RequestsListProps> = ({
             request={request}
             avatarUrl={avatarFor(request.employee.user_id)}
             selected={selected.has(request.id)}
+            own={isOwnRequest(request, ownEmployeeIds)}
             onToggle={() => toggle(request.id)}
             onOpen={() => onOpen(request)}
             onApprove={() => onApprove([request])}

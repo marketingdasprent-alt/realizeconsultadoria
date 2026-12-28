@@ -1,6 +1,7 @@
 import { serve } from 'https://deno.land/std@0.190.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { errorResponse, escapeHtml } from '../_shared/guard.ts';
+import { absenceNoticeEmails } from '../_shared/absence-recipients.ts';
 import { authenticatedUserId } from '../_shared/mail-server/http.ts';
 
 const corsHeaders = {
@@ -70,7 +71,7 @@ const handler = async (req: Request): Promise<Response> => {
     if (!callerId) return errorResponse(401, 'Não autorizado.', corsHeaders);
     const { data: employee } = await supabaseAdmin
       .from('employees')
-      .select('name, email, company_id, is_active')
+      .select('id, name, email, company_id, is_active')
       .or(`user_id.eq.${callerId},admin_user_id.eq.${callerId}`)
       .eq('is_active', true)
       .limit(1)
@@ -90,6 +91,13 @@ const handler = async (req: Request): Promise<Response> => {
 
     console.log('Processing absence notification for:', payload.employeeName);
 
+    // Quem decide o pedido: os diretores do departamento de quem pede. Sem diretor, a lista de sempre.
+    const { data: directorRows, error: directorsError } = await supabaseAdmin.rpc(
+      'absence_notice_recipients',
+      { p_employee: employee.id }
+    );
+    if (directorsError) console.error('Error fetching department directors:', directorsError);
+
     // Get active emails from notification_emails_absences
     const { data: emailRecords, error: emailsError } = await supabaseAdmin
       .from('notification_emails_absences')
@@ -100,7 +108,7 @@ const handler = async (req: Request): Promise<Response> => {
       console.error('Error fetching absence notification emails:', emailsError);
     }
 
-    let recipientEmails: string[] = emailRecords?.map(r => r.email) || [];
+    let recipientEmails = absenceNoticeEmails(directorRows, emailRecords);
 
     // Fallback to system_settings if no emails configured
     if (recipientEmails.length === 0) {
@@ -181,7 +189,7 @@ const handler = async (req: Request): Promise<Response> => {
                     <strong style="color: #666;">Colaborador:</strong>
                   </td>
                   <td style="padding: 10px 0; border-bottom: 1px solid #eee; text-align: right;">
-                    ${payload.employeeName}
+                    ${escapeHtml(payload.employeeName)}
                   </td>
                 </tr>
                 <tr>
@@ -189,7 +197,7 @@ const handler = async (req: Request): Promise<Response> => {
                     <strong style="color: #666;">Empresa:</strong>
                   </td>
                   <td style="padding: 10px 0; border-bottom: 1px solid #eee; text-align: right;">
-                    ${payload.companyName}
+                    ${escapeHtml(payload.companyName)}
                   </td>
                 </tr>
                 <tr>
@@ -197,7 +205,7 @@ const handler = async (req: Request): Promise<Response> => {
                     <strong style="color: #666;">Tipo:</strong>
                   </td>
                   <td style="padding: 10px 0; border-bottom: 1px solid #eee; text-align: right;">
-                    ${absenceTypeLabel}
+                    ${escapeHtml(absenceTypeLabel)}
                   </td>
                 </tr>
                 <tr>

@@ -17,6 +17,8 @@ interface RequestRowProps {
   request: AbsenceRequest;
   avatarUrl: string | null;
   selected: boolean;
+  /** Pedido de quem está a ver: só se abre, a decisão é de outra pessoa. */
+  own: boolean;
   onToggle: () => void;
   onOpen: () => void;
   onApprove: () => void;
@@ -31,6 +33,7 @@ export const RequestRow: React.FC<RequestRowProps> = ({
   request,
   avatarUrl,
   selected,
+  own,
   onToggle,
   onOpen,
   onApprove,
@@ -52,7 +55,7 @@ export const RequestRow: React.FC<RequestRowProps> = ({
       )}
     >
       <span className="flex w-5 shrink-0 justify-center" onClick={event => event.stopPropagation()}>
-        {pending && (
+        {pending && !own && (
           <Checkbox
             checked={selected}
             onCheckedChange={onToggle}
@@ -121,7 +124,7 @@ export const RequestRow: React.FC<RequestRowProps> = ({
         className="flex w-[84px] shrink-0 justify-end gap-1.5"
         onClick={event => event.stopPropagation()}
       >
-        {pending ? (
+        {pending && !own ? (
           <>
             <button
               type="button"

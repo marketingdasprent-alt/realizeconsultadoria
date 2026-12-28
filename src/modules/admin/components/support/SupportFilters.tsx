@@ -1,10 +1,15 @@
 import React from 'react';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { QueueFilter } from '../../lib/supportTickets';
 import { QUEUES, type MainQueue } from './supportQueues';
 import { RzSelect } from '@/modules/workspace/components/RzSelect';
-import { NO_SYSTEM } from '../../lib/supportTickets';
+import {
+  isTicketSort,
+  NO_SYSTEM,
+  SORT_OPTIONS,
+  type QueueFilter,
+  type TicketSort,
+} from '../../lib/supportTickets';
 
 interface SupportFiltersProps {
   queue: QueueFilter;
@@ -25,6 +30,8 @@ interface SupportFiltersProps {
   onSystem: (value: string) => void;
   /** Sistemas das equipas em vista (o filtro só aparece se houver). */
   systems: { id: string; name: string; is_active: boolean }[];
+  sort: TicketSort;
+  onSort: (value: TicketSort) => void;
 }
 
 const SELECT =
@@ -118,6 +125,13 @@ export const SupportFilters: React.FC<SupportFiltersProps> = props => (
           ]}
         />
       )}
+      <RzSelect
+        value={props.sort}
+        onChange={value => isTicketSort(value) && props.onSort(value)}
+        ariaLabel="Ordenar por"
+        className={SELECT}
+        options={SORT_OPTIONS}
+      />
     </div>
   </div>
 );

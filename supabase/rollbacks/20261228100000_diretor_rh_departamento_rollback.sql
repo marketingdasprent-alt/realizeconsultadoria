@@ -127,7 +127,7 @@ AS $$
 $$;
 
 DROP FUNCTION IF EXISTS public.rz_led_request_folders();
-DROP FUNCTION IF EXISTS public.rz_led_employee_in_company(uuid, uuid);
+DROP FUNCTION IF EXISTS public.rz_team_employee_in_company(uuid, uuid);
 DROP FUNCTION IF EXISTS public.rz_led_company_ids();
 DROP FUNCTION IF EXISTS public.rz_led_ids_if(text, text, text);
 DROP FUNCTION IF EXISTS public.rz_led_employee_ids();

@@ -206,32 +206,43 @@ RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_temp
 AS $$
 BEGIN
-  IF current_user = 'authenticated' AND NOT public.rz_admin_of_employee(OLD.employee_id) THEN
-    RAISE EXCEPTION 'A empresa de um pedido não se muda.' USING ERRCODE = '42501';
+  IF current_user <> 'authenticated' THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'INSERT' THEN
+    -- A regra da empresa aceita qualquer pessoa da equipa, que agora inclui outras empresas do grupo.
+    -- O pedido do próprio fica com rz_force_own_company.
+    IF NEW.employee_id <> ALL (public.rz_my_own_employee_ids())
+       AND NOT public.rz_admin_of_employee(NEW.employee_id)
+       AND NOT public.rz_team_employee_in_company(NEW.employee_id, NEW.company_id) THEN
+      RAISE EXCEPTION 'O pedido tem de ficar na empresa da pessoa.' USING ERRCODE = '42501';
+    END IF;
+  ELSIF (NEW.company_id, NEW.employee_id) IS DISTINCT FROM (OLD.company_id, OLD.employee_id)
+        AND NOT public.rz_admin_of_employee(OLD.employee_id) THEN
+    RAISE EXCEPTION 'A pessoa e a empresa de um pedido não se mudam.' USING ERRCODE = '42501';
   END IF;
   RETURN NEW;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.rz_absences_company_guard() FROM PUBLIC, anon, authenticated;
 CREATE TRIGGER rz_absences_company_guard
-  BEFORE UPDATE OF company_id ON public.absences
-  FOR EACH ROW WHEN (NEW.company_id IS DISTINCT FROM OLD.company_id)
-  EXECUTE FUNCTION public.rz_absences_company_guard();
+  BEFORE INSERT OR UPDATE OF company_id, employee_id ON public.absences
+  FOR EACH ROW EXECUTE FUNCTION public.rz_absences_company_guard();
 -- Um pedido novo fica sempre na empresa da própria pessoa.
-CREATE OR REPLACE FUNCTION public.rz_led_employee_in_company(p_employee uuid, p_company uuid)
+CREATE OR REPLACE FUNCTION public.rz_team_employee_in_company(p_employee uuid, p_company uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp
 AS $$
   SELECT EXISTS (SELECT 1 FROM public.employees e
                   WHERE e.id = p_employee AND e.company_id = p_company
-                    AND e.id = ANY ((SELECT public.rz_led_employee_ids())::uuid[]));
+                    AND e.id = ANY ((SELECT public.rz_team_employee_ids())::uuid[]));
 $$;
-REVOKE ALL ON FUNCTION public.rz_led_employee_in_company(uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rz_led_employee_in_company(uuid, uuid) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.rz_team_employee_in_company(uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rz_team_employee_in_company(uuid, uuid) TO authenticated, service_role;
 CREATE POLICY "Ausências: o diretor junta no seu departamento" ON public.absences
   FOR INSERT TO authenticated
   WITH CHECK (employee_id = ANY ((SELECT public.rz_led_ids_if('requests', 'execute', 'approve'))::uuid[])
-              AND public.rz_led_employee_in_company(employee_id, company_id));
+              AND public.rz_team_employee_in_company(employee_id, company_id));
 CREATE POLICY "Ausências: o diretor apaga no seu departamento" ON public.absences
   FOR DELETE TO authenticated
   USING (employee_id = ANY ((SELECT public.rz_led_ids_if('requests', 'execute', 'approve'))::uuid[]));

@@ -17,7 +17,7 @@ DECLARE
   u uuid[] := ARRAY[]::uuid[];  -- contas
   f uuid[] := ARRAY[]::uuid[];  -- fichas
   a uuid[] := ARRAY[]::uuid[];  -- um pedido pendente por pessoa
-  v_id uuid; k uuid[] := ARRAY[]::uuid[]; g1 uuid; g2 uuid; v_te uuid; v_nl uuid;
+  v_id uuid; k uuid[] := ARRAY[]::uuid[]; g1 uuid; g2 uuid; v_te uuid; v_nl uuid; v_sb uuid;
   v_nif text := 'ZZ' || substr(upper(md5(gen_random_uuid()::text)), 1, 8);
   v_defs text[]; v_parts text[]; v_i integer; v_n integer; v_got text; v_msg text; v_old text; v_new text;
   v_rep text := ''; v_pass integer := 0; v_fail integer := 0; r record;
@@ -62,12 +62,14 @@ BEGIN
 
   INSERT INTO public.employees (company_id, name, email, department, position)
   VALUES (k[2], 'ZZ nl', 'zz-drh-nl@invalid.example', 'TVDE', 'Gestor TVDE') RETURNING id INTO v_nl;
+  INSERT INTO public.employees (company_id, name, email, department, position, manager_id)
+  VALUES (k[1], 'ZZ sub', 'zz-drh-sub@invalid.example', 'Contabilidade', 'Faturação', f[1]) RETURNING id INTO v_sb;
   INSERT INTO public.time_clock_locations (company_id, name, latitude, longitude)
   VALUES (k[2], 'ZZ B', 38.7, -9.1), (k[3], 'ZZ C', 38.7, -9.1);
 
   -- $uN / $fN / $aN / $kN = conta, ficha, pedido e empresa N; $te = o ponto do tb; $nl = ficha TVDE em B sem conta
   v_defs := ARRAY[
-    'dir: vê as fichas do departamento nas duas empresas do grupo~1~SELECT string_agg(name, '','' ORDER BY name) FROM employees~ZZ co,ZZ dir,ZZ fro,ZZ nl,ZZ ta,ZZ tb',
+    'dir: vê as fichas do departamento nas duas empresas do grupo~1~SELECT string_agg(name, '','' ORDER BY name) FROM employees~ZZ co,ZZ dir,ZZ fro,ZZ nl,ZZ sub,ZZ ta,ZZ tb',
     'dir: vê os pedidos do tb~1~SELECT count(*)::text FROM absences WHERE id = ''$a5''~1',
     'dir: não vê os da Frota, da Contabilidade nem do outro grupo~1~SELECT count(*)::text FROM absences WHERE id IN (''$a6'',''$a7'',''$a8'')~0',
     'dir: vê o nome da empresa do tb, não a do outro grupo~1~SELECT count(*)::text FROM companies WHERE id IN (''$k2'',''$k3'')~1',
@@ -83,6 +85,7 @@ BEGIN
     'dir: não muda o responsável do tb~1~WITH x AS (UPDATE employees SET manager_id = NULL, primavera_code = ''ZZ1'' WHERE id = ''$f5'' RETURNING 1) SELECT count(*)::text FROM x~42501',
     'dir: grava a ficha com a organização igual~1~WITH x AS (UPDATE employees SET department = department, position = position, is_active = is_active, phone = ''910000000'' WHERE id = ''$f5'' RETURNING 1) SELECT count(*)::text FROM x~1',
     'dir: não muda a empresa do pedido do tb~1~WITH x AS (UPDATE absences SET company_id = ''$k1'' WHERE id = ''$a5'' RETURNING 1) SELECT count(*)::text FROM x~42501',
+    'dir: não passa o pedido do tb para outra pessoa~1~WITH x AS (UPDATE absences SET employee_id = ''$f4'' WHERE id = ''$a5'' RETURNING 1) SELECT count(*)::text FROM x~42501',
     'dir: abre a pasta do atestado do tb, não a do cb~1~SELECT (''$a5'' = ANY (public.rz_led_request_folders()) AND ''$a7'' <> ALL (public.rz_led_request_folders()))::text~true',
     'dir: vê o local do ponto da empresa B, não o da C~1~SELECT count(*)::text FROM time_clock_locations WHERE company_id IN (''$k2'',''$k3'')~1',
     'dir: a lista de quem picou traz o tb e não o cb~1~SELECT count(*)::text FROM time_clock_recent_punchers(30) p WHERE p::text LIKE ''%$f5%'' OR p::text LIKE ''%$f7%''~1',
@@ -106,6 +109,7 @@ BEGIN
     'ta: não remarca as do tb~4~SELECT public.reschedule_vacation(''$a5'', ''[{"start_date":"2027-07-05","end_date":"2027-07-06","period_type":"full_day"}]''::jsonb, NULL)~P0001',
     'dir: junta uma ausência aprovada ao tb~1~WITH x AS (INSERT INTO absences (employee_id, company_id, absence_type, start_date, end_date, status) VALUES (''$f5'', ''$k2'', ''vacation'', ''2027-10-04'', ''2027-10-05'', ''approved'') RETURNING 1) SELECT count(*)::text FROM x~1',
     'dir: não junta uma ausência do tb à sua empresa~1~WITH x AS (INSERT INTO absences (employee_id, company_id, absence_type, start_date, end_date) VALUES (''$f5'', ''$k1'', ''vacation'', ''2027-11-08'', ''2027-11-09'') RETURNING 1) SELECT count(*)::text FROM x~42501',
+    'dir: continua a juntar uma ausência a quem lhe responde noutro departamento~1~WITH x AS (INSERT INTO absences (employee_id, company_id, absence_type, start_date, end_date) VALUES (''$sb'', ''$k1'', ''vacation'', ''2027-11-08'', ''2027-11-09'') RETURNING 1) SELECT count(*)::text FROM x~1',
     'dir: não junta uma ausência ao cb~1~WITH x AS (INSERT INTO absences (employee_id, company_id, absence_type, start_date, end_date, status) VALUES (''$f7'', ''$k2'', ''vacation'', ''2027-10-04'', ''2027-10-05'', ''approved'') RETURNING 1) SELECT count(*)::text FROM x~42501',
     'dir: vê o ponto do tb e não o do cb~1~SELECT count(*)::text FROM time_clock_entries WHERE company_id = ''$k2''~1',
     'dir: aprova o ponto do tb~1~SELECT time_clock_admin_review(ARRAY[''$te'']::uuid[], ''approve'', NULL)::text~1',
@@ -131,7 +135,8 @@ BEGIN
     'aviso do próprio diretor fica com o RH de hoje~0~SELECT count(*)::text FROM public.absence_notice_recipients(''$f1'')~0',
     'aviso do tc não vai para diretores de outro grupo~0~SELECT count(*)::text FROM public.absence_notice_recipients(''$f8'')~0',
     'cb, admin da empresa B: não nomeia diretores~7~WITH x AS (UPDATE employees SET position = ''Diretor TVDE'' WHERE id = ''$f5'' RETURNING 1) SELECT count(*)::text FROM x~42501',
-    'cb, admin da empresa B: continua a mudar o departamento~7~WITH x AS (UPDATE employees SET department = ''Suporte'' WHERE id = ''$f5'' RETURNING 1) SELECT count(*)::text FROM x~1'
+    'cb, admin da empresa B: continua a mudar o departamento~7~WITH x AS (UPDATE employees SET department = ''Suporte'' WHERE id = ''$f5'' RETURNING 1) SELECT count(*)::text FROM x~1',
+    'cb, admin da empresa B: continua a juntar ausências na sua empresa~7~WITH x AS (INSERT INTO absences (employee_id, company_id, absence_type, start_date, end_date) VALUES (''$f5'', ''$k2'', ''vacation'', ''2027-11-08'', ''2027-11-09'') RETURNING 1) SELECT count(*)::text FROM x~1'
   ];
 
   FOR v_i IN 1 .. array_length(v_defs, 1) LOOP
@@ -140,7 +145,7 @@ BEGIN
       v_parts[3] := replace(replace(replace(v_parts[3], '$u' || v_n, u[v_n]::text), '$f' || v_n, f[v_n]::text), '$a' || v_n, a[v_n]::text);
       IF v_n <= 3 THEN v_parts[3] := replace(v_parts[3], '$k' || v_n, k[v_n]::text); END IF;
     END LOOP;
-    v_parts[3] := replace(replace(v_parts[3], '$te', v_te::text), '$nl', v_nl::text);
+    v_parts[3] := replace(replace(replace(v_parts[3], '$te', v_te::text), '$nl', v_nl::text), '$sb', v_sb::text);
     v_n := v_parts[2]::integer;
     PERFORM set_config('request.jwt.claim.sub', coalesce(u[v_n]::text, ''), true);
     PERFORM set_config('request.jwt.claims', CASE WHEN v_n = 0 THEN '{}' ELSE

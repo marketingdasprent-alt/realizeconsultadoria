@@ -7,21 +7,16 @@ import { sectionFor } from '../../lib/sections';
 
 /**
  * Separadores no topo das páginas que juntam a parte do colaborador e a de gestão (Férias,
- * Colaboradores, Definições): só aparecem a administradores, com o que cada um pode ver.
+ * Colaboradores): só aparecem a administradores, com o que cada um pode ver.
  */
 export const SectionTabs: React.FC = () => {
   const { pathname, search } = useLocation();
   const { isAdmin } = useAdminAccess();
-  const { canView, isSuperAdmin, isLoading } = useAdminPermissions();
+  const { canView, isLoading } = useAdminPermissions();
   const current = sectionFor(pathname);
   if (!current || !isAdmin || isLoading) return null;
 
-  const tabs = current.section.tabs.filter(
-    tab =>
-      !tab.adminModule ||
-      canView(tab.adminModule) ||
-      (tab.adminModule === 'settings' && isSuperAdmin)
-  );
+  const tabs = current.section.tabs.filter(tab => !tab.adminModule || canView(tab.adminModule));
   if (tabs.length < 2) return null;
 
   return (

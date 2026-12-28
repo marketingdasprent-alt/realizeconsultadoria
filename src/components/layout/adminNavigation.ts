@@ -146,7 +146,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
 export const ADMIN_SETTINGS_ITEM: AdminNavItem = {
   href: ROUTES.ADMIN.SETTINGS,
   icon: Settings,
-  label: 'Configurações',
+  label: 'Definições',
   moduleKey: 'settings',
   tint: 'from-slate-400 to-slate-600',
 };

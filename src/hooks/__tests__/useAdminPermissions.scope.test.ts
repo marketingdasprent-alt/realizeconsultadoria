@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import { queryWrapper } from '@/test/queryWrapper';
 
 // Respostas simuladas por tabela/RPC (cada teste define as suas).
 const db: {
@@ -82,7 +83,7 @@ const row = (
 });
 
 const load = async () => {
-  const hook = renderHook(() => useAdminPermissions());
+  const hook = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
   await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
   return hook.result.current;
 };

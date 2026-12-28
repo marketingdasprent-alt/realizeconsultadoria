@@ -76,6 +76,7 @@ export const ROUTES = {
     DASHBOARD: '/colaborador',
     REQUESTS: '/colaborador/pedidos',
     TICKETS: '/colaborador/tickets',
+    SETTINGS: '/colaborador/definicoes',
     DOCUMENTS: '/colaborador/definicoes/documentos',
     NOTICES: '/colaborador/avisos',
     MORE: '/colaborador/mais',

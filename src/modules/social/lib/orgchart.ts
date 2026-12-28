@@ -17,6 +17,8 @@ const MANAGER_PATTERN =
 /** Departamentos que ficam no topo, entre a empresa e os restantes. */
 const BOARD_PATTERN = /^(dire[cç][aã]o|administra[cç][aã]o|ger[eê]ncia|board)/i;
 
+export const isBoardName = (department: string) => BOARD_PATTERN.test(department);
+
 export interface OrgDepartment {
   name: string;
   /** Por nível (direção, chefias, restantes) e depois por nome. */

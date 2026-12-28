@@ -174,7 +174,7 @@ export const CatalogCombobox = ({
           {term && !exists && !canCreate && (
             <p className="border-t px-3 py-2.5 text-[12.5px] text-muted-foreground">
               {department
-                ? 'Este departamento não está na lista de Configurações → Equipa. Escolha outro para criar uma função nova.'
+                ? 'Este departamento não está na lista de Definições → Departamentos. Escolha outro para criar uma função nova.'
                 : 'Escolha primeiro o departamento para criar uma função nova.'}
             </p>
           )}

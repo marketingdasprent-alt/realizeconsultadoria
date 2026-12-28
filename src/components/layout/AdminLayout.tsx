@@ -34,7 +34,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
   const { logout, user } = useAuth();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [collapsed, toggleCollapsed] = useSidebarCollapsed('rz.admin.sidebar.collapsed');
-  const { canView, isLoading: isLoadingPermissions, isSuperAdmin } = useAdminPermissions();
+  const { canView, isLoading: isLoadingPermissions } = useAdminPermissions();
 
   useRzTheme();
   const badges = useAdminBadges();
@@ -52,8 +52,6 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
     () => (isLoadingPermissions ? [] : visibleAdminGroups(canView, salaryBlocked)),
     [canView, isLoadingPermissions, salaryBlocked]
   );
-  const settings =
-    !isLoadingPermissions && (isSuperAdmin || canView('settings')) ? ADMIN_SETTINGS_ITEM : null;
 
   const userName = user?.email?.split('@')[0] || 'Admin';
   const userInitial = userName.charAt(0).toUpperCase();
@@ -87,7 +85,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
     <div className="min-h-screen bg-rz-aurora bg-fixed font-jakarta text-rz-ink print:bg-white">
       <AdminSidebar
         groups={groups}
-        settings={settings}
+        settings={ADMIN_SETTINGS_ITEM}
         userName={userName}
         userInitial={userInitial}
         collapsed={collapsed}
@@ -102,7 +100,7 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         groups={groups}
-        settings={settings}
+        settings={ADMIN_SETTINGS_ITEM}
         userName={userName}
         userInitial={userInitial}
         onLogout={handleLogout}
@@ -126,8 +124,10 @@ const AdminLayout = ({ children }: AdminLayoutProps) => {
         )}
         <main
           className={cn(
-            'min-h-[calc(100vh-3.5rem)] overflow-x-hidden rounded-t-[28px] bg-rz-canvas shadow-rz-panel lg:rounded-[28px] print:min-h-0 print:rounded-none print:bg-white print:shadow-none',
-            canSwitch ? 'lg:min-h-[calc(100vh-4.25rem)]' : 'lg:min-h-[calc(100vh-1.5rem)]'
+            'min-h-[var(--panel-min-h)] [--panel-min-h:calc(100vh-3.5rem)] overflow-x-hidden rounded-t-[28px] bg-rz-canvas shadow-rz-panel lg:rounded-[28px] print:min-h-0 print:rounded-none print:bg-white print:shadow-none',
+            canSwitch
+              ? 'lg:[--panel-min-h:calc(100vh-4.25rem)]'
+              : 'lg:[--panel-min-h:calc(100vh-1.5rem)]'
           )}
         >
           <div className="mx-auto max-w-[1600px] p-4 lg:p-8 print:max-w-none print:p-0">

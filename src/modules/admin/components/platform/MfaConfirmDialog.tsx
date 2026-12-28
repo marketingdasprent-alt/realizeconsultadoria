@@ -74,7 +74,7 @@ export const MfaConfirmDialog: React.FC<MfaConfirmDialogProps> = ({ open, onDone
           <p role="alert" className="text-sm text-muted-foreground">
             Esta conta ainda não tem o segundo passo. Ative-o em{' '}
             <Link
-              to="/colaborador/definicoes"
+              to="/colaborador/definicoes/seguranca"
               onClick={() => onDone(false)}
               className="font-semibold text-rz-primary underline"
             >

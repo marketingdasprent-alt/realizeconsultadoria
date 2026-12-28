@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import { queryWrapper } from '@/test/queryWrapper';
 import { useAdminPermissions } from '../useAdminPermissions';
 
 // Mock do supabase
@@ -46,7 +47,7 @@ describe('useAdminPermissions', () => {
       Promise.resolve({ data: { session: mockSession }, error: null }) as any
     );
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
     expect(result.current.isLoading).toBe(true);
   });
 
@@ -89,7 +90,7 @@ describe('useAdminPermissions', () => {
 
     vi.mocked(supabase.from).mockReturnValueOnce(mockAdminGroupQuery as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
     await waitFor(
       () => {
         expect(result.current.isLoading).toBe(false);
@@ -104,7 +105,7 @@ describe('useAdminPermissions', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -126,7 +127,12 @@ describe('useAdminPermissions', () => {
           : { data: fn === 'rz_is_super_admin' ? true : null }
       )) as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    vi.mocked(supabase.from).mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [], error: null }),
+    } as any);
+
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isSuperAdmin).toBe(true);
@@ -148,7 +154,7 @@ describe('useAdminPermissions', () => {
       in: inGroups,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -162,7 +168,7 @@ describe('useAdminPermissions', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -177,7 +183,7 @@ describe('useAdminPermissions', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -192,7 +198,7 @@ describe('useAdminPermissions', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -207,7 +213,7 @@ describe('useAdminPermissions', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -222,7 +228,7 @@ describe('useAdminPermissions', () => {
       error: null,
     } as any);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(() => {
       expect(result.current.isLoading).toBe(false);
@@ -236,7 +242,7 @@ describe('useAdminPermissions', () => {
 
     vi.mocked(supabase.auth.getSession).mockRejectedValueOnce(mockError);
 
-    const { result } = renderHook(() => useAdminPermissions());
+    const { result } = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
 
     await waitFor(
       () => {

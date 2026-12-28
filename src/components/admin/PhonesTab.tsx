@@ -52,6 +52,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import DeleteConfirmDialog from '@/components/admin/DeleteConfirmDialog';
+import { EmployeePicker } from '@/components/admin/EmployeePicker';
 import { supabase } from '@/integrations/supabase/client';
 
 interface PhoneRecord {
@@ -148,7 +149,7 @@ const PhonesTab = ({ canManage, companies, companyFilter }: PhonesTabProps) => {
   });
 
   // Fetch employees
-  const { data: employees = [] } = useQuery({
+  const { data: employees = [], isLoading: employeesLoading } = useQuery({
     queryKey: ['employees-active'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -558,11 +559,9 @@ const PhonesTab = ({ canManage, companies, companyFilter }: PhonesTabProps) => {
                 <Label htmlFor="company_id">Empresa *</Label>
                 <Select
                   value={formData.company_id}
-                  onValueChange={value =>
-                    setFormData({ ...formData, company_id: value, employee_id: '' })
-                  }
+                  onValueChange={value => setFormData({ ...formData, company_id: value })}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="company_id">
                     <SelectValue placeholder="Selecione uma empresa" />
                   </SelectTrigger>
                   <SelectContent>
@@ -577,26 +576,15 @@ const PhonesTab = ({ canManage, companies, companyFilter }: PhonesTabProps) => {
 
               <div className="space-y-2">
                 <Label htmlFor="employee_id">Colaborador (opcional)</Label>
-                <Select
-                  value={formData.employee_id || 'none'}
-                  onValueChange={value =>
-                    setFormData({ ...formData, employee_id: value === 'none' ? '' : value })
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um colaborador" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Nenhum (usar label)</SelectItem>
-                    {employees
-                      .filter(emp => !formData.company_id || emp.company_id === formData.company_id)
-                      .map(employee => (
-                        <SelectItem key={employee.id} value={employee.id}>
-                          {employee.name}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
+                <EmployeePicker
+                  id="employee_id"
+                  employees={employees}
+                  loading={employeesLoading}
+                  value={formData.employee_id}
+                  onChange={employeeId => setFormData({ ...formData, employee_id: employeeId })}
+                  placeholder="Selecione um colaborador"
+                  noneLabel="Nenhum (usar label)"
+                />
               </div>
 
               {!formData.employee_id && (

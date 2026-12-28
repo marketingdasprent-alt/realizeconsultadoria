@@ -134,7 +134,7 @@ describe('MfaConfirmDialog', () => {
     );
     expect(screen.getByRole('link', { name: 'Definições' })).toHaveAttribute(
       'href',
-      '/colaborador/definicoes'
+      '/colaborador/definicoes/seguranca'
     );
     expect(screen.queryByLabelText('Código de 6 dígitos')).not.toBeInTheDocument();
   });

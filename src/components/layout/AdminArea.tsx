@@ -1,5 +1,5 @@
 import React, { Suspense } from 'react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { PrintPreviewHost } from '@/components/admin/PrintPreviewHost';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
@@ -108,6 +108,19 @@ export const AdminSupportRoute: React.FC<{ page: React.ReactElement }> = ({ page
   const { search } = useLocation();
   if (role !== 'employee') return page;
   return <Navigate to={{ pathname: ROUTES.EMPLOYEE.TICKETS, search }} replace />;
+};
+
+/**
+ * /admin/configuracoes (com ou sem página e com o ?tab= antigo): no Workspace as Definições são as
+ * mesmas para toda a gente, em /colaborador/definicoes; a conta só de admin abre-as no painel dela.
+ */
+export const AdminSettingsRoute: React.FC<{ page: React.ReactElement }> = ({ page }) => {
+  const { role } = useAuth();
+  const { section } = useParams();
+  const { search } = useLocation();
+  if (role !== 'employee') return page;
+  const pathname = [ROUTES.EMPLOYEE.SETTINGS, section].filter(Boolean).join('/');
+  return <Navigate to={{ pathname, search }} replace />;
 };
 
 /**

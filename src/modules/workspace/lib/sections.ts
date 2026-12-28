@@ -27,13 +27,6 @@ export const SECTIONS: Section[] = [
     module: 'people',
     tabs: [{ label: 'Diretório', path: '/colaborador/pessoas' }],
   },
-  {
-    module: 'settings',
-    tabs: [
-      { label: 'A minha conta', path: '/colaborador/definicoes' },
-      { label: 'Configurações da empresa', path: ROUTES.ADMIN.SETTINGS, adminModule: 'settings' },
-    ],
-  },
 ];
 
 /** Páginas do admin que já estão dentro de uma entrada do Workspace (não se repetem na Gestão). */
@@ -44,6 +37,8 @@ export const MERGED_ADMIN_PATHS = new Set<string>([
   ROUTES.ADMIN.EMPLOYEES,
   // Os tickets têm uma só entrada no menu, «Tickets»: quem é de um departamento responde aí.
   ROUTES.ADMIN.SUPPORT,
+  // As Definições são um só sítio, com a conta de cada um e o que gere da empresa.
+  ROUTES.ADMIN.SETTINGS,
   ...SECTIONS.flatMap(section => section.tabs.filter(tab => tab.adminModule).map(tab => tab.path)),
 ]);
 

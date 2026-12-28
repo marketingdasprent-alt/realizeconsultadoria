@@ -9,7 +9,7 @@ export const SYSTEMS_KEY = ['support', 'systems'] as const;
 
 /**
  * Os sistemas de suporte (todos, também os desativados), o nome de cada um e os de uma equipa.
- * Serve o formulário de novo pedido, a fila de quem trata e as Configurações.
+ * Serve o formulário de novo pedido, a fila de quem trata e as Definições.
  */
 export const useSupportSystems = (enabled = true) => {
   // Também se usa no painel de administração, fora do Workspace.
@@ -42,7 +42,7 @@ export const useSupportSystems = (enabled = true) => {
 const errorText = (error: unknown) =>
   error instanceof Error ? error.message : 'Tente outra vez dentro de momentos.';
 
-/** Criar, mudar e apagar sistemas (Configurações → Suporte), com aviso de sucesso ou erro. */
+/** Criar, mudar e apagar sistemas (Definições → Suporte), com aviso de sucesso ou erro. */
 export const useSupportSystemActions = () => {
   const qc = useQueryClient();
   const run = useCallback(

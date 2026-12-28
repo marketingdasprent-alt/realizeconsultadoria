@@ -7,8 +7,10 @@ import {
   type CatalogKind,
   type PositionItem,
 } from '../services/catalogService';
+import { ADMIN_PEOPLE_KEY } from './useAdminPeople';
 
 const POSITIONS_KEY = ['admin', 'positions'];
+const CATALOG_STALE_MS = 60_000;
 
 const unwrap = async <T>(promise: Promise<{ data: T; error: unknown }>): Promise<T> => {
   const { data, error } = await promise;
@@ -29,14 +31,19 @@ export const useCatalog = (kind: CatalogKind) => {
   const items = useQuery({
     queryKey: key,
     queryFn: () => unwrap(catalogService.list(kind)),
-    // Sempre atual ao abrir (são listas pequenas): mudanças noutro sítio aparecem logo.
-    staleTime: 0,
+    // Mostra logo o que já tem e as mutações abaixo refrescam: mudar de página não espera pela rede.
+    staleTime: CATALOG_STALE_MS,
   });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: key });
     queryClient.invalidateQueries({ queryKey: ['admin', 'catalog-usage', kind] });
     queryClient.invalidateQueries({ queryKey: POSITIONS_KEY });
+    // O nome também muda nas fichas, e apagar uma função apaga o acesso que ela dava.
+    queryClient.invalidateQueries({ queryKey: ADMIN_PEOPLE_KEY });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'catalog-people'] });
+    queryClient.invalidateQueries({ queryKey: ['admin', 'position-admin-summary'] });
+    queryClient.invalidateQueries({ queryKey: ['org-department-leads'] });
   };
 
   const create = useMutation({
@@ -73,7 +80,7 @@ export const useCatalogUsage = (kind: CatalogKind) =>
   useQuery({
     queryKey: ['admin', 'catalog-usage', kind],
     queryFn: () => unwrap(catalogService.usage(kind)),
-    staleTime: 0,
+    staleTime: CATALOG_STALE_MS,
   });
 
 /** Funções com o departamento de cada uma: criar dentro de um departamento e mudar de departamento. */
@@ -82,7 +89,7 @@ export const usePositions = () => {
   const positions = useQuery({
     queryKey: POSITIONS_KEY,
     queryFn: () => unwrap(positionService.list()),
-    staleTime: 0,
+    staleTime: CATALOG_STALE_MS,
   });
 
   const refresh = () => {
@@ -114,10 +121,10 @@ export const usePositions = () => {
   };
 };
 
-/** Funções que dão acesso ao admin (permissões e pessoas), para Configurações → Equipa. */
+/** Funções que dão acesso ao admin (permissões e pessoas), para as Definições. */
 export const usePositionAdminSummary = () =>
   useQuery({
     queryKey: ['admin', 'position-admin-summary'],
     queryFn: () => unwrap(positionAdminService.summary()),
-    staleTime: 0,
+    staleTime: CATALOG_STALE_MS,
   });

@@ -17,6 +17,7 @@ import { GlobalErrorBoundary } from '@/components/GlobalErrorBoundary';
 import {
   AdminGate,
   AdminPageFrame,
+  AdminSettingsRoute,
   AdminEmployeesRoute,
   AdminSupportRoute,
   AdminTimeClockRoute,
@@ -41,7 +42,6 @@ const EmployeesPage = lazy(() => import('./modules/admin/pages/EmployeesPage'));
 const EmployeeFormPage = lazy(() => import('./modules/admin/pages/EmployeeFormPage'));
 const PersonRecordPage = lazy(() => import('./modules/admin/pages/PersonRecordPage'));
 const CalendarPage = lazy(() => import('./modules/admin/pages/CalendarPage'));
-const SettingsPage = lazy(() => import('./modules/admin/pages/SettingsPage'));
 const BroadcastsPage = lazy(() => import('./modules/admin/pages/BroadcastsPage'));
 const MailClientsPage = lazy(() => import('./modules/admin/pages/MailClientsPage'));
 const PrimaveraPendingPage = lazy(() => import('./modules/admin/pages/PrimaveraPendingPage'));
@@ -52,13 +52,12 @@ const LegalPage = lazy(() => import('./modules/admin/pages/LegalPage'));
 const LoginPage = lazy(() => import('./pages/auth/LoginPage'));
 const TicketsEntry = lazy(() => import('./modules/support/pages/TicketsEntry'));
 const MyDocumentsPage = lazy(() => import('./modules/documents/pages/MyDocumentsPage'));
-const PersonalDocumentsPage = lazy(() => import('./modules/documents/pages/PersonalDocumentsPage'));
 const MyTimeClockPage = lazy(() => import('./modules/timeclock/pages/MyTimeClockPage'));
 const TimeClockNfcPage = lazy(() => import('./modules/timeclock/pages/TimeClockNfcPage'));
 const TimeClockAdminPage = lazy(() => import('./modules/timeclock/pages/TimeClockAdminPage'));
 const ModuleComingSoonPage = lazy(() => import('./modules/workspace/pages/ModuleComingSoonPage'));
 const ProfilePage = lazy(() => import('./modules/workspace/pages/ProfilePage'));
-const AccountSettingsPage = lazy(() => import('./modules/workspace/pages/SettingsPage'));
+const SettingsLayout = lazy(() => import('./modules/settings/components/SettingsLayout'));
 const WebmailPage = lazy(() => import('./modules/webmail/pages/WebmailPage'));
 const TasksPage = lazy(() => import('./modules/tasks/pages/TasksPage'));
 const MyCalendarPage = lazy(() => import('./modules/calendar/pages/CalendarPage'));
@@ -180,7 +179,6 @@ const App = () => (
                           element={<Navigate to="/admin/colaboradores" replace />}
                         />
                         <Route path="/admin/financeiro" element={<FinancePage />} />
-                        <Route path="/admin/configuracoes" element={<SettingsPage />} />
                         <Route path={ROUTES.ADMIN.BROADCASTS} element={<BroadcastsPage />} />
                         <Route path={ROUTES.ADMIN.MAIL_CLIENTS} element={<MailClientsPage />} />
                         <Route
@@ -189,6 +187,17 @@ const App = () => (
                         />
                       </Route>
                     </Route>
+
+                    {/* Definições: um só sítio. No Workspace os endereços antigos do admin levam a
+                    /colaborador/definicoes; a conta só de admin abre-as no painel dela. */}
+                    <Route
+                      path="/admin/configuracoes/:section?"
+                      element={
+                        <AdminSettingsRoute
+                          page={<SettingsLayout shell="admin" base={ROUTES.ADMIN.SETTINGS} />}
+                        />
+                      }
+                    />
 
                     {/* Workspace (colaborador) */}
                     {/* O Messenger é a página inicial (briefing §2) */}
@@ -200,10 +209,6 @@ const App = () => (
                     {/* O antigo «Suporte» passou para Tickets (os avisos já enviados têm este endereço) */}
                     <Route path="/colaborador/suporte-equipa" element={<TicketsRedirect />} />
                     <Route path="/colaborador/documentos" element={<MyDocumentsPage />} />
-                    <Route
-                      path="/colaborador/definicoes/documentos"
-                      element={<PersonalDocumentsPage />}
-                    />
                     <Route path="/colaborador/ponto" element={<MyTimeClockPage />} />
                     {/* Fase 2: Feed (com os avisos dos RH), colegas e apreciações */}
                     <Route path="/colaborador/feed" element={<FeedPage />} />
@@ -233,7 +238,10 @@ const App = () => (
                     <Route path="/colaborador/calendario" element={<MyCalendarPage />} />
                     <Route path="/colaborador/organograma" element={<OrgChartPage />} />
                     <Route path="/colaborador/ai" element={<AiPage />} />
-                    <Route path="/colaborador/definicoes" element={<AccountSettingsPage />} />
+                    <Route
+                      path="/colaborador/definicoes/:section?"
+                      element={<SettingsLayout shell="employee" base={ROUTES.EMPLOYEE.SETTINGS} />}
+                    />
                     {/* O antigo "Mais" passou para o Menu (telemóvel) e para as Definições */}
                     <Route
                       path="/colaborador/mais"

@@ -10,7 +10,7 @@ import {
   type World,
 } from './support/ticketsWorld';
 
-// Definições → Departamentos de Suporte → Membros: ver quem está, adicionar e remover.
+// Definições → Suporte → Quem responde: ver quem está, adicionar e remover.
 
 test.describe('Suporte: membros de um departamento', () => {
   let world: World;
@@ -19,12 +19,11 @@ test.describe('Suporte: membros de um departamento', () => {
     world = newWorld('admin');
     await startSupportMocks(page, world);
     await loginAs(page, 'admin');
-    await page.goto('/admin/configuracoes');
-    await page.getByRole('tab', { name: 'Suporte' }).click();
+    await page.goto('/admin/configuracoes/suporte');
   });
 
   test('departamento vazio: sugere quem o tem na ficha, adiciona e remove', async ({ page }) => {
-    await page.getByRole('button', { name: 'Membros de Recursos Humanos' }).click();
+    await page.getByRole('button', { name: 'Escolher quem responde em Recursos Humanos' }).click();
     await expect(page.getByText('Recursos Humanos ainda não tem membros')).toBeVisible();
     await expect(page.getByRole('list', { name: 'Sugestões' })).toBeVisible();
     await shot(page, 'membros-vazio');
@@ -52,7 +51,7 @@ test.describe('Suporte: membros de um departamento', () => {
   });
 
   test('quem entra pela ficha aparece e também se pode remover', async ({ page }) => {
-    await page.getByRole('button', { name: 'Membros de Financeiro' }).click();
+    await page.getByRole('button', { name: 'Escolher quem responde em Financeiro' }).click();
     const list = page.getByRole('list', { name: 'Membros de Financeiro' });
     await expect(list.getByText('Rui Matos')).toBeVisible();
     await expect(list.getByText(/entra pela ficha: Financeiro/)).toBeVisible();

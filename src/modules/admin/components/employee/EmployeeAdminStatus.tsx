@@ -19,7 +19,7 @@ interface EmployeeAdminStatusProps {
   };
 }
 
-const LINK = `${ROUTES.ADMIN.SETTINGS}?tab=equipa`;
+const LINK = `${ROUTES.ADMIN.SETTINGS}/funcoes`;
 
 /** Linha de estado com ícone, título e explicação. */
 const StatusRow = ({
@@ -132,9 +132,9 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
     <p className="px-1 text-[12.5px] text-rz-muted">
       As permissões de cada função definem-se em{' '}
       <Link to={LINK} className="font-semibold text-rz-primary">
-        Configurações → Equipa
+        Definições → Funções
       </Link>
-      , no botão Permissões da função.
+      , escolhendo a função.
     </p>
   );
 
@@ -164,7 +164,7 @@ export const EmployeeAdminStatus: React.FC<EmployeeAdminStatusProps> = ({ employ
     : !employee.position?.trim()
       ? 'A ficha não tem função. Escolha-a acima.'
       : !position
-        ? `A função «${employee.position}» não está na lista de Configurações → Equipa.`
+        ? `A função «${employee.position}» não está na lista de Definições → Funções.`
         : !adminEnabled
           ? `A função ${position.name} não tem a permissão de admin ligada.`
           : `A função ${position.name} não tem permissões.`;

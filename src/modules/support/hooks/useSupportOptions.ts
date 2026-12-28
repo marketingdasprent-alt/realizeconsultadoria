@@ -3,7 +3,7 @@ import { supportService } from '../services/supportService';
 
 export const SUPPORT_OPTIONS_KEY = ['support', 'options'] as const;
 
-/** Equipas e assuntos ativos (novo pedido e Configurações → Suporte): uma consulta só. */
+/** Equipas e assuntos ativos (novo pedido e Definições → Suporte): uma consulta só. */
 export const useSupportOptions = (enabled = true) =>
   useQuery({
     queryKey: SUPPORT_OPTIONS_KEY,

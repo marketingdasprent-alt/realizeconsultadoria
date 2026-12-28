@@ -20,11 +20,10 @@ import AbsencesPage from '@/modules/absences/pages/AbsencesPage';
 import MyTimeClockPage from '@/modules/timeclock/pages/MyTimeClockPage';
 import SupportPage from '@/modules/support/pages/SupportPage';
 import MyDocumentsPage from '@/modules/documents/pages/MyDocumentsPage';
-import PersonalDocumentsPage from '@/modules/documents/pages/PersonalDocumentsPage';
 import PeoplePage from '@/modules/social/pages/PeoplePage';
 import ModuleComingSoonPage from '../pages/ModuleComingSoonPage';
 import ProfilePage from '../pages/ProfilePage';
-import SettingsPage from '../pages/SettingsPage';
+import SettingsLayout from '@/modules/settings/components/SettingsLayout';
 import WebmailPage from '@/modules/webmail/pages/WebmailPage';
 import TasksPage from '@/modules/tasks/pages/TasksPage';
 import CalendarPage from '@/modules/calendar/pages/CalendarPage';
@@ -102,8 +101,10 @@ const WorkspacePreview: React.FC = () => (
           <Route path="ponto" element={<MyTimeClockPage />} />
           <Route path="tickets" element={<SupportPage />} />
           <Route path="documentos" element={<MyDocumentsPage />} />
-          <Route path="definicoes/documentos" element={<PersonalDocumentsPage />} />
-          <Route path="definicoes" element={<SettingsPage />} />
+          <Route
+            path="definicoes/:section?"
+            element={<SettingsLayout shell="employee" base={`${BASE_PATH}/definicoes`} />}
+          />
           <Route path="email" element={<WebmailPage />} />
           <Route path="tarefas" element={<TasksPage />} />
           <Route path="calendario" element={<CalendarPage />} />

@@ -111,10 +111,10 @@ export const EmployeeWorkFields = ({
     <p className="-mt-2 text-xs text-rz-muted md:col-span-2">
       As listas de funções e departamentos gerem-se em{' '}
       <Link
-        to={`${ROUTES.ADMIN.SETTINGS}?tab=equipa`}
+        to={`${ROUTES.ADMIN.SETTINGS}/funcoes`}
         className="font-semibold text-rz-primary hover:underline"
       >
-        Configurações → Equipa
+        Definições → Funções
       </Link>
       .
     </p>

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
+import { queryWrapper } from '@/test/queryWrapper';
 
 type Res = { data: unknown; error: unknown };
 const st: {
@@ -49,7 +50,7 @@ vi.mock('@/integrations/supabase/client', () => ({
 import { useAdminPermissions } from '../useAdminPermissions';
 
 const load = async () => {
-  const hook = renderHook(() => useAdminPermissions());
+  const hook = renderHook(() => useAdminPermissions(), { wrapper: queryWrapper() });
   await waitFor(() => expect(hook.result.current.isLoading).toBe(false));
   return hook.result.current;
 };

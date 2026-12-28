@@ -36,11 +36,13 @@ export const scheduleProblem = (s: WorkSchedule): string | null => {
 
 export const scheduleService = {
   get: async (userId: string): Promise<WorkSchedule | null> => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('work_schedules')
       .select('days, start_time, end_time, lunch_start, lunch_end')
       .eq('user_id', userId)
       .maybeSingle();
+    // Uma falha não pode parecer «sem horário»: guardar por cima apagava o verdadeiro.
+    if (error) throw error;
     if (!data) return null;
     return {
       days: data.days ?? [],

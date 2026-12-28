@@ -17,7 +17,7 @@ const SupportTicketsPage: React.FC = () => {
     return (
       <AdminPageHeader
         title="Tickets"
-        description="Não faz parte de nenhum departamento de suporte. Adicione-se como membro em Configurações para ver e responder aos tickets desse departamento."
+        description="Não faz parte de nenhum departamento de suporte. Adicione-se como membro em Definições para ver e responder aos tickets desse departamento."
       />
     );
   return (

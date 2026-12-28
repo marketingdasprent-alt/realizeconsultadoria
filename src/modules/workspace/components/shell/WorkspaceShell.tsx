@@ -1,4 +1,5 @@
 import React, { Suspense } from 'react';
+import { useLocation } from 'react-router-dom';
 import { lazyRetry as lazy } from '@/lib/lazy-retry';
 import { WorkspaceContext, type WorkspaceContextValue } from '../../context/workspaceContext';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
@@ -15,6 +16,7 @@ import { WorkspaceTabsProvider } from './WorkspaceTabsProvider';
 // Ficheiros abertos dos Documentos (cada um na sua aba); carrega à parte da estrutura.
 const OpenFilesHost = lazy(() => import('@/modules/documents/components/company/OpenFilesHost'));
 import { WorkspaceTopBar } from './WorkspaceTopBar';
+import { isSettingsPath } from '@/modules/settings/lib/nav';
 import { isReaderWindow } from '@/modules/webmail/lib/readerWindow';
 
 interface WorkspaceShellProps {
@@ -30,6 +32,8 @@ interface WorkspaceShellProps {
 export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({ value, children }) => {
   const isDesktop = useMediaQuery('(min-width: 1024px)');
   const [collapsed, toggleCollapsed] = useSidebarCollapsed();
+  // As Definições têm o seu próprio menu ao lado: o da app fica recolhido.
+  const inSettings = isSettingsPath(useLocation().pathname);
 
   useRzTheme();
 
@@ -51,8 +55,8 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({ value, children 
         <div className="fixed inset-0 flex bg-rz-aurora font-jakarta text-rz-ink">
           <WorkspaceSidebar
             basePath={value.basePath}
-            collapsed={!isDesktop || collapsed}
-            canToggle={isDesktop}
+            collapsed={!isDesktop || collapsed || inSettings}
+            canToggle={isDesktop && !inSettings}
             onToggle={toggleCollapsed}
           />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -63,7 +67,7 @@ export const WorkspaceShell: React.FC<WorkspaceShellProps> = ({ value, children 
               <NewMailPopup />
               {/* Abas como no Chrome (no telemóvel há a barra inferior). */}
               {isDesktop && <WorkspaceTabs />}
-              {/* Férias, Colaboradores, Tickets, Definições: separadores de gestão para admins */}
+              {/* Férias, Colaboradores, Tickets: separadores de gestão para admins */}
               <SectionTabs />
               <div className="relative min-h-0 flex-1">
                 {children}

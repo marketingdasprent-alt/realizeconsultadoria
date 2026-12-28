@@ -42,6 +42,29 @@ test.describe('Tickets (membro do departamento)', () => {
     await shot(page, 'tickets-membro-lista');
   });
 
+  test('ordena pelo último pedido e guarda a ordem escolhida', async ({ page }) => {
+    const days = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    Object.assign(ticketById(world, T.salario), { created_at: days(6) });
+    Object.assign(ticketById(world, T.declaracao), { created_at: days(9) });
+    await page.reload();
+    const rows = page.getByRole('region', { name: 'Comigo' }).getByRole('listitem');
+    // O último pedido fica em cima, mesmo com o outro à espera de resposta
+    await expect(rows.first()).toContainText('Dúvidas sobre ordenado');
+    await expect(rows.last()).toContainText('Pedido de declaração');
+    await shot(page, 'tickets-ordem-recentes');
+
+    const order = page.getByRole('combobox', { name: 'Ordenar por' });
+    await expect(order).toHaveText('Mais recentes');
+    await order.click();
+    await shot(page, 'tickets-ordem-menu');
+    await page.getByRole('option', { name: 'Mais antigos' }).click();
+    await expect(rows.first()).toContainText('Pedido de declaração');
+
+    await page.reload();
+    await expect(order).toHaveText('Mais antigos');
+    await expect(rows.first()).toContainText('Pedido de declaração');
+  });
+
   test('o menu tem uma só entrada e a antiga «Suporte» leva ao mesmo sítio', async ({ page }) => {
     const menu = page.getByRole('complementary', { name: 'Menu principal' });
     await expect(menu.getByRole('link', { name: 'Suporte', exact: true })).toHaveCount(0);

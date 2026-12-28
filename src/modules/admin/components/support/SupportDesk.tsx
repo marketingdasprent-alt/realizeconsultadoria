@@ -20,8 +20,10 @@ import {
   useSupportRealtime,
 } from '../../hooks/useSupportConversation';
 import {
+  DEFAULT_SORT,
   deskSummary,
   filterTickets,
+  isTicketSort,
   ticketActivity,
   teamGroups,
   ticketCompanies,
@@ -30,6 +32,7 @@ import {
   ticketPrintHtml,
   workloadByAssignee,
   type QueueFilter,
+  type TicketSort,
 } from '../../lib/supportTickets';
 import { supportAdminService } from '../../services/supportAdminService';
 import { SupportFilters } from './SupportFilters';
@@ -38,6 +41,18 @@ import { SupportListMessage } from './SupportListMessage';
 import { INBOX_SECTIONS, QUEUES, type MainQueue } from './supportQueues';
 import { SupportTicketDetail } from './SupportTicketDetail';
 import { SupportTicketList } from './SupportTicketList';
+
+const SORT_KEY = 'rz-support-sort';
+
+/** A ordem escolhida fica guardada neste browser. */
+const savedSort = (): TicketSort => {
+  try {
+    const saved = window.localStorage.getItem(SORT_KEY);
+    return isTicketSort(saved) ? saved : DEFAULT_SORT;
+  } catch {
+    return DEFAULT_SORT;
+  }
+};
 
 interface SupportDeskProps {
   /** Os tickets dos departamentos desta pessoa (os de colegas não aparecem na lista). */
@@ -83,6 +98,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
   // Para quem desenvolve: só os tickets de uma empresa e/ou de um sistema (ex.: WeGest).
   const [companyId, setCompanyId] = useState('all');
   const [systemId, setSystemId] = useState('all');
+  const [sort, setSort] = useState<TicketSort>(savedSort);
   const supportSystems = useSupportSystems();
   const [busy, setBusy] = useState(false);
 
@@ -154,9 +170,18 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     // O sistema escolhido pode não ser da nova equipa.
     setSystemId('all');
   };
+  const changeSort = (value: TicketSort) => {
+    setSort(value);
+    listRef.current?.scrollTo?.({ top: 0 });
+    try {
+      window.localStorage.setItem(SORT_KEY, value);
+    } catch {
+      // Sem armazenamento (modo privado): a ordem vale só até sair da página.
+    }
+  };
   const visible = useMemo(
-    () => filterTickets(tickets, { ...filters, queue }, activityOf),
-    [tickets, filters, queue, activityOf]
+    () => filterTickets(tickets, { ...filters, queue, sort }, activityOf),
+    [tickets, filters, queue, sort, activityOf]
   );
   const counts = useMemo(
     () =>
@@ -298,6 +323,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     systemName: supportSystems.nameOf,
     people,
     myIds,
+    showRequestDate: sort !== 'urgency',
   };
 
   return (
@@ -340,6 +366,8 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
             systemId={system}
             onSystem={setSystemId}
             systems={systemOptions}
+            sort={sort}
+            onSort={changeSort}
           />
           <div
             ref={listRef}

@@ -182,8 +182,23 @@ export const ticketOwner = (
   return team.length > 0 && !team.includes(assignee) ? 'left' : 'colleague';
 };
 
+/** Ordem da lista: pela data do pedido ou, em 'urgency', o que espera resposta há mais tempo. */
+export type TicketSort = 'newest' | 'oldest' | 'urgency';
+
+export const DEFAULT_SORT: TicketSort = 'newest';
+
+export const SORT_OPTIONS: { value: TicketSort; label: string }[] = [
+  { value: 'newest', label: 'Mais recentes' },
+  { value: 'oldest', label: 'Mais antigos' },
+  { value: 'urgency', label: 'Mais urgentes' },
+];
+
+export const isTicketSort = (value: string | null): value is TicketSort =>
+  SORT_OPTIONS.some(option => option.value === value);
+
 export interface TicketFilters {
   queue: QueueFilter;
+  sort?: TicketSort;
   search: string;
   priority: string;
   departmentId: string;
@@ -215,6 +230,27 @@ export const ticketCompanies = (tickets: SupportTicket[]): { id: string; name: s
 const inQueue = (queue: QueueFilter, ticket: SupportTicket, owner: TicketOwner): boolean =>
   queue === 'all' || (owner !== 'colleague' && isDone(ticket.status) === (queue === 'done'));
 
+const requestedAt = (ticket: SupportTicket): number => new Date(ticket.created_at).getTime();
+
+const compareTickets = (
+  sort: TicketSort,
+  activityOf: (ticket: SupportTicket) => TicketActivity
+): ((a: SupportTicket, b: SupportTicket) => number) => {
+  if (sort === 'newest') return (a, b) => requestedAt(b) - requestedAt(a);
+  if (sort === 'oldest') return (a, b) => requestedAt(a) - requestedAt(b);
+  // À espera primeiro (os mais antigos no topo), depois a atividade mais recente.
+  return (a, b) => {
+    const x = activityOf(a);
+    const y = activityOf(b);
+    if (x.awaiting !== y.awaiting) return x.awaiting ? -1 : 1;
+    if (x.awaiting) {
+      const urgency = (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9);
+      return urgency || y.waitingDays - x.waitingDays;
+    }
+    return y.lastActivityAt.localeCompare(x.lastActivityAt);
+  };
+};
+
 export const filterTickets = (
   tickets: SupportTicket[],
   filters: TicketFilters,
@@ -238,17 +274,7 @@ export const filterTickets = (
         ticket.companies?.name
       );
     })
-    // À espera primeiro (os mais antigos no topo), depois a atividade mais recente.
-    .sort((a, b) => {
-      const x = activityOf(a);
-      const y = activityOf(b);
-      if (x.awaiting !== y.awaiting) return x.awaiting ? -1 : 1;
-      if (x.awaiting) {
-        const urgency = (PRIORITY_ORDER[a.priority] ?? 9) - (PRIORITY_ORDER[b.priority] ?? 9);
-        return urgency || y.waitingDays - x.waitingDays;
-      }
-      return y.lastActivityAt.localeCompare(x.lastActivityAt);
-    });
+    .sort(compareTickets(filters.sort ?? DEFAULT_SORT, activityOf));
 
 export const escapeHtml = (text: string | null | undefined): string =>
   (text ?? '')

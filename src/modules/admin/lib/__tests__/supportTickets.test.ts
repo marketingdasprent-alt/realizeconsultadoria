@@ -21,6 +21,7 @@ import {
   type QueueFilter,
   type ReplyMark,
   type TicketEventRow,
+  type TicketSort,
 } from '../supportTickets';
 
 const now = new Date('2026-10-23T12:00:00Z').getTime();
@@ -96,8 +97,23 @@ describe('filterTickets', () => {
     ownerOf: () => 'free' as const,
   };
 
-  it('awaiting first, by priority then oldest', () => {
-    expect(filterTickets(tickets, base, activityOf).map(t => t.id)).toEqual(['b', 'c', 'a']);
+  it('mais urgentes: à espera primeiro, por prioridade e depois os mais antigos', () => {
+    expect(filterTickets(tickets, { ...base, sort: 'urgency' }, activityOf).map(t => t.id)).toEqual(
+      ['b', 'c', 'a']
+    );
+  });
+
+  it('ordena pela data do pedido, mais recentes primeiro por omissão', () => {
+    const dated = [
+      ticket({ id: 'meio', priority: 'urgent', created_at: '2026-10-05T09:00:00Z' }),
+      ticket({ id: 'velho', created_at: '2026-09-01T09:00:00Z' }),
+      ticket({ id: 'novo', priority: 'low', created_at: '2026-10-20T09:00:00Z' }),
+    ];
+    const ids = (sort?: TicketSort) =>
+      filterTickets(dated, { ...base, sort }, activityOf).map(t => t.id);
+    expect(ids()).toEqual(['novo', 'meio', 'velho']);
+    expect(ids('newest')).toEqual(['novo', 'meio', 'velho']);
+    expect(ids('oldest')).toEqual(['velho', 'meio', 'novo']);
   });
 
   it('filters by queue and searches without accents', () => {

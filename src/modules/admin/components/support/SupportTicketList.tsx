@@ -26,6 +26,8 @@ interface SupportTicketListProps {
   myIds: readonly string[];
   /** Marca os que não têm responsável (desnecessário quando a lista já está separada por isso). */
   markUnassigned?: boolean;
+  /** Mostra há quanto tempo foi pedido (a ordem da lista) em vez da última mensagem. */
+  showRequestDate?: boolean;
 }
 
 const PRIORITY_CHIP: Record<string, string> = {
@@ -44,6 +46,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   people,
   myIds,
   markUnassigned = false,
+  showRequestDate = false,
 }) => {
   return (
     <ul className="space-y-1 p-2">
@@ -61,6 +64,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
           ticket.requester_name ??
           ticket.requester_email ??
           'Colaborador';
+        const shownAt = showRequestDate ? ticket.created_at : activity.lastActivityAt;
         const isLate = activity.awaiting && activity.waitingDays >= 7;
         return (
           <li key={ticket.id}>
@@ -91,13 +95,14 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                     {requester}
                   </p>
                   <time
-                    dateTime={activity.lastActivityAt}
+                    dateTime={shownAt}
                     className={cn(
                       'shrink-0 text-[11.5px]',
-                      isLate ? 'font-semibold text-red-700' : 'text-rz-muted'
+                      isLate && !showRequestDate ? 'font-semibold text-red-700' : 'text-rz-muted'
                     )}
                   >
-                    {formatDistanceToNowStrict(new Date(activity.lastActivityAt), {
+                    {showRequestDate && 'Pedido '}
+                    {formatDistanceToNowStrict(new Date(shownAt), {
                       locale: pt,
                       addSuffix: true,
                     })}
@@ -130,6 +135,11 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                   >
                     {turnText(activity, { isMine })}
                   </span>
+                  {showRequestDate && isLate && (
+                    <span className="font-semibold text-red-700">
+                      há {activity.waitingDays} dias
+                    </span>
+                  )}
                   {!done && PRIORITY_CHIP[ticket.priority] && (
                     <span
                       className={cn(

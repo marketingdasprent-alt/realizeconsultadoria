@@ -120,6 +120,29 @@ describe('SupportDesk: os meus tickets e os que ninguém tem', () => {
     team.members = [];
     assign.mockClear();
     toast.mockClear();
+    window.localStorage.clear();
+  });
+
+  it('ordena pelo último pedido e ignora uma ordem guardada que não existe', () => {
+    window.localStorage.setItem('rz-support-sort', 'inventada');
+    renderDesk([
+      ticket('velho', { created_at: '2026-10-01T09:00:00Z' }),
+      ticket('novo', { created_at: '2026-10-12T09:00:00Z' }),
+    ]);
+    const order = screen.getAllByText(/^Assunto/).map(el => el.textContent);
+    expect(order).toEqual(['Assunto novo', 'Assunto velho']);
+    expect(screen.getAllByText(/^Pedido há/)).toHaveLength(2);
+  });
+
+  it('respeita a ordem guardada: em mais urgentes mostra a última mensagem', () => {
+    window.localStorage.setItem('rz-support-sort', 'urgency');
+    renderDesk([
+      ticket('baixo', { priority: 'low', created_at: '2026-10-12T09:00:00Z' }),
+      ticket('urgente', { priority: 'urgent', created_at: '2026-10-01T09:00:00Z' }),
+    ]);
+    const order = screen.getAllByText(/^Assunto/).map(el => el.textContent);
+    expect(order).toEqual(['Assunto urgente', 'Assunto baixo']);
+    expect(screen.queryByText(/^Pedido há/)).toBeNull();
   });
 
   it('o número da fila, o resumo e a lista dizem o mesmo', () => {

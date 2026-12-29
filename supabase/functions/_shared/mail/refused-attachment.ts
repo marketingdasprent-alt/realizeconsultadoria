@@ -15,7 +15,7 @@ export const refusedAttachmentName = (error: unknown): string | null => {
   // Só uma recusa definitiva (5xx) garante que nada foi aceite
   if (typeof e.responseCode !== 'number' || e.responseCode < 500) return null;
   const name = REFUSED_FILE.exec(String(e.response ?? e.message ?? ''))?.[1];
-  return name ? name.replace(/\s+/g, ' ').slice(0, 120) : null;
+  return name ? name.replace(/\s+/g, ' ') : null;
 };
 
 const EML = /\.eml$/i;

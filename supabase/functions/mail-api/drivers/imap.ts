@@ -261,7 +261,7 @@ const smtpFailure = (error: unknown): MailError => {
   if (refusedFile)
     return mailError(
       'smtp_failed',
-      `O servidor de envio não aceita o anexo "${refusedFile}" por ser desse tipo de ficheiro. Retire esse anexo e envie outra vez.`
+      `O servidor de envio não aceita o anexo "${refusedFile.slice(0, 120)}" por ser desse tipo de ficheiro. Retire esse anexo e envie outra vez.`
     );
   // 552 / "size": o servidor de envio (ou o de quem recebe) não aceita um email tão grande
   if (

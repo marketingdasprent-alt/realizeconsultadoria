@@ -97,6 +97,13 @@ describe('anexo recusado pelo servidor de envio', () => {
     expect(fake.append.mock.calls[0][1]).toBe(sentRaws[1]);
   });
 
+  it('assunto comprido no nome do email anexado: também segue em .zip', async () => {
+    refuse(/\.eml$/);
+    await send([{ ...eml, filename: `${'a'.repeat(150)}.eml` }]);
+    expect(sentRaws).toHaveLength(2);
+    expect(sentRaws[1]).toContain('.zip"');
+  });
+
   it('servidor que aceita .eml: o anexo vai como sempre', async () => {
     refuse(/\.exe$/);
     await send([eml]);

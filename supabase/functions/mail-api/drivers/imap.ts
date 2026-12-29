@@ -62,6 +62,7 @@ import {
 } from '../../_shared/mail/imap-light.ts';
 import { errorMessage } from '../../_shared/mail-server/http.ts';
 import { isImapAuthFailure } from '../../_shared/mail/imap-auth.ts';
+import { refusedAttachmentName, zipAttachedEmails } from '../../_shared/mail/refused-attachment.ts';
 
 // ---------------------------------------------------------------- tipos mínimos dos pacotes
 
@@ -255,6 +256,12 @@ const smtpFailure = (error: unknown): MailError => {
     return mailError(
       'smtp_failed',
       `A ligação ao servidor de envio caiu a meio (${code}). O email pode ter sido enviado: veja os Enviados antes de o enviar outra vez.`
+    );
+  const refusedFile = refusedAttachmentName(error);
+  if (refusedFile)
+    return mailError(
+      'smtp_failed',
+      `O servidor de envio não aceita o anexo "${refusedFile.slice(0, 120)}" por ser desse tipo de ficheiro. Retire esse anexo e envie outra vez.`
     );
   // 552 / "size": o servidor de envio (ou o de quem recebe) não aceita um email tão grande
   if (
@@ -931,7 +938,7 @@ export const createImapDriver = (
         }
       }
 
-      const base = {
+      let base = {
         from: { name: cfg.displayName, email: cfg.email },
         to: params.to,
         cc: params.cc,
@@ -972,13 +979,28 @@ export const createImapDriver = (
       try {
         // No máximo 3 ligações em simultâneo ao mesmo servidor e, se a ligação falhar, mais uma
         // tentativa passado um instante (o alojamento partilhado recusa por vezes).
-        await withOpenSlot(`smtp:${cfg.smtpHost}`, async () => {
+        const deliver = async () => {
           try {
             await transport.sendMail(mailToSend);
           } catch (error) {
             if (!isConnectPhase(error)) throw error;
             await new Promise(resolve => setTimeout(resolve, 1200));
             await transport.sendMail(mailToSend);
+          }
+        };
+        await withOpenSlot(`smtp:${cfg.smtpHost}`, async () => {
+          try {
+            await deliver();
+          } catch (error) {
+            // Email anexado (.eml) recusado: o servidor não aceitou nada, por isso repetir com
+            // ele dentro de um .zip não duplica o envio
+            const refusedName = refusedAttachmentName(error);
+            const zipped = refusedName && zipAttachedEmails(base.attachments, refusedName);
+            if (!zipped) throw error;
+            console.warn('mail-api smtp: email anexado recusado, segue em .zip');
+            base = { ...base, attachments: zipped };
+            mailToSend.raw = buildRawMessage({ ...base, includeBcc: false });
+            await deliver();
           }
         });
       } catch (error) {

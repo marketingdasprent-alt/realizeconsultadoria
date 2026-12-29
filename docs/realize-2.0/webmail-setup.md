@@ -128,6 +128,7 @@ chega do browser sem JWT; o `POST` valida o JWT dentro da função).
 ```bash
 supabase functions deploy mail-oauth --project-ref jvvnsoasylusbmxfotci
 supabase functions deploy mail-api --project-ref jvvnsoasylusbmxfotci
+supabase functions deploy mail-jobs --project-ref jvvnsoasylusbmxfotci # mesmo código, tarefas automáticas
 ```
 
 Verificação rápida:

@@ -403,7 +403,7 @@ const MIME_TYPE = /^[A-Za-z0-9!#$&^_.+-]+\/[A-Za-z0-9!#$&^_.+-]+$/;
 const safeMime = (mime: string): string =>
   MIME_TYPE.test(mime.trim()) ? mime.trim().toLowerCase() : 'application/octet-stream';
 
-const safeFilename = (name: string): string =>
+export const safeFilename = (name: string): string =>
   sanitizeHeaderText(name)
     .replace(/["\\/]/g, '_')
     .slice(0, 200) || 'anexo';

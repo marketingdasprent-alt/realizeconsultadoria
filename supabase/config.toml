@@ -71,6 +71,11 @@ verify_jwt = false
 [functions.mail-api]
 verify_jwt = false
 
+# Mesmo código da mail-api: tarefas automáticas (fila de envio, novos emails). Publicar sempre as duas.
+[functions.mail-jobs]
+verify_jwt = false
+entrypoint = "./functions/mail-api/index.ts"
+
 [functions.ai-chat]
 verify_jwt = false
 

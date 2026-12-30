@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Headset, Loader2, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { ModuleIcon } from '@/modules/workspace/components/ModuleIcon';
 import { getModule } from '@/modules/workspace/lib/navigation';
 import { TicketListItem } from '../components/TicketListItem';
@@ -18,8 +17,6 @@ import { countTickets, filterTickets, TICKET_FILTERS, type TicketFilter } from '
  */
 const SupportPage: React.FC = () => {
   const { tickets, attachments, isLoading } = useMyTickets();
-  // Realize Mail (clientes de fora): o suporte é a equipa da Realize, não os RH
-  const { mailOnly } = useWorkspace();
   const [params, setParams] = useSearchParams();
   const [filter, setFilter] = useState<TicketFilter>('all');
   const [isNewOpen, setIsNewOpen] = useState(false);
@@ -127,9 +124,7 @@ const SupportPage: React.FC = () => {
             <span className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-gradient-to-br from-cyan-100 to-violet-100">
               <Headset className="h-9 w-9 text-rz-primary" />
             </span>
-            <h2 className="mt-5 text-xl font-extrabold">
-              {mailOnly ? 'Precisa de ajuda?' : 'Precisa de ajuda dos RH?'}
-            </h2>
+            <h2 className="mt-5 text-xl font-extrabold">Precisa de ajuda?</h2>
             <p className="mt-1.5 max-w-sm text-sm text-rz-muted">
               Escolha um ticket para ver a conversa, ou abra um novo pedido.
             </p>

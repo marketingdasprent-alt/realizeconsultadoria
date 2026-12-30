@@ -9,16 +9,17 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 
 export const ABSENCE_TYPE_STYLES: Record<string, { icon: LucideIcon; tint: string }> = {
-  vacation: { icon: Palmtree, tint: 'from-lime-400 to-green-600' },
-  sick_leave: { icon: HeartPulse, tint: 'from-rose-400 to-red-500' },
-  appointment: { icon: Stethoscope, tint: 'from-sky-400 to-blue-600' },
-  personal_leave: { icon: UserRound, tint: 'from-violet-500 to-indigo-600' },
-  maternity: { icon: Baby, tint: 'from-pink-400 to-rose-500' },
-  paternity: { icon: Baby, tint: 'from-cyan-400 to-sky-600' },
-  training: { icon: GraduationCap, tint: 'from-amber-400 to-orange-500' },
-  other: { icon: CircleEllipsis, tint: 'from-slate-400 to-slate-600' },
+  vacation: { icon: Palmtree, tint: TINTS.lime },
+  sick_leave: { icon: HeartPulse, tint: TINTS.red },
+  appointment: { icon: Stethoscope, tint: TINTS.blue },
+  personal_leave: { icon: UserRound, tint: TINTS.violet },
+  maternity: { icon: Baby, tint: TINTS.pink },
+  paternity: { icon: Baby, tint: TINTS.cyan },
+  training: { icon: GraduationCap, tint: TINTS.amber },
+  other: { icon: CircleEllipsis, tint: TINTS.slate },
 };
 
 export const absenceTypeStyle = (type: string) =>

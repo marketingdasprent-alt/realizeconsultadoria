@@ -13,20 +13,21 @@ import {
   Palmtree,
   Sparkles,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { ModuleIcon } from '@/modules/workspace/components/ModuleIcon';
 import type { NotificationRow } from '../services/notificationService';
 
 const KINDS: Record<string, { icon: typeof Bell; tint: string }> = {
-  appreciation: { icon: Award, tint: 'from-pink-400 to-rose-500' },
-  feed_comment: { icon: MessageCircle, tint: 'from-orange-400 to-rose-500' },
-  absence: { icon: Palmtree, tint: 'from-lime-400 to-green-600' },
-  ticket: { icon: LifeBuoy, tint: 'from-cyan-400 to-sky-600' },
-  document: { icon: FolderOpen, tint: 'from-amber-400 to-orange-500' },
-  assistant: { icon: Sparkles, tint: 'from-violet-500 via-fuchsia-500 to-amber-400' },
-  mail: { icon: Mail, tint: 'from-sky-400 to-blue-600' },
-  mention: { icon: AtSign, tint: 'from-violet-500 to-fuchsia-500' },
-  birthday: { icon: Cake, tint: 'from-pink-400 to-fuchsia-500' },
+  appreciation: { icon: Award, tint: TINTS.pink },
+  feed_comment: { icon: MessageCircle, tint: TINTS.orange },
+  absence: { icon: Palmtree, tint: TINTS.lime },
+  ticket: { icon: LifeBuoy, tint: TINTS.cyan },
+  document: { icon: FolderOpen, tint: TINTS.rust },
+  assistant: { icon: Sparkles, tint: TINTS.ai },
+  mail: { icon: Mail, tint: TINTS.blue },
+  mention: { icon: AtSign, tint: TINTS.violet },
+  birthday: { icon: Cake, tint: TINTS.pink },
 };
 
 interface NotificationItemProps {
@@ -36,7 +37,7 @@ interface NotificationItemProps {
 
 /** Uma notificação: ícone do tipo, título, detalhe, há quanto tempo e ponto se por ler. */
 export const NotificationItem: React.FC<NotificationItemProps> = ({ item, onOpen }) => {
-  const kind = KINDS[item.kind] ?? { icon: Bell, tint: 'from-violet-500 to-indigo-500' };
+  const kind = KINDS[item.kind] ?? { icon: Bell, tint: TINTS.violet };
   const isUnread = !item.read_at;
   return (
     <button

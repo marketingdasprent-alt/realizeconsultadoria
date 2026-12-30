@@ -1,6 +1,7 @@
 import { differenceInCalendarDays, format, isToday, isYesterday } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { Hash, Home, Megaphone, Sparkles, User, Users, type LucideIcon } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import type { ConversationFilter } from '../types';
 
 /** Hora na lista de conversas: hoje → 14:05, ontem → Ontem, esta semana → qua, senão 03/10. */
@@ -32,15 +33,15 @@ export interface FilterOption {
 
 /** Coluna de filtros do Messenger (tipos de comunicação do briefing §5). */
 export const FILTERS: FilterOption[] = [
-  { key: 'all', label: 'Todas', icon: Home, tint: 'from-violet-500 to-indigo-500' },
-  { key: 'direct', label: 'Privadas', icon: User, tint: 'from-sky-400 to-blue-600' },
-  { key: 'group', label: 'Grupos', icon: Users, tint: 'from-emerald-400 to-teal-500' },
-  { key: 'channel', label: 'Canais', icon: Hash, tint: 'from-orange-400 to-rose-500' },
-  { key: 'announcement', label: 'Anúncios', icon: Megaphone, tint: 'from-amber-400 to-orange-500' },
+  { key: 'all', label: 'Todas', icon: Home, tint: TINTS.violet },
+  { key: 'direct', label: 'Privadas', icon: User, tint: TINTS.blue },
+  { key: 'group', label: 'Grupos', icon: Users, tint: TINTS.green },
+  { key: 'channel', label: 'Canais', icon: Hash, tint: TINTS.orange },
+  { key: 'announcement', label: 'Anúncios', icon: Megaphone, tint: TINTS.amber },
   {
     key: 'ai',
     label: 'Realize AI',
     icon: Sparkles,
-    tint: 'from-violet-500 via-fuchsia-500 to-amber-400',
+    tint: TINTS.ai,
   },
 ];

@@ -15,7 +15,7 @@ const ModuleComingSoonPage: React.FC<ModuleComingSoonPageProps> = ({ moduleKey }
     <WorkspacePage width="narrow">
       <div className="relative overflow-hidden rounded-[32px] bg-white p-6 shadow-rz-soft ring-1 ring-rz-line md:p-10">
         <div
-          className={`pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-gradient-to-br opacity-20 blur-3xl ${module.tint}`}
+          className={`pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full opacity-20 blur-3xl ${module.tint}`}
           aria-hidden
         />
         <ModuleIcon module={module} size="xl" />

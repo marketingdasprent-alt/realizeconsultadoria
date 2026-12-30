@@ -16,21 +16,20 @@ interface ModuleIconProps {
   className?: string;
 }
 
-/** Mosaico colorido do módulo (gradiente próprio + brilho suave), como num launcher. */
+/** Mosaico do módulo: ícone branco sobre a cor lisa do módulo (ver TINTS). */
 export const ModuleIcon: React.FC<ModuleIconProps> = ({ module, size = 'sm', className }) => {
   const Icon = module.icon;
   return (
     <span
       aria-hidden
       className={cn(
-        'relative inline-flex shrink-0 items-center justify-center bg-gradient-to-br text-white shadow-sm',
-        'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-gradient-to-b after:from-white/30 after:to-transparent after:opacity-70',
+        'inline-flex shrink-0 items-center justify-center text-white',
         SIZES[size],
         module.tint,
         className
       )}
     >
-      <Icon className="relative z-10 stroke-[2.2]" />
+      <Icon className="stroke-[2.2]" />
     </span>
   );
 };

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Eraser, Sparkles, Square } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { WorkspacePage } from '@/modules/workspace/components/WorkspacePage';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
@@ -38,7 +39,12 @@ const AiPage: React.FC = () => {
     <WorkspacePage>
       <div className="mx-auto flex h-[calc(100dvh-9rem)] max-w-3xl flex-col md:h-[calc(100dvh-7rem)]">
         <header className="mb-3 flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 text-white">
+          <span
+            className={cn(
+              'flex h-11 w-11 items-center justify-center rounded-2xl text-white',
+              TINTS.ai
+            )}
+          >
             <Sparkles className="h-5 w-5" />
           </span>
           <div className="flex-1">
@@ -86,7 +92,12 @@ const AiPage: React.FC = () => {
                   {mine ? (
                     <UserAvatar name={user.name} userId={user.userId} size="xs" />
                   ) : (
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
+                    <span
+                      className={cn(
+                        'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white',
+                        TINTS.ai
+                      )}
+                    >
                       <Sparkles className="h-3.5 w-3.5" />
                     </span>
                   )}
@@ -112,7 +123,12 @@ const AiPage: React.FC = () => {
           })}
           {busy && (
             <div className="flex items-end gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white">
+              <span
+                className={cn(
+                  'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white',
+                  TINTS.ai
+                )}
+              >
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
               <span

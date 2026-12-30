@@ -121,7 +121,7 @@ const SupportPage: React.FC = () => {
           />
         ) : (
           <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-            <span className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-gradient-to-br from-cyan-100 to-violet-100">
+            <span className="flex h-20 w-20 items-center justify-center rounded-[26px] bg-rz-primary-soft">
               <Headset className="h-9 w-9 text-rz-primary" />
             </span>
             <h2 className="mt-5 text-xl font-extrabold">Precisa de ajuda?</h2>

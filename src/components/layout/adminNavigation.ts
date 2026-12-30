@@ -16,6 +16,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { ROUTES } from '@/lib/constants';
 
 export interface AdminNavItem {
@@ -25,7 +26,7 @@ export interface AdminNavItem {
   moduleKey: string;
   /** Outras permissões que também mostram o módulo (ex.: Pedidos, dentro de Férias e Ausências). */
   alsoFor?: string[];
-  /** Gradiente do mosaico do ícone (classes Tailwind). */
+  /** Cor lisa do mosaico do ícone (ver TINTS). */
   tint: string;
 }
 
@@ -43,7 +44,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: LayoutDashboard,
         label: 'Dashboard',
         moduleKey: 'dashboard',
-        tint: 'from-violet-500 to-indigo-500',
+        tint: TINTS.violet,
       },
     ],
   },
@@ -55,7 +56,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: Users,
         label: 'Colaboradores',
         moduleKey: 'employees',
-        tint: 'from-fuchsia-400 to-purple-600',
+        tint: TINTS.purple,
       },
       {
         href: ROUTES.ADMIN.CALENDAR,
@@ -63,21 +64,21 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: 'Férias e Ausências',
         moduleKey: 'calendar',
         alsoFor: ['requests'],
-        tint: 'from-rose-400 to-red-500',
+        tint: TINTS.red,
       },
       {
         href: ROUTES.ADMIN.FINANCE,
         icon: Wallet,
         label: 'Financeiro',
         moduleKey: 'employees',
-        tint: 'from-emerald-400 to-teal-600',
+        tint: TINTS.green,
       },
       {
         href: ROUTES.ADMIN.TIMECLOCK,
         icon: Clock,
         label: 'Ponto',
         moduleKey: 'timeclock',
-        tint: 'from-indigo-400 to-blue-600',
+        tint: TINTS.indigo,
       },
       {
         href: ROUTES.ADMIN.PRIMAVERA_PENDING,
@@ -85,14 +86,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         label: 'Pendentes PRIMAVERA',
         moduleKey: 'employees',
         alsoFor: ['timeclock', 'calendar'],
-        tint: 'from-lime-400 to-green-600',
+        tint: TINTS.lime,
       },
       {
         href: ROUTES.ADMIN.BROADCASTS,
         icon: Megaphone,
         label: 'Comunicados',
         moduleKey: 'marketing',
-        tint: 'from-amber-400 to-orange-500',
+        tint: TINTS.amber,
       },
     ],
   },
@@ -104,21 +105,21 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: Building2,
         label: 'Empresas',
         moduleKey: 'companies',
-        tint: 'from-sky-400 to-blue-600',
+        tint: TINTS.blue,
       },
       {
         href: ROUTES.ADMIN.ACCESSES,
         icon: KeyRound,
         label: 'Acessos e Equipamentos',
         moduleKey: 'accesses',
-        tint: 'from-teal-400 to-cyan-600',
+        tint: TINTS.teal,
       },
       {
         href: ROUTES.ADMIN.LEGAL,
         icon: Scale,
         label: 'Jurídico',
         moduleKey: 'legal',
-        tint: 'from-orange-400 to-rose-500',
+        tint: TINTS.brown,
       },
     ],
   },
@@ -130,14 +131,14 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         icon: Headset,
         label: 'Tickets',
         moduleKey: 'support',
-        tint: 'from-cyan-400 to-sky-600',
+        tint: TINTS.cyan,
       },
       {
         href: ROUTES.ADMIN.MAIL_CLIENTS,
         icon: MailCheck,
         label: 'Realize Mail',
         moduleKey: 'support',
-        tint: 'from-violet-500 to-indigo-600',
+        tint: TINTS.indigo,
       },
     ],
   },
@@ -148,7 +149,7 @@ export const ADMIN_SETTINGS_ITEM: AdminNavItem = {
   icon: Settings,
   label: 'Definições',
   moduleKey: 'settings',
-  tint: 'from-slate-400 to-slate-600',
+  tint: TINTS.slate,
 };
 
 /** Módulo da página aberta (o de caminho mais comprido que a contém), para o cabeçalho. */

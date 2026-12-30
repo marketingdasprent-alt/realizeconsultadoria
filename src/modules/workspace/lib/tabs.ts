@@ -11,6 +11,7 @@ import {
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { ALL_MODULES } from './navigation';
 
 export interface WorkspaceTab {
@@ -31,22 +32,22 @@ const PROFILE: TabInfo = {
   key: 'profile',
   label: 'O meu perfil',
   icon: UserRound,
-  tint: 'from-violet-500 to-fuchsia-500',
+  tint: TINTS.violet,
 };
 
 const FILE_STYLES: { extensions: string[]; icon: LucideIcon; tint: string }[] = [
   {
     extensions: ['docx', 'doc', 'odt', 'rtf', 'txt'],
     icon: FileText,
-    tint: 'from-sky-500 to-blue-600',
+    tint: TINTS.blue,
   },
   {
     extensions: ['xlsx', 'xls', 'ods', 'csv'],
     icon: FileSpreadsheet,
-    tint: 'from-emerald-500 to-green-600',
+    tint: TINTS.green,
   },
-  { extensions: ['pptx', 'ppt', 'odp'], icon: Presentation, tint: 'from-orange-400 to-red-500' },
-  { extensions: ['pdf'], icon: FileType2, tint: 'from-rose-500 to-red-600' },
+  { extensions: ['pptx', 'ppt', 'odp'], icon: Presentation, tint: TINTS.orange },
+  { extensions: ['pdf'], icon: FileType2, tint: TINTS.red },
   {
     extensions: [
       'jpg',
@@ -68,7 +69,7 @@ const FILE_STYLES: { extensions: string[]; icon: LucideIcon; tint: string }[] = 
       'aac',
     ],
     icon: FileImage,
-    tint: 'from-violet-500 to-fuchsia-500',
+    tint: TINTS.violet,
   },
 ];
 
@@ -84,7 +85,7 @@ const fileInfo = (key: string, fileName: string): TabInfo => {
     key,
     label: fileName || 'Ficheiro',
     icon: style?.icon ?? File,
-    tint: style?.tint ?? 'from-slate-400 to-slate-600',
+    tint: style?.tint ?? TINTS.slate,
   };
 };
 

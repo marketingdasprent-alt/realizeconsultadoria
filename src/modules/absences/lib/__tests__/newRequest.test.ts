@@ -6,14 +6,18 @@ import {
   addDaysToPeriods,
   addPeriod,
   busyDays,
+  chosenDays,
+  daysWithinLimit,
   docsFirst,
   isUnavailable,
   noticeFor,
   normalizePeriods,
   periodDays,
+  previewStart,
   freeDaysBetween,
   removeDay,
   totalDays,
+  workingDays,
 } from '../newRequest';
 
 const d = (iso: string) => new Date(`${iso}T00:00:00`);
@@ -229,5 +233,40 @@ describe('novo pedido', () => {
       const result = normalizePeriods([partial, full('2026-10-21', '2026-10-22')], holidays, none);
       expect(result).toHaveLength(2);
     });
+  });
+
+  it('dias separados contam só os escolhidos e tiram-se um a um', () => {
+    const none = busyDays([]);
+    const days = ['2026-11-17', '2026-11-20', '2026-11-23'].map(d);
+    // 20 é sexta e 23 é segunda: sem dias úteis pelo meio, são a mesma ausência.
+    const periods = days.reduce(
+      (l, day) => addDaysToPeriods(l, [day], holidays, none),
+      [] as DatePeriod[]
+    );
+    expect(periods).toHaveLength(2);
+    expect(totalDays(periods, holidays)).toBe(3);
+    expect(workingDays(chosenDays(periods), holidays)).toEqual(days);
+    expect(totalDays(removeDay(periods, d('2026-11-20'), holidays, none), holidays)).toBe(2);
+  });
+
+  it('prévia do limite salta fins de semana, feriados, ocupados e já escolhidos', () => {
+    const none = busyDays([]);
+    const chosen = addDaysToPeriods([], [d('2026-12-03'), d('2026-12-10')], holidays, none);
+    const iso = (room: number) =>
+      daysWithinLimit(d('2026-12-03'), room, holidays, null, none, chosen).map(day =>
+        format(day, 'yyyy-MM-dd')
+      );
+    expect(iso(4)).toEqual(['2026-12-04', '2026-12-07', '2026-12-09', '2026-12-11']);
+    expect(iso(1.5)).toEqual(['2026-12-04']);
+    expect(iso(0)).toEqual([]);
+    expect(iso(-3)).toEqual([]);
+  });
+
+  it('a prévia parte do último dia tocado, ou do fim do pedido se esse saiu', () => {
+    const none = busyDays([]);
+    const chosen = addDaysToPeriods([], [d('2026-12-03'), d('2026-12-10')], holidays, none);
+    expect(previewStart(chosen, d('2026-12-03'))).toEqual(d('2026-12-03'));
+    expect(previewStart(chosen, d('2026-12-04'))).toEqual(d('2026-12-10'));
+    expect(previewStart([])).toBeUndefined();
   });
 });

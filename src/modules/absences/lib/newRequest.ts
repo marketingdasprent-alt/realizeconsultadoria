@@ -83,6 +83,10 @@ export const chosenDays = (periods: DatePeriod[]): Date[] =>
 
 const isWorking = (day: Date, holidays: Holiday[]) => !isWeekend(day) && !isHoliday(day, holidays);
 
+/** Só os dias que contam: sem fins de semana nem feriados. */
+export const workingDays = (days: Date[], holidays: Holiday[]): Date[] =>
+  days.filter(day => isWorking(day, holidays));
+
 /** Tira os fins de semana e feriados das pontas (não contam e não devem aparecer escolhidos). */
 const trim = (period: DatePeriod, holidays: Holiday[]): DatePeriod | null => {
   let { from, to } = period;
@@ -163,6 +167,38 @@ export const freeDaysBetween = (
   return eachDayOfInterval({ start, end }).filter(
     day => !isUnavailable(day, holidays, notice, busy) && !chosen.has(key(day))
   );
+};
+
+/** Último dia tocado que continua escolhido; sem ele, o último dia do pedido. */
+export const previewStart = (periods: DatePeriod[], lastTapped?: Date): Date | undefined => {
+  const chosen = chosenDays(periods);
+  return lastTapped && chosen.some(day => key(day) === key(lastTapped))
+    ? lastTapped
+    : chosen[chosen.length - 1];
+};
+
+/**
+ * Prévia do limite: os próximos dias livres a seguir a `from` que ainda cabem em `remaining`.
+ * Só informa, não impede nada. Procura no máximo um ano para a frente.
+ */
+export const daysWithinLimit = (
+  from: Date,
+  remaining: number,
+  holidays: Holiday[],
+  notice: Date | null,
+  busy: BusyDays,
+  periods: DatePeriod[]
+): Date[] => {
+  const room = Math.floor(remaining);
+  if (room <= 0) return [];
+  return freeDaysBetween(
+    addDays(from, 1),
+    addDays(from, 366),
+    holidays,
+    notice,
+    busy,
+    periods
+  ).slice(0, room);
 };
 
 /** Junta dias soltos aos períodos: os seguidos formam um só. */

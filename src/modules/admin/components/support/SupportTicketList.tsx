@@ -4,6 +4,8 @@ import { pt } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import type { SupportPeople } from '@/modules/support/hooks/useSupportPeople';
+import { UnreadPill } from '@/modules/support/components/UnreadPill';
+import type { UnreadByTicket } from '@/modules/support/lib/ticketNotices';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import {
   isDone,
@@ -24,6 +26,8 @@ interface SupportTicketListProps {
   people: SupportPeople;
   /** Ids de quem está a ver a lista, contas unificadas incluídas. */
   myIds: readonly string[];
+  /** Novidades por ver em cada ticket. */
+  unread: UnreadByTicket;
   /** Marca os que não têm responsável (desnecessário quando a lista já está separada por isso). */
   markUnassigned?: boolean;
   /** Mostra há quanto tempo foi pedido (a ordem da lista) em vez da última mensagem. */
@@ -45,6 +49,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   systemName,
   people,
   myIds,
+  unread,
   markUnassigned = false,
   showRequestDate = false,
 }) => {
@@ -56,6 +61,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
         const system = systemName(ticket.system_id);
         const assigneeId = ticket.assignee_user_id ?? null;
         const assigneeName = people.nameOf(assigneeId);
+        const unreadCount = unread.get(ticket.id) ?? 0;
         const done = isDone(ticket.status);
         const isMine = !!assigneeId && myIds.includes(assigneeId);
         // Clientes da Realize Mail não têm ficha: o nome vem no próprio ticket.
@@ -64,7 +70,9 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
           ticket.requester_name ??
           ticket.requester_email ??
           'Colaborador';
-        const shownAt = showRequestDate ? ticket.created_at : activity.lastActivityAt;
+        // Com novidades conta quando chegaram, não a data do pedido.
+        const isRequestDate = showRequestDate && unreadCount === 0;
+        const shownAt = isRequestDate ? ticket.created_at : activity.lastActivityAt;
         const isLate = activity.awaiting && activity.waitingDays >= 7;
         return (
           <li key={ticket.id}>
@@ -98,10 +106,14 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                     dateTime={shownAt}
                     className={cn(
                       'shrink-0 text-[11.5px]',
-                      isLate && !showRequestDate ? 'font-semibold text-red-700' : 'text-rz-muted'
+                      isLate && !showRequestDate
+                        ? 'font-semibold text-red-700'
+                        : unreadCount > 0
+                          ? 'font-semibold text-rz-primary'
+                          : 'text-rz-muted'
                     )}
                   >
-                    {showRequestDate && 'Pedido '}
+                    {isRequestDate && 'Pedido '}
                     {formatDistanceToNowStrict(new Date(shownAt), {
                       locale: pt,
                       addSuffix: true,
@@ -109,10 +121,13 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                   </time>
                 </div>
                 {/* O assunto é muitas vezes "Outro": com o início da mensagem já se sabe do que trata. */}
-                <p className="mt-0.5 truncate text-[12.5px] text-rz-muted">
-                  <span className="font-semibold text-rz-ink">{ticket.subject}</span>{' '}
-                  <span>{ticket.message}</span>
-                </p>
+                <div className="mt-0.5 flex items-center gap-2">
+                  <p className="min-w-0 flex-1 truncate text-[12.5px] text-rz-muted">
+                    <span className="font-semibold text-rz-ink">{ticket.subject}</span>{' '}
+                    <span>{ticket.message}</span>
+                  </p>
+                  <UnreadPill count={unreadCount} label={activity.isNew ? 'Novo' : undefined} />
+                </div>
                 <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
                   {markUnassigned && !done && !assigneeId && (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">

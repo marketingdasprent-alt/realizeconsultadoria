@@ -11,6 +11,7 @@ import { openPrintPreview } from '@/lib/print-preview';
 import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import { useSupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { useSupportTeam } from '@/modules/support/hooks/useSupportTeam';
+import { useReadOnOpen, useTicketUnread } from '@/modules/support/hooks/useTicketNotices';
 import { useSupportSystems } from '@/modules/support/hooks/useSupportSystems';
 import {
   SUPPORT_KEYS,
@@ -217,6 +218,8 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
 
   const selectedId = params.get('t');
   const selected = tickets.find(ticket => ticket.id === selectedId) ?? null;
+  const { desk: unread } = useTicketUnread();
+  useReadOnOpen(selected?.id ?? null);
   const select = (ticket: SupportTicket | null) =>
     setParams(
       previous => {
@@ -323,6 +326,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     systemName: supportSystems.nameOf,
     people,
     myIds,
+    unread,
     showRequestDate: sort !== 'urgency',
   };
 

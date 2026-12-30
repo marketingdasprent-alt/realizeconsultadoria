@@ -7,6 +7,7 @@ import { usePrimaveraPendingCount } from '@/modules/admin/hooks/usePrimaveraPend
 import { useOptionalMessenger } from '@/modules/messenger/context/useMessengerApi';
 import { useFeedUnread } from '@/modules/social/hooks/useFeedUnread';
 import { useNotices } from '@/modules/social/hooks/useNotices';
+import { useTicketUnread } from '@/modules/support/hooks/useTicketNotices';
 import { useMailUnreadTotal } from '@/modules/webmail/hooks/useMailUnreadTotal';
 import { useAdminAccess } from '../../hooks/useIsAdmin';
 import { MANAGEMENT_LABEL, useAdminMenu } from '../../hooks/useManagementGroup';
@@ -38,6 +39,8 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   const { count: feedNew } = useFeedUnread();
   // Emails por ler na Entrada de todas as caixas.
   const mailUnread = useMailUnreadTotal();
+  // Tickets novos e respostas por ver.
+  const { deskTotal, ownTotal } = useTicketUnread();
   // Administradores: problemas da integração PRIMAVERA por tratar.
   const { isAdmin } = useAdminAccess();
   const primaveraPending = usePrimaveraPendingCount(isAdmin);
@@ -113,9 +116,11 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
                             ? noticesUnread + feedNew
                             : module.key === 'email'
                               ? mailUnread
-                              : module.path === ROUTES.ADMIN.PRIMAVERA_PENDING
-                                ? primaveraPending
-                                : undefined
+                              : module.key === 'tickets'
+                                ? deskTotal + ownTotal
+                                : module.path === ROUTES.ADMIN.PRIMAVERA_PENDING
+                                  ? primaveraPending
+                                  : undefined
                       }
                     />
                   </li>

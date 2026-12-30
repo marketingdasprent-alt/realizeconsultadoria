@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
-import { supabase } from '@/integrations/supabase/client';
+import { openLiveChannel } from '@/lib/liveChannel';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import {
   DEMO_ATTACHMENTS,
@@ -61,36 +61,37 @@ export const useTicketThread = (ticket: SupportTicket | null) => {
   // Respostas dos RH chegam em tempo real.
   useEffect(() => {
     if (isPreview || !ticketId) return;
-    const channel = supabase
-      .channel(`employee-ticket-replies-${ticketId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'support_ticket_replies',
-          filter: `ticket_id=eq.${ticketId}`,
-        },
-        () => {
-          void qc.invalidateQueries({ queryKey: ['support', 'replies', ticketId] });
-          void qc.invalidateQueries({ queryKey: TICKETS_KEY });
-        }
-      )
-      // Passou para outra pessoa ou mudou de estado: o "Responsável" do cabeçalho atualiza.
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'support_tickets',
-          filter: `id=eq.${ticketId}`,
-        },
-        () => void qc.invalidateQueries({ queryKey: TICKETS_KEY })
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
+    const refresh = () => {
+      void qc.invalidateQueries({ queryKey: ['support', 'replies', ticketId] });
+      void qc.invalidateQueries({ queryKey: TICKETS_KEY });
     };
+    return openLiveChannel({
+      name: `employee-ticket-replies-${ticketId}`,
+      listen: channel =>
+        channel
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'support_ticket_replies',
+              filter: `ticket_id=eq.${ticketId}`,
+            },
+            refresh
+          )
+          // Passou para outra pessoa ou mudou de estado: o "Responsável" do cabeçalho atualiza.
+          .on(
+            'postgres_changes',
+            {
+              event: 'UPDATE',
+              schema: 'public',
+              table: 'support_tickets',
+              filter: `id=eq.${ticketId}`,
+            },
+            () => void qc.invalidateQueries({ queryKey: TICKETS_KEY })
+          ),
+      onResync: refresh,
+    });
   }, [isPreview, ticketId, qc]);
 
   /** Resposta com texto e/ou anexos (os anexos ficam também anotados na mensagem). */

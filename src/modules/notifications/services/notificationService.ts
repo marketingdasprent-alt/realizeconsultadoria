@@ -15,6 +15,23 @@ export const notificationService = {
     return { data: data ?? [], error };
   },
 
+  /**
+   * Avisos de tickets ainda por ler, do último mês (os mais antigos já não são novidade).
+   * À parte da lista do sino, que só traz os 50 mais recentes de tudo.
+   */
+  listUnreadTickets: async () => {
+    const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const { data, error } = await supabase
+      .from('user_notifications')
+      .select('*')
+      .eq('kind', 'ticket')
+      .is('read_at', null)
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(500);
+    return { data: data ?? [], error };
+  },
+
   markRead: async (ids: string[]) => {
     if (ids.length === 0) return { error: null };
     const { error } = await supabase

@@ -11,10 +11,16 @@ import { ModuleIcon } from '../ModuleIcon';
 interface MobileMenuSheetProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Tickets novos e respostas por ver. */
+  ticketsUnread?: number;
 }
 
 /** Menu completo no telemóvel: todos os módulos em mosaicos, por grupo. */
-export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({ open, onOpenChange }) => {
+export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({
+  open,
+  onOpenChange,
+  ticketsUnread = 0,
+}) => {
   const { basePath } = useWorkspace();
   const groups = [
     ...useAdminMenu(WORKSPACE_GROUPS),
@@ -53,7 +59,15 @@ export const MobileMenuSheet: React.FC<MobileMenuSheetProps> = ({ open, onOpenCh
                     onClick={() => onOpenChange(false)}
                     className="flex flex-col items-center gap-1.5 rounded-2xl bg-white px-1 py-3 text-center shadow-rz-soft active:scale-95"
                   >
-                    <ModuleIcon module={module} size="md" />
+                    <span className="relative">
+                      <ModuleIcon module={module} size="md" />
+                      {module.key === 'tickets' && ticketsUnread > 0 && (
+                        <span className="absolute -right-2 -top-1.5 min-w-[20px] rounded-full bg-rose-500 px-1 text-center text-[11px] font-bold leading-5 text-white ring-2 ring-white">
+                          {ticketsUnread > 99 ? '99+' : ticketsUnread}
+                          <span className="sr-only"> por ler</span>
+                        </span>
+                      )}
+                    </span>
                     <span className="line-clamp-2 break-words px-0.5 text-[11px] font-semibold leading-tight">
                       {module.label}
                     </span>

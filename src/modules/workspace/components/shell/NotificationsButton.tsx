@@ -24,10 +24,10 @@ export const NotificationsButton: React.FC = () => {
     setIsOpen(false);
     navigate(path);
   };
-  // Os caminhos gravados na BD são da app real (/colaborador/…).
   const open = (item: NotificationRow) => {
     if (!item.read_at) center.markRead([item.id]);
-    if (item.link) go(item.link.replace(/^\/colaborador/, basePath));
+    setIsOpen(false);
+    center.open(item);
   };
 
   const group = (label: string, items: NotificationRow[]) =>

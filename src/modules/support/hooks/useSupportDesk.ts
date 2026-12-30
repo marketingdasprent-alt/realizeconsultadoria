@@ -7,9 +7,16 @@ import type { SupportTicket } from '@/modules/support/lib/supportTicket';
 import { WorkspaceContext } from '@/modules/workspace/context/workspaceContext';
 
 export const DESK_ROOT_KEY = ['support', 'desk'] as const;
+export const DESK_TICKETS_KEY = [...DESK_ROOT_KEY, 'tickets'] as const;
 const DESK_KEYS = {
   departments: [...DESK_ROOT_KEY, 'departments'] as const,
-  tickets: [...DESK_ROOT_KEY, 'tickets'] as const,
+  tickets: DESK_TICKETS_KEY,
+};
+
+export const fetchDeskTickets = async (): Promise<SupportTicket[]> => {
+  const { data, error } = await supabase.rpc('support_desk_tickets');
+  if (error) throw error;
+  return (data ?? []) as unknown as SupportTicket[];
 };
 
 /** Os departamentos de suporte que o utilizador atende (vazio = não é de nenhuma equipa). */
@@ -39,19 +46,17 @@ export const useSupportDesk = () => {
   return { departments, isAgent: departments.length > 0, isLoading: !isPreview && isLoading };
 };
 
+const NO_TICKETS: SupportTicket[] = [];
+
 /** A fila da equipa e a mudança de estado (avisa o colaborador por email e na app). */
 export const useDeskTickets = (enabled: boolean) => {
   const qc = useQueryClient();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: DESK_KEYS.tickets,
-    queryFn: async () => {
-      const { data: rows, error } = await supabase.rpc('support_desk_tickets');
-      if (error) throw error;
-      return (rows ?? []) as unknown as SupportTicket[];
-    },
+    queryFn: fetchDeskTickets,
     enabled,
   });
-  const tickets = data ?? [];
+  const tickets = data ?? NO_TICKETS;
 
   const updateTicketStatus = useCallback(
     async (ticketId: string, status: string) => {

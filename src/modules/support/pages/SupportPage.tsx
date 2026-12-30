@@ -9,6 +9,7 @@ import { NewTicketDialog } from '../components/NewTicketDialog';
 import { RemoteSupportCard } from '../components/RemoteSupportCard';
 import { TicketThread } from '../components/TicketThread';
 import { useMyTickets } from '../hooks/useMyTickets';
+import { useReadOnOpen, useTicketUnread } from '../hooks/useTicketNotices';
 import { countTickets, filterTickets, TICKET_FILTERS, type TicketFilter } from '../lib/ticketRules';
 
 /**
@@ -22,6 +23,8 @@ const SupportPage: React.FC = () => {
   const [isNewOpen, setIsNewOpen] = useState(false);
   const activeId = params.get('t');
   const active = tickets.find(t => t.id === activeId) ?? null;
+  const { own: unread } = useTicketUnread();
+  useReadOnOpen(active?.id ?? null);
   const counts = useMemo(() => countTickets(tickets), [tickets]);
   const visible = useMemo(() => filterTickets(tickets, filter), [tickets, filter]);
 
@@ -105,6 +108,7 @@ const SupportPage: React.FC = () => {
                 ticket={ticket}
                 attachmentCount={attachments[ticket.id]?.length ?? 0}
                 isActive={ticket.id === activeId}
+                unread={unread.get(ticket.id)}
                 onSelect={id => openTicket(id)}
               />
             ))

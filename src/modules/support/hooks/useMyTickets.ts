@@ -155,6 +155,13 @@ export const useNewTicket = (enabled: boolean) => {
   const qc = useQueryClient();
   const options = useSupportOptions(enabled && !isPreview);
 
+  /** A confirmação diz a equipa escolhida: o pedido nem sempre vai para os RH. */
+  const sentTitle = (departmentId: string): string => {
+    if (mailOnly) return 'Pedido enviado ao suporte';
+    const team = options.data?.departments.find(d => d.id === departmentId)?.name;
+    return team ? `Pedido enviado à equipa de ${team}` : 'Pedido enviado';
+  };
+
   const create = async (input: {
     departmentId: string;
     subject: SupportSubject;
@@ -198,7 +205,7 @@ export const useNewTicket = (enabled: boolean) => {
         description: failed.join(', '),
         variant: 'destructive',
       });
-    else toast({ title: mailOnly ? 'Pedido enviado ao suporte' : 'Pedido enviado aos RH' });
+    else toast({ title: sentTitle(input.departmentId) });
     await qc.invalidateQueries({ queryKey: TICKETS_KEY });
     return id;
   };

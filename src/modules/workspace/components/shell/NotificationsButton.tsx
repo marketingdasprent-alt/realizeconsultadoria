@@ -111,7 +111,7 @@ export const NotificationsButton: React.FC = () => {
           {group('Anteriores', earlier)}
           {center.items.length === 0 && center.badge === 0 && (
             <div className="flex flex-col items-center px-6 py-10 text-center">
-              <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-[22px] bg-gradient-to-br from-violet-100 to-amber-100">
+              <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-[22px] bg-rz-primary-soft">
                 <BellRing className="h-7 w-7 text-rz-primary" />
               </span>
               <p className="font-semibold">Está tudo em dia</p>

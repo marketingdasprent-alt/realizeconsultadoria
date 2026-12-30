@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileText, Loader2 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { onSessionReset } from '@/lib/session-memory';
 import { pdfFirstPage } from '@/modules/webmail/lib/pdfThumb';
@@ -78,7 +79,7 @@ export const FileAttachment: React.FC<{ message: ChatMessage }> = ({ message }) 
         <span
           className={cn(
             'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl',
-            mine ? 'bg-white/20' : 'bg-gradient-to-br from-amber-400 to-orange-500 text-white'
+            mine ? 'bg-white/20' : cn('text-white', TINTS.rust)
           )}
         >
           <FileText className="h-5 w-5" />

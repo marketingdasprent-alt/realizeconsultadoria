@@ -17,6 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 
 export type ModuleKey =
   | 'messenger'
@@ -43,7 +44,7 @@ export interface WorkspaceModule {
   /** Caminho relativo à base da área ('' = página inicial). */
   path: string;
   icon: LucideIcon;
-  /** Gradiente do mosaico do ícone (classes Tailwind). */
+  /** Cor lisa do mosaico do ícone (ver TINTS). */
   tint: string;
   /** Já existe (true) ou ainda está planeado (página "Em construção"). */
   ready: boolean;
@@ -68,7 +69,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Mensagens',
         path: '',
         icon: MessagesSquare,
-        tint: 'from-violet-500 to-indigo-500',
+        tint: TINTS.violet,
         ready: true,
         description: 'Conversas privadas, grupos e canais da organização.',
         phase: 2,
@@ -79,7 +80,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         // Inclui os avisos dos RH (o antigo /colaborador/avisos redireciona para aqui).
         path: 'feed',
         icon: Newspaper,
-        tint: 'from-orange-400 to-rose-500',
+        tint: TINTS.orange,
         ready: true,
         description: 'Comunicados, novidades e reconhecimentos da organização.',
       },
@@ -88,7 +89,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Webmail',
         path: 'email',
         icon: Mail,
-        tint: 'from-sky-400 to-blue-600',
+        tint: TINTS.blue,
         ready: true,
         phase: 4,
         description: 'As suas caixas de correio, todas num só lugar.',
@@ -104,7 +105,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Calendário',
         path: 'calendario',
         icon: CalendarDays,
-        tint: 'from-rose-400 to-red-500',
+        tint: TINTS.red,
         ready: true,
         phase: 4,
         description: 'Reuniões, eventos, férias e ausências num único calendário.',
@@ -125,7 +126,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Tarefas',
         path: 'tarefas',
         icon: ListChecks,
-        tint: 'from-emerald-400 to-teal-500',
+        tint: TINTS.green,
         ready: true,
         phase: 4,
         description: 'Organize o trabalho da equipa, com prazos e responsáveis.',
@@ -140,7 +141,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Documentos',
         path: 'documentos',
         icon: FolderOpen,
-        tint: 'from-amber-400 to-orange-500',
+        tint: TINTS.rust,
         ready: true,
         description:
           'As pastas da empresa: abra e edite Word, Excel e PDF sem sair do Realize. Os documentos pessoais e recibos estão nas Definições.',
@@ -150,7 +151,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Tickets',
         path: 'tickets',
         icon: LifeBuoy,
-        tint: 'from-cyan-400 to-sky-600',
+        tint: TINTS.cyan,
         ready: true,
         description: 'Peça ajuda e, se for de um departamento, responda aos tickets dele.',
       },
@@ -159,7 +160,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Ponto',
         path: 'ponto',
         icon: Clock,
-        tint: 'from-indigo-400 to-blue-600',
+        tint: TINTS.indigo,
         ready: true,
         description: 'Registos de ponto, pausas e resumo de horas.',
       },
@@ -168,7 +169,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Férias e ausências',
         path: 'pedidos',
         icon: Palmtree,
-        tint: 'from-lime-400 to-green-600',
+        tint: TINTS.lime,
         ready: true,
         description: 'Pedidos de férias, baixas, consultas e outras ausências.',
       },
@@ -182,7 +183,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Colaboradores',
         path: 'pessoas',
         icon: Users,
-        tint: 'from-fuchsia-400 to-purple-600',
+        tint: TINTS.purple,
         ready: true,
         phase: 2,
         description: 'Encontre colegas e veja os perfis da organização.',
@@ -197,7 +198,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Organograma',
         path: 'organograma',
         icon: Network,
-        tint: 'from-teal-400 to-cyan-600',
+        tint: TINTS.teal,
         ready: true,
         phase: 4,
         description: 'A estrutura da organização: empresas, departamentos e equipas.',
@@ -208,7 +209,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Apreciações',
         path: 'apreciacoes',
         icon: Award,
-        tint: 'from-pink-400 to-rose-500',
+        tint: TINTS.pink,
         ready: true,
         phase: 2,
         description: 'Reconheça o bom trabalho dos seus colegas.',
@@ -223,7 +224,7 @@ export const WORKSPACE_GROUPS: WorkspaceGroup[] = [
         label: 'Realize AI',
         path: 'ai',
         icon: Sparkles,
-        tint: 'from-violet-500 via-fuchsia-500 to-amber-400',
+        tint: TINTS.ai,
         ready: true,
         phase: 5,
         description: 'O seu assistente, sempre dentro das suas permissões.',
@@ -242,7 +243,7 @@ export const SETTINGS_MODULE: WorkspaceModule = {
   label: 'Definições',
   path: 'definicoes',
   icon: Settings,
-  tint: 'from-slate-400 to-slate-600',
+  tint: TINTS.slate,
   ready: true,
   phase: 1,
   description: 'Preferências, notificações e segurança da conta.',

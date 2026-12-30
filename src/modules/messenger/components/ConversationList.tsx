@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { TINTS } from '@/lib/tints';
 import { matchesText } from '@/lib/text';
 import { Link } from 'react-router-dom';
 import { MessageSquarePlus, Search, Sparkles, SquarePen } from 'lucide-react';
@@ -131,7 +132,12 @@ export const ConversationList: React.FC<ConversationListProps> = ({
             to={`${basePath}/ai`}
             className="mb-1 flex items-center gap-3 rounded-2xl p-2.5 transition-colors hover:bg-rz-canvas"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 text-white">
+            <span
+              className={cn(
+                'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white',
+                TINTS.ai
+              )}
+            >
               <Sparkles className="h-5 w-5" />
             </span>
             <span className="min-w-0 flex-1">

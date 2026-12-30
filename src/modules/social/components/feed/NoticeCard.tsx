@@ -2,6 +2,7 @@ import React from 'react';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { CheckCircle2, Megaphone } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { NoticeText } from './NoticeText';
 import { NoticeReactions } from './NoticeReactions';
@@ -33,7 +34,12 @@ export const NoticeCard: React.FC<NoticeCardProps> = ({
     )}
   >
     <header className="flex items-center gap-3">
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-sm">
+      <span
+        className={cn(
+          'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white',
+          TINTS.amber
+        )}
+      >
         <Megaphone className="h-5 w-5" />
       </span>
       <div className="min-w-0 flex-1">

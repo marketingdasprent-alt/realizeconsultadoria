@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Check, FileText, Folder, Loader2, Trash2, X } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
+import { cn } from '@/lib/utils';
 import { toast } from '@/hooks/use-toast';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import { companyFilesService } from '@/modules/documents/services/companyFilesService';
@@ -45,7 +47,12 @@ export const AiDeleteRequests: React.FC = () => {
         return (
           <li key={request.id} className="rounded-2xl bg-white p-3 ring-1 ring-rz-line">
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-rose-500 to-orange-400 text-white">
+              <span
+                className={cn(
+                  'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white',
+                  TINTS.red
+                )}
+              >
                 <Trash2 className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">

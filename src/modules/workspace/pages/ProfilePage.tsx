@@ -54,7 +54,7 @@ const ProfilePage: React.FC = () => {
           <section className="rounded-[28px] bg-white p-5 shadow-rz-soft ring-1 ring-rz-line md:p-6">
             <h2 className="text-[17px] font-bold">Sobre mim</h2>
             <div className="mt-4 flex items-center gap-4 rounded-2xl border border-dashed border-rz-line p-4">
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-violet-100 text-rz-primary">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rz-primary-soft text-rz-primary">
                 <NotebookPen className="h-5 w-5" />
               </span>
               <p className="text-[13.5px] text-rz-muted">

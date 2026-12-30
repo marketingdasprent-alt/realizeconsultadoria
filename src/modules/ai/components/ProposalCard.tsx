@@ -1,14 +1,15 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Bell, CalendarPlus, Check, ListPlus, Loader2, X } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
 import type { AiProposal, ProposalTool } from '../services/aiService';
 
 const KINDS: Record<ProposalTool, { icon: typeof Bell; label: string; tint: string }> = {
-  event: { icon: CalendarPlus, label: 'Novo evento', tint: 'from-rose-400 to-orange-400' },
-  task: { icon: ListPlus, label: 'Nova tarefa', tint: 'from-emerald-400 to-teal-500' },
-  reminder: { icon: Bell, label: 'Novo lembrete', tint: 'from-violet-500 to-fuchsia-500' },
+  event: { icon: CalendarPlus, label: 'Novo evento', tint: TINTS.red },
+  task: { icon: ListPlus, label: 'Nova tarefa', tint: TINTS.green },
+  reminder: { icon: Bell, label: 'Novo lembrete', tint: TINTS.violet },
 };
 
 interface ProposalCardProps {
@@ -33,7 +34,7 @@ export const ProposalCard: React.FC<ProposalCardProps> = ({ proposal, onConfirm,
       <div className="flex items-start gap-3">
         <span
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white',
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white',
             kind.tint
           )}
         >

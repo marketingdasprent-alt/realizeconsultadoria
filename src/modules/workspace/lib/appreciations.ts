@@ -13,6 +13,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 
 export interface AppreciationType {
   key: string;
@@ -26,35 +27,35 @@ export const APPRECIATION_TYPES: AppreciationType[] = [
     key: 'great_work',
     label: 'Excelente trabalho',
     icon: Trophy,
-    tint: 'from-amber-400 to-orange-500',
+    tint: TINTS.amber,
   },
   {
     key: 'team_spirit',
     label: 'Espírito de equipa',
     icon: Users,
-    tint: 'from-sky-400 to-blue-600',
+    tint: TINTS.blue,
   },
   {
     key: 'creativity',
     label: 'Criatividade',
     icon: Lightbulb,
-    tint: 'from-yellow-300 to-amber-500',
+    tint: TINTS.lime,
   },
-  { key: 'leadership', label: 'Liderança', icon: Crown, tint: 'from-violet-500 to-indigo-600' },
+  { key: 'leadership', label: 'Liderança', icon: Crown, tint: TINTS.violet },
   {
     key: 'helpful',
     label: 'Ajuda importante',
     icon: HandHeart,
-    tint: 'from-emerald-400 to-teal-600',
+    tint: TINTS.green,
   },
   {
     key: 'professional',
     label: 'Profissionalismo',
     icon: BadgeCheck,
-    tint: 'from-cyan-400 to-sky-600',
+    tint: TINTS.cyan,
   },
-  { key: 'innovation', label: 'Inovação', icon: Rocket, tint: 'from-fuchsia-400 to-purple-600' },
-  { key: 'dedication', label: 'Dedicação', icon: Flame, tint: 'from-orange-400 to-rose-500' },
-  { key: 'congrats', label: 'Parabéns', icon: PartyPopper, tint: 'from-pink-400 to-rose-500' },
-  { key: 'thanks', label: 'Obrigado', icon: Heart, tint: 'from-rose-400 to-red-500' },
+  { key: 'innovation', label: 'Inovação', icon: Rocket, tint: TINTS.purple },
+  { key: 'dedication', label: 'Dedicação', icon: Flame, tint: TINTS.orange },
+  { key: 'congrats', label: 'Parabéns', icon: PartyPopper, tint: TINTS.pink },
+  { key: 'thanks', label: 'Obrigado', icon: Heart, tint: TINTS.red },
 ];

@@ -158,6 +158,7 @@ export const NewAbsenceDialog: React.FC<NewAbsenceDialogProps> = ({
                 onChange={setPeriods}
                 holidays={data.holidays}
                 absences={data.absences}
+                remaining={quota === undefined ? undefined : quota - days}
               />
             </div>
             <div className="space-y-4">

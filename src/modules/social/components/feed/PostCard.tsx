@@ -11,6 +11,7 @@ import {
   Trash2,
   Users,
 } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -74,7 +75,12 @@ export const PostCard: React.FC<PostCardProps> = ({
       )}
       <header className="flex items-start gap-3">
         {isBirthday ? (
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-violet-500 via-fuchsia-500 to-amber-400 text-white">
+          <span
+            className={cn(
+              'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white',
+              TINTS.ai
+            )}
+          >
             <Sparkles className="h-5 w-5" />
           </span>
         ) : (

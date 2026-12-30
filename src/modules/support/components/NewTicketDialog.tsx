@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Headset, Loader2, Paperclip, Send } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { DropOverlay } from '@/modules/workspace/components/DropOverlay';
@@ -103,7 +104,12 @@ export const NewTicketDialog: React.FC<NewTicketDialogProps> = ({
       >
         <DropOverlay visible={isDragging} />
         <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-sky-600 text-white">
+          <span
+            className={cn(
+              'flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white',
+              TINTS.cyan
+            )}
+          >
             <Headset className="h-6 w-6" />
           </span>
           <div>

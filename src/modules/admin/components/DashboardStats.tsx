@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, ClipboardList, Headset, Palmtree, Users, type LucideIcon } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/lib/constants';
 import { ModuleIcon } from '@/modules/workspace/components/ModuleIcon';
@@ -23,7 +24,7 @@ const TILES: Tile[] = [
     hint: 'registadas',
     href: ROUTES.ADMIN.COMPANIES,
     icon: Building2,
-    tint: 'from-sky-400 to-blue-600',
+    tint: TINTS.blue,
     value: data => data.totalCompanies,
   },
   {
@@ -31,7 +32,7 @@ const TILES: Tile[] = [
     hint: 'ativos',
     href: ROUTES.ADMIN.EMPLOYEES,
     icon: Users,
-    tint: 'from-fuchsia-400 to-purple-600',
+    tint: TINTS.purple,
     value: data => data.totalEmployees,
   },
   {
@@ -39,7 +40,7 @@ const TILES: Tile[] = [
     hint: 'férias e ausências por aprovar',
     href: ROUTES.ADMIN.PENDING_REQUESTS,
     icon: ClipboardList,
-    tint: 'from-lime-400 to-green-600',
+    tint: TINTS.lime,
     value: data => data.pendingAbsences,
     attention: true,
   },
@@ -48,7 +49,7 @@ const TILES: Tile[] = [
     hint: 'pedidos de suporte',
     href: ROUTES.ADMIN.SUPPORT,
     icon: Headset,
-    tint: 'from-cyan-400 to-sky-600',
+    tint: TINTS.cyan,
     value: data => data.openTickets,
     attention: true,
   },
@@ -57,7 +58,7 @@ const TILES: Tile[] = [
     hint: 'de férias ou ausência',
     href: ROUTES.ADMIN.CALENDAR,
     icon: Palmtree,
-    tint: 'from-rose-400 to-red-500',
+    tint: TINTS.red,
     value: data => data.absentToday.length,
   },
 ];

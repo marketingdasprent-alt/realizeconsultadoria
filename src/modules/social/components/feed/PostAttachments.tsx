@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Download, FileText } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { fileTypeLabel, formatBytes } from '@/modules/messenger/lib/files';
 import { useFileUrl } from '../../hooks/useFileUrl';
@@ -63,7 +64,12 @@ const FileChip: React.FC<{ file: FeedAttachment; resolveUrl?: ResolveUrl }> = ({
       title={`Guardar ${file.name}`}
       className="flex items-center gap-3 rounded-2xl bg-rz-canvas p-3 transition-colors hover:bg-rz-primary-soft"
     >
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white">
+      <span
+        className={cn(
+          'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white',
+          TINTS.rust
+        )}
+      >
         <FileText className="h-5 w-5" />
       </span>
       <span className="min-w-0 flex-1">

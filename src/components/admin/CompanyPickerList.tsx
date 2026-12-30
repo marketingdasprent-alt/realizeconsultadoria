@@ -1,6 +1,7 @@
 import React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Building2, Check, Layers, Search } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { companyInitials, companyLabel } from '@/lib/companyName';
 import { fold } from '@/lib/text';
 import { cn } from '@/lib/utils';
@@ -30,8 +31,8 @@ interface CompanyPickerListProps {
   placeholder: string;
 }
 
-const ALL_TINT = 'from-sky-400 to-blue-600';
-const GROUP_TINT = 'from-amber-400 to-orange-500';
+const ALL_TINT = TINTS.blue;
+const GROUP_TINT = TINTS.amber;
 
 /** O mosaico de cada linha: o mesmo estilo dos ícones do menu (empresas levam as iniciais). */
 export const CompanyTile: React.FC<{ entry: Pick<CompanyPickerEntry, 'name' | 'kind'> }> = ({

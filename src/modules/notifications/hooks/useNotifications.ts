@@ -74,10 +74,10 @@ export const useNotifications = () => {
             }
           ),
       // Avisos que chegaram com a ligação em baixo ou o ecrã bloqueado: sem pop-up, mas o sino e
-      // as listas de tickets ficam certos.
+      // as listas de tickets ficam certos. O Webmail não entra: já se atualiza sozinho, e pedir
+      // tudo de novo a cada regresso ao separador pesava nas contas de email lentas.
       onResync: () => {
         qc.invalidateQueries({ queryKey: KEY });
-        qc.invalidateQueries({ queryKey: ['mail'] });
         refreshTickets(qc);
       },
     });

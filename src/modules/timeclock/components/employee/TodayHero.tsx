@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { Coffee, PlayCircle } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { deriveWorkday } from '@/lib/workday';
 import { useWorkday } from '../../context/useWorkday';
@@ -16,10 +17,11 @@ const clock = (ms: number) => {
   return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 };
 
-const GRADIENTS = {
-  working: 'from-indigo-500 via-violet-500 to-fuchsia-500',
-  paused: 'from-amber-400 via-orange-400 to-rose-400',
-  closed: 'from-slate-600 via-indigo-700 to-violet-700',
+/** Uma cor lisa por estado, sempre com o texto branco legível. */
+const COLORS = {
+  working: TINTS.violet,
+  paused: 'bg-[#8a5f06]',
+  closed: TINTS.slate,
 };
 
 /** Hoje: estado da jornada, cronómetro grande, início e pausas. */
@@ -32,23 +34,16 @@ export const TodayHero: React.FC = () => {
 
   return (
     <section
-      className={cn(
-        'relative overflow-hidden rounded-[32px] bg-gradient-to-br p-6 text-white shadow-rz-soft md:p-8',
-        GRADIENTS[workday.status]
-      )}
+      className={cn('rounded-[32px] p-6 text-white shadow-rz-soft md:p-8', COLORS[workday.status])}
     >
-      <div
-        className="pointer-events-none absolute -right-10 -top-16 h-52 w-52 rounded-full bg-white/15 blur-3xl"
-        aria-hidden
-      />
-      <p className="text-sm font-semibold text-white/80 first-letter:uppercase">
+      <p className="text-sm font-semibold text-white/90 first-letter:uppercase">
         {format(new Date(), "EEEE, d 'de' MMMM", { locale: pt })}
       </p>
       <p className="mt-1 flex items-center gap-2 text-[15px] font-bold">
         <span
           className={cn(
             'h-2.5 w-2.5 rounded-full',
-            workday.status === 'working' ? 'animate-pulse bg-emerald-300' : 'bg-white/70'
+            workday.status === 'working' ? 'animate-pulse bg-emerald-300' : 'bg-[#fff]/70'
           )}
         />
         {getWorkdayStatusText(workday)}
@@ -58,17 +53,17 @@ export const TodayHero: React.FC = () => {
       </p>
       <div className="mt-4 flex flex-wrap gap-2 text-[13px] font-semibold">
         {workday.startedAt && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-3 py-1.5">
             <PlayCircle className="h-4 w-4" /> Início {format(new Date(workday.startedAt), 'HH:mm')}
           </span>
         )}
         {workday.breakMs > 0 && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-black/15 px-3 py-1.5">
             <Coffee className="h-4 w-4" /> Pausas {clock(workday.breakMs).slice(0, -3)}
           </span>
         )}
         {workday.endedAt && (
-          <span className="rounded-full bg-white/20 px-3 py-1.5">
+          <span className="rounded-full bg-black/15 px-3 py-1.5">
             Fim {format(new Date(workday.endedAt), 'HH:mm')}
           </span>
         )}

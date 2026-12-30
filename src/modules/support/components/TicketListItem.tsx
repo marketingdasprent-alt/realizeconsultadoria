@@ -5,11 +5,14 @@ import { Paperclip } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { SupportTicket } from '../lib/ticketRules';
 import { TicketBadges } from './TicketBadges';
+import { UnreadPill } from './UnreadPill';
 
 interface TicketListItemProps {
   ticket: SupportTicket;
   attachmentCount: number;
   isActive: boolean;
+  /** Respostas do suporte por ler. */
+  unread?: number;
   onSelect: (id: string) => void;
 }
 
@@ -18,6 +21,7 @@ export const TicketListItem: React.FC<TicketListItemProps> = ({
   ticket,
   attachmentCount,
   isActive,
+  unread = 0,
   onSelect,
 }) => (
   <button
@@ -37,7 +41,10 @@ export const TicketListItem: React.FC<TicketListItemProps> = ({
         {format(new Date(ticket.created_at), 'dd MMM', { locale: pt })}
       </span>
     </div>
-    <p className="mt-1 line-clamp-1 text-[13px] text-rz-muted">{ticket.message}</p>
+    <div className="mt-1 flex items-center gap-2">
+      <p className="line-clamp-1 min-w-0 flex-1 text-[13px] text-rz-muted">{ticket.message}</p>
+      <UnreadPill count={unread} />
+    </div>
     <div className="mt-2 flex items-center gap-2">
       <TicketBadges status={ticket.status} priority={ticket.priority} />
       {attachmentCount > 0 && (

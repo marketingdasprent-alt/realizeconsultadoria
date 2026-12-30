@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import { LayoutGrid } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useOptionalMessenger } from '@/modules/messenger/context/useMessengerApi';
+import { useTicketUnread } from '@/modules/support/hooks/useTicketNotices';
 import { useWorkspace } from '../../context/workspaceContext';
 import { MOBILE_TABS, getModule, modulePath } from '../../lib/navigation';
 import { MobileMenuSheet } from './MobileMenuSheet';
@@ -15,6 +16,9 @@ export const MobileTabBar: React.FC = () => {
   const { basePath } = useWorkspace();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const unread = useOptionalMessenger()?.unreadTotal ?? 0;
+  // Os Tickets estão dentro do Menu: um ponto diz que há lá novidades.
+  const { deskTotal, ownTotal } = useTicketUnread();
+  const ticketsUnread = deskTotal + ownTotal;
 
   return (
     <>
@@ -65,15 +69,24 @@ export const MobileTabBar: React.FC = () => {
               onClick={() => setIsMenuOpen(true)}
               className={cn(TAB, 'w-full text-rz-muted')}
             >
-              <span className="flex h-8 w-12 items-center justify-center rounded-full">
+              <span className="relative flex h-8 w-12 items-center justify-center rounded-full">
                 <LayoutGrid className="h-[21px] w-[21px]" />
+                {ticketsUnread > 0 && (
+                  <span className="absolute right-2 top-0 h-2.5 w-2.5 rounded-full bg-rose-500 ring-2 ring-white">
+                    <span className="sr-only">Tickets por ver</span>
+                  </span>
+                )}
               </span>
               Menu
             </button>
           </li>
         </ul>
       </nav>
-      <MobileMenuSheet open={isMenuOpen} onOpenChange={setIsMenuOpen} />
+      <MobileMenuSheet
+        open={isMenuOpen}
+        onOpenChange={setIsMenuOpen}
+        ticketsUnread={ticketsUnread}
+      />
     </>
   );
 };

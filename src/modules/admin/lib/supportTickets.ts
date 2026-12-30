@@ -126,6 +126,8 @@ export interface TicketActivity {
   /** Resolvido: ninguém espera. */
   waitingOn: WaitingOn;
   lastActivityAt: string;
+  /** Ainda só tem o pedido: ninguém escreveu na conversa. */
+  isNew: boolean;
   /** Dias desde a última mensagem do colaborador por responder (0 se respondido). */
   waitingDays: number;
 }
@@ -153,6 +155,7 @@ export const ticketActivity = (
     awaiting,
     waitingOn: isDone(ticket.status) ? null : awaiting ? 'support' : 'employee',
     lastActivityAt,
+    isNew: replies.length === 0 && !lastAdmin,
     waitingDays: awaiting ? Math.floor((now - new Date(lastEmployee).getTime()) / DAY_MS) : 0,
   };
 };

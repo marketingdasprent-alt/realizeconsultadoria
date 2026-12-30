@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { identityIds } from '@/lib/identityIds';
+import { openLiveChannel } from '@/lib/liveChannel';
+import { TICKET_NOTICES_KEY } from '@/modules/support/lib/ticketNotices';
 import { supportAdminService } from '../services/supportAdminService';
 
 export const SUPPORT_KEYS = {
@@ -14,8 +16,9 @@ export const SUPPORT_KEYS = {
 };
 
 /** Quem falou por último em cada ticket (lista: "à espera de resposta"). */
-export const useReplyMarks = () =>
+export const useReplyMarks = (enabled = true) =>
   useQuery({
+    enabled,
     queryKey: SUPPORT_KEYS.marks,
     queryFn: async () => {
       const { data, error } = await supportAdminService.replyMarks();
@@ -41,8 +44,9 @@ const EMPTY_IDS: string[] = [];
  * Todos os ids de quem tem a sessão (contas unificadas: conta de admin + de colaborador).
  * "Meus" conta os tickets atribuídos a qualquer um deles, como a base de dados decide.
  */
-export const useMyIdentityIds = () => {
+export const useMyIdentityIds = (enabled = true) => {
   const { data, isLoading, refetch } = useQuery({
+    enabled,
     queryKey: ['admin', 'support', 'me-ids'],
     queryFn: async () => {
       const { data } = await supabase.auth.getSession();
@@ -110,44 +114,59 @@ export const useTicketDetail = (ticketId: string | null) => {
  */
 export const useSupportRealtime = (onTicketsChange: () => void) => {
   const qc = useQueryClient();
-  useEffect(() => {
-    const channel = supabase
-      .channel('admin-support')
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'support_tickets' },
-        payload => {
+  useEffect(
+    () =>
+      openLiveChannel({
+        name: 'admin-support',
+        listen: channel =>
+          channel
+            .on(
+              'postgres_changes',
+              { event: '*', schema: 'public', table: 'support_tickets' },
+              payload => {
+                onTicketsChange();
+                // Mudou de responsável: a linha "atribuído a …" e a lista de quem pode ficar com ele.
+                const ticketId =
+                  (payload.new as { id?: string } | null)?.id ??
+                  (payload.old as { id?: string } | null)?.id;
+                if (ticketId) {
+                  void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.events(ticketId) });
+                  void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.assignees(ticketId) });
+                }
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'support_ticket_replies' },
+              payload => {
+                const ticketId = (payload.new as { ticket_id?: string }).ticket_id;
+                void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.marks });
+                if (ticketId)
+                  void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.replies(ticketId) });
+                // A marca de resposta por ler nasce na mesma altura.
+                void qc.invalidateQueries({ queryKey: TICKET_NOTICES_KEY });
+              }
+            )
+            .on(
+              'postgres_changes',
+              { event: 'INSERT', schema: 'public', table: 'support_ticket_attachments' },
+              payload => {
+                const ticketId = (payload.new as { ticket_id?: string }).ticket_id;
+                if (ticketId)
+                  void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.attachments(ticketId) });
+              }
+            ),
+        // Tickets e respostas que chegaram com a ligação em baixo ou o ecrã bloqueado.
+        onResync: () => {
           onTicketsChange();
-          // Mudou de responsável: a linha "atribuído a …" e a lista de quem pode ficar com ele.
-          const ticketId =
-            (payload.new as { id?: string } | null)?.id ??
-            (payload.old as { id?: string } | null)?.id;
-          if (ticketId) {
-            void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.events(ticketId) });
-            void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.assignees(ticketId) });
-          }
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'support_ticket_replies' },
-        payload => {
-          const ticketId = (payload.new as { ticket_id?: string }).ticket_id;
           void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.marks });
-          if (ticketId) void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.replies(ticketId) });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'support_ticket_attachments' },
-        payload => {
-          const ticketId = (payload.new as { ticket_id?: string }).ticket_id;
-          if (ticketId) void qc.invalidateQueries({ queryKey: SUPPORT_KEYS.attachments(ticketId) });
-        }
-      )
-      .subscribe();
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [qc, onTicketsChange]);
+          void qc.invalidateQueries({ queryKey: ['admin', 'support', 'replies'] });
+          void qc.invalidateQueries({ queryKey: ['admin', 'support', 'attachments'] });
+          void qc.invalidateQueries({ queryKey: ['admin', 'support', 'events'] });
+          void qc.invalidateQueries({ queryKey: ['admin', 'support', 'assignees'] });
+          void qc.invalidateQueries({ queryKey: TICKET_NOTICES_KEY });
+        },
+      }),
+    [qc, onTicketsChange]
+  );
 };

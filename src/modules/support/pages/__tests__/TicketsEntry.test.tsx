@@ -24,6 +24,9 @@ vi.mock('../../hooks/useSupportDesk', () => ({
     updateTicketStatus: vi.fn(),
   }),
 }));
+vi.mock('../../hooks/useTicketNotices', () => ({
+  useTicketUnread: () => ({ desk: new Map(), own: new Map(), deskTotal: 0, ownTotal: 0 }),
+}));
 vi.mock('@/components/admin/PrintPreviewHost', () => ({ PrintPreviewHost: () => null }));
 vi.mock('../../components/DepartmentDesk', () => ({
   DepartmentDesk: () => <div>Tickets do departamento</div>,

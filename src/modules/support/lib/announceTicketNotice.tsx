@@ -4,6 +4,7 @@ import React from 'react';
 import type { QueryClient } from '@tanstack/react-query';
 import { ToastAction } from '@/components/ui/toast';
 import { toast } from '@/hooks/use-toast';
+import { sessionEpoch } from '@/lib/session-memory';
 import { SUPPORT_KEYS } from '@/modules/admin/hooks/useSupportConversation';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import { avatarUrl } from '@/modules/workspace/lib/avatars';
@@ -62,7 +63,10 @@ export const announceTicketNotice = async (
   refreshTickets(qc);
   const ticketId = noticeTicketId(notice.link);
   if (isTicketOnScreen(ticketId)) return;
+  const epoch = sessionEpoch();
   const { name, photo } = await authorOf(qc, notice);
+  // A sessão acabou ou mudou de conta entretanto: o aviso já não é para quem está no ecrã.
+  if (epoch !== sessionEpoch()) return;
   // Pode ter aberto o ticket enquanto se procurava o nome.
   if (isTicketOnScreen(ticketId)) return;
   const headline = noticeHeadline(notice.title, name);

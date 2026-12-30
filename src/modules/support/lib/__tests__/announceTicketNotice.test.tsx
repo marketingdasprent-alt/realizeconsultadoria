@@ -14,6 +14,7 @@ vi.mock('../../hooks/useSupportDesk', () => ({
   fetchDeskTickets: desk,
 }));
 
+import { resetSessionMemory } from '@/lib/session-memory';
 import { announceTicketNotice } from '../announceTicketNotice';
 
 const notice = {
@@ -64,6 +65,15 @@ describe('announceTicketNotice', () => {
     await announceTicketNotice(qc, notice, vi.fn());
     renderToast();
     expect(screen.getByText('Nova resposta num ticket')).toBeInTheDocument();
+  });
+
+  it('se a sessão acabar enquanto procura o nome, não mostra o aviso', async () => {
+    people.mockImplementation(async () => {
+      resetSessionMemory();
+      return { data: [{ user_id: 'u1', name: 'Bruno Matos', avatar_path: null }] };
+    });
+    await announceTicketNotice(new QueryClient(), notice, vi.fn());
+    expect(toast).not.toHaveBeenCalled();
   });
 
   it('com o ticket aberto não há pop-up, mas os ecrãs atualizam-se', async () => {

@@ -1,5 +1,7 @@
 import React from 'react';
 import { Building2, type LucideIcon } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
+import { cn } from '@/lib/utils';
 import type { OrgChart, OrgTree } from '../lib/orgchart';
 import { OrgDepartmentCard } from './OrgDepartmentCard';
 import { OrgTreeView } from './OrgTreeView';
@@ -15,13 +17,18 @@ export const OrgHeadCard: React.FC<{ title: string; summary: string; icon?: Luci
   summary,
   icon: Icon = Building2,
 }) => (
-  <div className="mx-auto flex w-full max-w-sm items-center gap-3 rounded-[24px] bg-gradient-to-br from-rz-primary to-indigo-500 p-4 text-white shadow-rz-soft">
+  <div
+    className={cn(
+      'mx-auto flex w-full max-w-sm items-center gap-3 rounded-[24px] p-4 text-white shadow-rz-soft',
+      TINTS.violet
+    )}
+  >
     <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/20">
       <Icon className="h-6 w-6" aria-hidden />
     </span>
     <span className="min-w-0">
       <span className="block truncate text-[16px] font-extrabold">{title}</span>
-      <span className="block text-[12.5px] text-white/85">{summary}</span>
+      <span className="block text-[12.5px]">{summary}</span>
     </span>
   </div>
 );

@@ -30,7 +30,7 @@ export const NoticeCard: React.FC<NoticeCardProps> = ({
       'rz-rise relative overflow-hidden rounded-[28px] p-5 ring-1',
       notice.read
         ? 'bg-white shadow-rz-soft ring-rz-line'
-        : 'bg-gradient-to-br from-amber-50 via-white to-orange-50 shadow-rz-soft ring-amber-200'
+        : 'bg-amber-50 shadow-rz-soft ring-amber-200'
     )}
   >
     <header className="flex items-center gap-3">

@@ -86,7 +86,7 @@ export const FileAttachment: React.FC<{ message: ChatMessage }> = ({ message }) 
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{attachment.name}</span>
-          <span className={cn('text-xs', mine ? 'text-white/70' : 'text-rz-muted')}>
+          <span className={cn('text-xs', mine ? 'text-white/90' : 'text-rz-muted')}>
             {fileTypeLabel(attachment.mime, attachment.name)} · {formatBytes(attachment.size)}
           </span>
         </span>

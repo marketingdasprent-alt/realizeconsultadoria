@@ -58,7 +58,7 @@ export const AudioAttachment: React.FC<{ message: ChatMessage }> = ({ message })
         disabled={!url || message.pending}
         className={cn(
           'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-105 disabled:opacity-60',
-          mine ? 'bg-white text-rz-primary' : 'bg-rz-primary text-white'
+          mine ? 'bg-[#fff] text-[#6a5acd]' : 'bg-rz-primary text-white'
         )}
         aria-label={isPlaying ? 'Pausar' : 'Ouvir'}
       >
@@ -78,7 +78,7 @@ export const AudioAttachment: React.FC<{ message: ChatMessage }> = ({ message })
               'w-[3px] rounded-full transition-colors',
               index / WAVE.length < progress
                 ? mine
-                  ? 'bg-white'
+                  ? 'bg-[#fff]'
                   : 'bg-rz-primary'
                 : mine
                   ? 'bg-white/45'
@@ -88,7 +88,9 @@ export const AudioAttachment: React.FC<{ message: ChatMessage }> = ({ message })
           />
         ))}
       </span>
-      <span className="text-xs tabular-nums opacity-80">{formatDuration(duration)}</span>
+      <span className={cn('text-xs tabular-nums', !mine && 'opacity-80')}>
+        {formatDuration(duration)}
+      </span>
     </span>
   );
 };

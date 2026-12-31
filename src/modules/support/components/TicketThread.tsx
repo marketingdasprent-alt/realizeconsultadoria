@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { format } from 'date-fns';
 import { pt } from 'date-fns/locale';
 import { ArrowLeft, Loader2, Lock } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { DropOverlay } from '@/modules/workspace/components/DropOverlay';
 import { useWorkspace } from '@/modules/workspace/context/workspaceContext';
@@ -24,7 +25,7 @@ interface TicketThreadProps {
 
 const When: React.FC<{ at: string; mine: boolean }> = ({ at, mine }) => (
   <span
-    className={cn('mt-1 block text-right text-[11px]', mine ? 'text-white/70' : 'text-rz-muted')}
+    className={cn('mt-1 block text-right text-[11px]', mine ? 'text-white/90' : 'text-rz-muted')}
   >
     {format(new Date(at), "d MMM 'às' HH:mm", { locale: pt })}
   </span>
@@ -123,7 +124,7 @@ export const TicketThread: React.FC<TicketThreadProps> = ({ ticket, attachments,
                 className={cn(
                   'max-w-[min(34rem,85%)] rounded-[22px] px-4 py-2.5 text-[14.5px] leading-relaxed shadow-sm',
                   item.mine
-                    ? 'rounded-br-md bg-gradient-to-br from-violet-500 to-indigo-600 text-white'
+                    ? cn('rounded-br-md text-white', TINTS.violet)
                     : 'rounded-bl-md bg-white ring-1 ring-rz-line'
                 )}
               >

@@ -1,8 +1,10 @@
 import { useCallback, useContext, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@/hooks/use-toast';
+import { TINTS } from '@/lib/tints';
 import { WorkspaceContext } from '@/modules/workspace/context/workspaceContext';
 import { DEMO_SYSTEMS } from '../lib/demoData';
+import { systemTints } from '../lib/systemTints';
 import { supportSystemsService, type SupportSystem } from '../services/supportSystemsService';
 
 export const SYSTEMS_KEY = ['support', 'systems'] as const;
@@ -30,13 +32,26 @@ export const useSupportSystems = (enabled = true) => {
     (id: string | null | undefined) => (id ? (names.get(id) ?? null) : null),
     [names]
   );
+  const tints = useMemo(() => systemTints(systems.map(s => s.id)), [systems]);
+  const tintOf = useCallback(
+    (id: string | null | undefined) => (id && tints.get(id)) || TINTS.slate,
+    [tints]
+  );
   /** Os ativos de uma equipa, pela ordem da lista (os do formulário de novo pedido). */
   const activeOf = useCallback(
     (departmentId: string) => systems.filter(s => s.is_active && s.department_id === departmentId),
     [systems]
   );
   const refetch = useCallback(() => qc.invalidateQueries({ queryKey: SYSTEMS_KEY }), [qc]);
-  return { systems, nameOf, activeOf, isLoading: !isPreview && isLoading, isError, refetch };
+  return {
+    systems,
+    nameOf,
+    tintOf,
+    activeOf,
+    isLoading: !isPreview && isLoading,
+    isError,
+    refetch,
+  };
 };
 
 const errorText = (error: unknown) =>

@@ -12,14 +12,18 @@ import { PRIORITY_LABELS, isDone, ticketActivity } from '../../lib/supportTicket
 import { AssigneeAvatar } from './AssigneeAvatar';
 import { TicketConversation } from './TicketConversation';
 import { TicketAssigneeMenu } from './TicketAssigneeMenu';
+import { TicketInfoPopover } from './TicketInfoPopover';
 import { TicketInternalNote } from './TicketInternalNote';
 import { TicketStatusMenu } from './TicketStatusMenu';
+import { PriorityTag, SystemTag } from './TicketTags';
 
 interface SupportTicketDetailProps {
   ticket: SupportTicket;
   departmentName: string | null;
   /** Sistema do ticket (ex.: WeGest), se a equipa tiver sistemas. */
   systemName: string | null;
+  /** Cor do sistema (a mesma da lista). */
+  systemTint: string;
   onBack: () => void;
   onStatus: (status: string) => void;
   onReply: (message: string, files: File[]) => Promise<boolean>;
@@ -38,6 +42,7 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
   ticket,
   departmentName,
   systemName,
+  systemTint,
   onBack,
   onStatus,
   onReply,
@@ -83,16 +88,40 @@ export const SupportTicketDetail: React.FC<SupportTicketDetailProps> = ({
           <ArrowLeft className="h-5 w-5" />
         </button>
         <div className="min-w-[16rem] flex-1">
-          <h2 className="text-[18px] font-bold leading-tight">{ticket.subject}</h2>
-          <p className="mt-1 text-[12.5px] text-rz-muted">
-            {requester} · {ticket.employees?.email ?? ticket.requester_email}
-            <br />
-            {ticket.companies?.name}
-            {departmentName ? ` · ${departmentName}` : ''}
-            {systemName ? ` · Sistema ${systemName}` : ''} ·{' '}
-            {format(new Date(ticket.created_at), "d MMM yyyy 'às' HH:mm", { locale: pt })} ·
-            Prioridade {PRIORITY_LABELS[ticket.priority]?.toLowerCase() ?? ticket.priority}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            {systemName && (
+              <SystemTag
+                name={systemName}
+                tint={systemTint}
+                className="px-2.5 py-1 text-[13px] leading-tight"
+              />
+            )}
+            <h2 className="min-w-[9rem] flex-1 text-[18px] font-bold leading-tight">
+              {ticket.subject}
+            </h2>
+          </div>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-rz-muted">
+            <span>{requester}</span>
+            {!done && <PriorityTag priority={ticket.priority} />}
+            <TicketInfoPopover
+              rows={[
+                { label: 'Email', value: ticket.employees?.email ?? ticket.requester_email },
+                { label: 'Empresa', value: ticket.companies?.name },
+                { label: 'Departamento', value: departmentName },
+                { label: 'Sistema', value: systemName },
+                {
+                  label: 'Pedido em',
+                  value: format(new Date(ticket.created_at), "d MMM yyyy 'às' HH:mm", {
+                    locale: pt,
+                  }),
+                },
+                {
+                  label: 'Prioridade',
+                  value: PRIORITY_LABELS[ticket.priority] ?? ticket.priority,
+                },
+              ]}
+            />
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <TicketStatusMenu status={ticket.status} onChange={onStatus} busy={busy} />

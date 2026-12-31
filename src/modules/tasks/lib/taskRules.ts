@@ -3,10 +3,10 @@ import { matchesText } from '@/lib/text';
 import type { Task, TaskPriority, TaskScope, TaskStatus } from '../types';
 
 export const TASK_STATUSES: { key: TaskStatus; label: string; dot: string; column: string }[] = [
-  { key: 'todo', label: 'Por fazer', dot: 'bg-slate-400', column: 'from-slate-100' },
-  { key: 'in_progress', label: 'Em curso', dot: 'bg-sky-500', column: 'from-sky-50' },
-  { key: 'review', label: 'Em revisão', dot: 'bg-amber-500', column: 'from-amber-50' },
-  { key: 'done', label: 'Concluída', dot: 'bg-emerald-500', column: 'from-emerald-50' },
+  { key: 'todo', label: 'Por fazer', dot: 'bg-slate-400', column: 'bg-slate-100' },
+  { key: 'in_progress', label: 'Em curso', dot: 'bg-sky-500', column: 'bg-sky-50' },
+  { key: 'review', label: 'Em revisão', dot: 'bg-amber-500', column: 'bg-amber-50' },
+  { key: 'done', label: 'Concluída', dot: 'bg-emerald-500', column: 'bg-emerald-50' },
 ];
 
 export const TASK_PRIORITIES: Record<TaskPriority, { label: string; chip: string; order: number }> =

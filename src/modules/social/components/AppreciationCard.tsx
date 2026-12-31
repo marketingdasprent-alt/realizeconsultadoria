@@ -39,9 +39,7 @@ export const AppreciationCard: React.FC<AppreciationCardProps> = ({
     <article
       className={cn(
         'rz-rise flex gap-4 rounded-[28px] p-5 ring-1',
-        variant === 'feed'
-          ? 'bg-gradient-to-br from-violet-50 via-white to-pink-50 shadow-rz-soft ring-violet-100'
-          : 'bg-white ring-rz-line'
+        variant === 'feed' ? 'bg-violet-50 shadow-rz-soft ring-violet-100' : 'bg-white ring-rz-line'
       )}
     >
       <ModuleIcon module={type} size={variant === 'feed' ? 'lg' : 'md'} />

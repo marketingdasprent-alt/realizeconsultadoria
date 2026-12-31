@@ -1,24 +1,25 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Crown } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import type { DirectoryPerson } from '@/modules/messenger/types';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
 import type { OrgDepartment } from '../lib/orgchart';
 
-const TINTS = [
-  'from-violet-500 to-indigo-500',
-  'from-sky-500 to-cyan-500',
-  'from-emerald-500 to-teal-500',
-  'from-amber-400 to-orange-500',
-  'from-rose-500 to-pink-500',
-  'from-fuchsia-500 to-purple-500',
+const DEPARTMENT_TINTS = [
+  TINTS.violet,
+  TINTS.blue,
+  TINTS.teal,
+  TINTS.brown,
+  TINTS.pink,
+  TINTS.purple,
 ];
 
 const tintOf = (name: string) => {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return TINTS[hash % TINTS.length];
+  return DEPARTMENT_TINTS[hash % DEPARTMENT_TINTS.length];
 };
 
 const COLLAPSED = 5;
@@ -98,12 +99,12 @@ export const OrgDepartmentCard: React.FC<OrgDepartmentCardProps> = ({
     <section className="rz-rise overflow-hidden rounded-[24px] bg-white shadow-rz-soft ring-1 ring-rz-line">
       <header
         className={cn(
-          'flex items-center justify-between gap-2 bg-gradient-to-r px-4 py-3 text-white',
-          board ? 'from-rz-ink to-slate-700' : tintOf(department.name)
+          'flex items-center justify-between gap-2 px-4 py-3 text-white',
+          board ? TINTS.slate : tintOf(department.name)
         )}
       >
         <h3 className="truncate text-[14.5px] font-extrabold">{department.name}</h3>
-        <span className="shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-[11.5px] font-bold">
+        <span className="shrink-0 rounded-full bg-black/20 px-2 py-0.5 text-[11.5px] font-bold">
           {department.people.length}
         </span>
       </header>

@@ -37,7 +37,7 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({ tasks, onOpen, onMove }) =
           onDragLeave={() => setOver(current => (current === column.key ? null : current))}
           onDrop={() => drop(column.key)}
           className={cn(
-            'flex w-[78vw] shrink-0 flex-col rounded-[26px] bg-gradient-to-b to-white p-3 ring-1 ring-rz-line transition-shadow sm:w-72 md:w-auto',
+            'flex w-[78vw] shrink-0 flex-col rounded-[26px] p-3 ring-1 ring-rz-line transition-shadow sm:w-72 md:w-auto',
             column.column,
             over === column.key && 'ring-2 ring-rz-primary/50'
           )}

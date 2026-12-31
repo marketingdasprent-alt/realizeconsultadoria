@@ -1,5 +1,7 @@
 import React from 'react';
 import { Award, MessageCircle, Pencil } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
+import { cn } from '@/lib/utils';
 import type { WorkspaceUser } from '../../context/workspaceContext';
 import { UserAvatar } from '../UserAvatar';
 import { AvatarUploadButton } from './AvatarUploadButton';
@@ -38,12 +40,7 @@ export const ProfileHeader: React.FC<ProfileHeaderProps> = ({
   const details = [user.department, user.companyName].filter(Boolean).join(' · ');
   return (
     <section className="overflow-hidden rounded-[32px] bg-white shadow-rz-soft ring-1 ring-rz-line">
-      <div className="relative h-36 bg-gradient-to-br from-violet-500 via-indigo-500 to-sky-400 md:h-44">
-        <div
-          className="absolute inset-0 opacity-30 [background-image:radial-gradient(circle_at_20%_120%,#fde68a_0,transparent_45%),radial-gradient(circle_at_85%_-10%,#f0abfc_0,transparent_40%)]"
-          aria-hidden
-        />
-      </div>
+      <div className={cn('h-36 md:h-44', TINTS.violet)} />
       <div className="relative px-5 pb-5 md:px-8 md:pb-7">
         <div className="flex flex-col gap-4 md:flex-row md:items-start">
           <div className="relative -mt-14 w-fit shrink-0">

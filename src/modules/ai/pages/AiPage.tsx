@@ -105,7 +105,7 @@ const AiPage: React.FC = () => {
                     className={cn(
                       'max-w-[85%] whitespace-pre-wrap break-words rounded-[20px] px-4 py-2.5 text-[14.5px] leading-relaxed',
                       mine
-                        ? 'rounded-br-md bg-gradient-to-br from-violet-500 to-indigo-600 text-white'
+                        ? cn('rounded-br-md text-white', TINTS.violet)
                         : 'rounded-bl-md bg-rz-canvas'
                     )}
                   >

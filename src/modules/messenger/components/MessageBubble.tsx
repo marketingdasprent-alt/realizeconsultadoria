@@ -1,6 +1,7 @@
 import React from 'react';
 import { format } from 'date-fns';
 import { AlertCircle, Ban, Check, CheckCheck, Clock3, RotateCw, X } from 'lucide-react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { richTextParts } from '@/modules/social/lib/richText';
 import { mentionParts } from '../lib/mentions';
@@ -158,7 +159,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
           className={cn(
             'min-w-0 max-w-[min(34rem,78vw)] rounded-[22px] px-4 py-2.5 text-[14.5px] leading-relaxed shadow-sm transition-shadow',
             mine
-              ? 'rounded-br-md bg-gradient-to-br from-violet-500 to-indigo-600 text-white'
+              ? cn('rounded-br-md text-white', TINTS.violet)
               : 'rounded-bl-md bg-white text-rz-ink ring-1 ring-rz-line',
             message.pending && 'opacity-70',
             message.failed && 'opacity-80 ring-2 ring-red-300',
@@ -171,18 +172,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             <span
               className={cn(
                 'mb-2 block rounded-xl border-l-[3px] px-3 py-1.5 text-[13px]',
-                mine ? 'border-white/60 bg-white/15' : 'border-rz-primary bg-rz-primary-soft'
+                mine ? 'border-white/60 bg-black/15' : 'border-rz-primary bg-rz-primary-soft'
               )}
             >
               <span className="block font-semibold">{message.replyTo.authorName}</span>
-              <span className="line-clamp-1 opacity-80">{message.replyTo.text}</span>
+              <span className={cn('line-clamp-1', !mine && 'opacity-80')}>
+                {message.replyTo.text}
+              </span>
             </span>
           )}
           <Body message={message} />
           <span
             className={cn(
               'mt-1 flex items-center justify-end gap-1 text-[11px]',
-              mine ? 'text-white/70' : 'text-rz-muted'
+              mine ? 'text-white/90' : 'text-rz-muted'
             )}
           >
             {message.editedAt && !message.deleted && <span>editada ·</span>}

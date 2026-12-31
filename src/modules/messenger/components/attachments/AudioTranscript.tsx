@@ -17,7 +17,7 @@ export const AudioTranscript: React.FC<{ message: ChatMessage }> = ({ message })
 
   const text = transcripts[message.id];
   const busy = transcribe.isPending && transcribe.variables === message.id;
-  const muted = mine ? 'text-white/80 hover:text-white' : 'text-rz-muted hover:text-rz-ink';
+  const muted = mine ? 'text-white/90 hover:text-white' : 'text-rz-muted hover:text-rz-ink';
 
   if (text === undefined) {
     return (
@@ -27,7 +27,7 @@ export const AudioTranscript: React.FC<{ message: ChatMessage }> = ({ message })
         disabled={busy || isLoading}
         className={cn(
           'mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold',
-          mine ? 'bg-white/15 hover:bg-white/25' : 'bg-rz-canvas hover:bg-rz-line/60',
+          mine ? 'bg-black/15 hover:bg-black/25' : 'bg-rz-canvas hover:bg-rz-line/60',
           'disabled:opacity-60'
         )}
       >
@@ -52,7 +52,12 @@ export const AudioTranscript: React.FC<{ message: ChatMessage }> = ({ message })
 
   return (
     <span className="mt-2 block">
-      <span className="flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[0.08em] opacity-80">
+      <span
+        className={cn(
+          'flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-[0.08em]',
+          !mine && 'opacity-80'
+        )}
+      >
         <Captions className="h-3.5 w-3.5" /> Transcrição
         <button
           type="button"

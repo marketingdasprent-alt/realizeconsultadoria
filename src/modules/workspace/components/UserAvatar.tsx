@@ -1,15 +1,9 @@
 import React, { useState } from 'react';
+import { TINTS } from '@/lib/tints';
 import { cn } from '@/lib/utils';
 import { useAvatarUrl } from '../hooks/useAvatarUrl';
 
-const GRADIENTS = [
-  'from-violet-500 to-fuchsia-500',
-  'from-sky-500 to-indigo-500',
-  'from-emerald-400 to-teal-600',
-  'from-amber-400 to-orange-500',
-  'from-rose-400 to-pink-600',
-  'from-cyan-400 to-blue-600',
-];
+const COLORS = [TINTS.violet, TINTS.blue, TINTS.green, TINTS.amber, TINTS.pink, TINTS.cyan];
 
 const SIZES = {
   xs: 'h-7 w-7 text-[11px]',
@@ -36,11 +30,11 @@ const getInitials = (name: string): string => {
   return `${first}${last}`.toUpperCase();
 };
 
-/** Cor estável por pessoa (o mesmo nome dá sempre o mesmo gradiente). */
-const pickGradient = (seed: string): string => {
+/** Cor estável por pessoa (o mesmo nome dá sempre a mesma). */
+const pickColor = (seed: string): string => {
   let hash = 0;
   for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return GRADIENTS[hash % GRADIENTS.length];
+  return COLORS[hash % COLORS.length];
 };
 
 interface UserAvatarProps {
@@ -54,7 +48,7 @@ interface UserAvatarProps {
   className?: string;
 }
 
-/** Fotografia da pessoa ou, sem ela, as iniciais sobre um gradiente. */
+/** Fotografia da pessoa ou, sem ela, as iniciais sobre uma cor lisa. */
 export const UserAvatar: React.FC<UserAvatarProps> = ({
   name,
   userId,
@@ -71,9 +65,9 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     <span className={cn('relative inline-flex shrink-0', className)}>
       <span
         className={cn(
-          'inline-flex items-center justify-center overflow-hidden rounded-full bg-gradient-to-br font-bold text-white ring-2 ring-white/70',
+          'inline-flex items-center justify-center overflow-hidden rounded-full font-bold text-white ring-2 ring-white/70',
           SIZES[size],
-          pickGradient(name)
+          pickColor(name)
         )}
         aria-hidden
       >

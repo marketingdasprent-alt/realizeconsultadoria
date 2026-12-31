@@ -7,13 +7,8 @@ import type { SupportPeople } from '@/modules/support/hooks/useSupportPeople';
 import { UnreadPill } from '@/modules/support/components/UnreadPill';
 import type { UnreadByTicket } from '@/modules/support/lib/ticketNotices';
 import { UserAvatar } from '@/modules/workspace/components/UserAvatar';
-import {
-  isDone,
-  PRIORITY_LABELS,
-  shortName,
-  turnText,
-  type TicketActivity,
-} from '../../lib/supportTickets';
+import { isDone, shortName, turnText, type TicketActivity } from '../../lib/supportTickets';
+import { PriorityTag, SystemTag } from './TicketTags';
 
 interface SupportTicketListProps {
   tickets: SupportTicket[];
@@ -23,6 +18,8 @@ interface SupportTicketListProps {
   departmentName: (id: string | null) => string | null;
   /** Nome do sistema do ticket (ex.: WeGest). */
   systemName: (id: string | null | undefined) => string | null;
+  /** Cor do sistema, a mesma na lista e no ticket. */
+  systemTint: (id: string | null | undefined) => string;
   people: SupportPeople;
   /** Ids de quem está a ver a lista, contas unificadas incluídas. */
   myIds: readonly string[];
@@ -34,11 +31,6 @@ interface SupportTicketListProps {
   showRequestDate?: boolean;
 }
 
-const PRIORITY_CHIP: Record<string, string> = {
-  urgent: 'bg-red-100 text-red-700',
-  high: 'bg-orange-100 text-orange-700',
-};
-
 /** Lista de tickets: quem pediu, o quê, e de quem é a vez de responder. */
 export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   tickets,
@@ -47,6 +39,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
   onSelect,
   departmentName,
   systemName,
+  systemTint,
   people,
   myIds,
   unread,
@@ -122,6 +115,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                 </div>
                 {/* O assunto é muitas vezes "Outro": com o início da mensagem já se sabe do que trata. */}
                 <div className="mt-0.5 flex items-center gap-2">
+                  {system && <SystemTag name={system} tint={systemTint(ticket.system_id)} />}
                   <p className="min-w-0 flex-1 truncate text-[12.5px] text-rz-muted">
                     <span className="font-semibold text-rz-ink">{ticket.subject}</span>{' '}
                     <span>{ticket.message}</span>
@@ -155,21 +149,7 @@ export const SupportTicketList: React.FC<SupportTicketListProps> = ({
                       há {activity.waitingDays} dias
                     </span>
                   )}
-                  {!done && PRIORITY_CHIP[ticket.priority] && (
-                    <span
-                      className={cn(
-                        'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                        PRIORITY_CHIP[ticket.priority]
-                      )}
-                    >
-                      {PRIORITY_LABELS[ticket.priority]}
-                    </span>
-                  )}
-                  {system && (
-                    <span className="rounded-full bg-rz-primary-soft px-2 py-0.5 text-[11px] font-bold text-rz-primary">
-                      {system}
-                    </span>
-                  )}
+                  {!done && <PriorityTag priority={ticket.priority} />}
                   {ticket.companies?.name && (
                     <span className="text-rz-muted">{ticket.companies.name}</span>
                   )}

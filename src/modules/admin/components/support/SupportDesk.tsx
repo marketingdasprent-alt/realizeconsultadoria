@@ -324,6 +324,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
     onSelect: select,
     departmentName,
     systemName: supportSystems.nameOf,
+    systemTint: supportSystems.tintOf,
     people,
     myIds,
     unread,
@@ -422,6 +423,7 @@ export const SupportDesk: React.FC<SupportDeskProps> = ({
               ticket={selected}
               departmentName={departmentName(selected.department_id)}
               systemName={supportSystems.nameOf(selected.system_id)}
+              systemTint={supportSystems.tintOf(selected.system_id)}
               onBack={() => select(null)}
               onStatus={status => void changeStatus(status)}
               onReply={reply}
